@@ -160,8 +160,8 @@ export function createVoxelRenderer(
   const shaders: WebGLShader[] = [];
   // WebGL returns null while the context is lost. The DOM types omit that case.
   const factory: {
-    createProgram(): WebGLProgram | null;
-    createBuffer(): WebGLBuffer | null;
+    createProgram: () => WebGLProgram | null;
+    createBuffer: () => WebGLBuffer | null;
   } = gl;
   const maybeProgram = factory.createProgram();
   const maybeTerrain = factory.createBuffer();
@@ -356,7 +356,7 @@ export function createVoxelRenderer(
     gl.uniform4f(
       waveUniform,
       (time * 1.3) % (Math.PI * 2),
-      (time * 1.0) % (Math.PI * 2),
+      time % (Math.PI * 2),
       (time * 0.7) % (Math.PI * 2),
       (time * 0.5) % (Math.PI * 2),
     );
@@ -468,7 +468,10 @@ export function createVoxelRenderer(
       paused = nextPaused;
       reducedMotion = nextReducedMotion;
       lastFrame = 0;
-      if (reducedMotion) pointer = targetPointer = [0, 0];
+      if (reducedMotion) {
+        targetPointer = [0, 0];
+        pointer = targetPointer;
+      }
       requestDraw();
     },
     setPointer(x: number, y: number) {
@@ -489,7 +492,8 @@ export function createVoxelRenderer(
       animator.reset();
       flora = createFloraGrowth();
       terrainVersion = -1;
-      accumulator = time = 0;
+      time = 0;
+      accumulator = 0;
       night = 0;
       lastFrame = 0;
       publish();

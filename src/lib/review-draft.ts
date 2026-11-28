@@ -10,7 +10,7 @@ function reviewDraftKey(itemType: ItemType, slug: string) {
 
 function sessionDraftStorage(): DraftStorage | null {
   try {
-    return typeof window === "undefined" ? null : window.sessionStorage;
+    return typeof window === "undefined" ? null : globalThis.sessionStorage;
   } catch {
     // Storage access throws when the browser blocks site data.
     return null;

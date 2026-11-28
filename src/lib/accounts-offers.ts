@@ -239,9 +239,9 @@ function flattenNumericValues(
   output = new Map<string, number>(),
 ): Map<string, number> {
   if (Array.isArray(payload)) {
-    payload.forEach((entry, index) => {
+    for (const [index, entry] of payload.entries()) {
       flattenNumericValues(entry, `${prefix}[${index}]`, output);
-    });
+    }
     return output;
   }
 

@@ -1,4 +1,5 @@
 import type { MessageKey } from "@/lib/messages";
+
 export type ClientDownloadOs = "windows" | "macos" | "linux";
 export type ClientDownloadArch = "x64" | "arm64";
 export type DownloadLinkMap = Record<

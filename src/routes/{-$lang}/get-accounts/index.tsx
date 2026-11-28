@@ -436,13 +436,13 @@ function getPromotionTime() {
 }
 
 function subscribeToPromotionTime(onChange: () => void) {
-  let timeout: number | undefined;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   const schedule = () => {
     const now = Date.now();
     const nextDeadline = promotionDeadlines.find((deadline) => deadline > now);
     if (nextDeadline === undefined) return;
     // A timer cannot represent delays longer than a signed 32-bit integer.
-    timeout = window.setTimeout(
+    timeout = globalThis.setTimeout(
       () => {
         onChange();
         schedule();
@@ -452,7 +452,7 @@ function subscribeToPromotionTime(onChange: () => void) {
   };
   schedule();
   return () => {
-    window.clearTimeout(timeout);
+    globalThis.clearTimeout(timeout);
   };
 }
 
@@ -516,7 +516,7 @@ function MainContent() {
       if (results && resultsAbove) {
         results.scrollIntoView({
           block: "start",
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+          behavior: globalThis.matchMedia("(prefers-reduced-motion: reduce)")
             .matches
             ? "auto"
             : "smooth",

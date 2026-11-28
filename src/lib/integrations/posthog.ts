@@ -18,7 +18,7 @@ const CONSENT_STORAGE_KEY = `__ph_opt_in_out_${POSTHOG_KEY}`;
 export function readAnalyticsConsent(): AnalyticsConsent {
   if (!isPostHogConfigured || typeof window === "undefined") return "pending";
   try {
-    const raw = window.localStorage.getItem(CONSENT_STORAGE_KEY);
+    const raw = globalThis.localStorage.getItem(CONSENT_STORAGE_KEY);
     if (raw === null) return "pending";
     const value = String(JSON.parse(raw)).toLowerCase();
     if (["1", "true", "yes"].includes(value)) return "granted";
@@ -114,8 +114,8 @@ function translationContext(): Properties {
 }
 
 function flushEarlyExceptions(posthog: PostHog) {
-  window.removeEventListener("error", onEarlyError);
-  window.removeEventListener("unhandledrejection", onEarlyRejection);
+  globalThis.removeEventListener("error", onEarlyError);
+  globalThis.removeEventListener("unhandledrejection", onEarlyRejection);
   const pending = earlyExceptions ?? [];
   earlyExceptions = null;
   for (const { error, properties } of pending) {
@@ -147,8 +147,8 @@ export function captureAnalyticsException(
 
 function whenIdle(callback: () => void) {
   const schedule = () => {
-    if ("requestIdleCallback" in window) {
-      window.requestIdleCallback(callback, { timeout: 3000 });
+    if ("requestIdleCallback" in globalThis) {
+      globalThis.requestIdleCallback(callback, { timeout: 3000 });
     } else {
       setTimeout(callback, 1000);
     }
@@ -161,8 +161,8 @@ if (isPostHogConfigured && typeof window !== "undefined") {
   // PostHog's exception autocapture starts only after the lazy load, so keep
   // the first few uncaught errors until then.
   earlyExceptions = [];
-  window.addEventListener("error", onEarlyError);
-  window.addEventListener("unhandledrejection", onEarlyRejection);
+  globalThis.addEventListener("error", onEarlyError);
+  globalThis.addEventListener("unhandledrejection", onEarlyRejection);
 
   // Returning visitors already chose. Load after the page settles so analytics
   // does not compete with hydration. First visits wait for the banner.

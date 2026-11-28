@@ -19,7 +19,7 @@ function replace(node: Node) {
   for (const attribute of node.attributes ?? [])
     if (typeof attribute.value === "string")
       attribute.value = replaceSdkReleaseTokens(attribute.value);
-  node.children?.forEach(replace);
+  for (const child of node.children ?? []) replace(child);
 }
 
 /**

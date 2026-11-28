@@ -45,11 +45,11 @@ const clientLoader = browserCollections.blog.createClientLoader<{
   }[];
 }>({
   id: "blog-post",
-  component({ default: MDX }, props) {
+  component({ default: MdxContent }, props) {
     return (
       <div className="flex flex-col gap-10">
         <article className="prose max-w-none">
-          <MDX components={getMDXComponents()} />
+          <MdxContent components={getMDXComponents()} />
         </article>
         {props.relatedPosts.length > 0 ? (
           <section className="flex flex-col gap-4 border-t pt-8">

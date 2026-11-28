@@ -26,9 +26,10 @@ export function getClientDownloadMeasurement({
     return { event: "installer_store_opened", properties };
   }
 
-  const release = url.pathname.match(
-    /^\/soulfiremc-com\/SoulFireClient\/releases\/download\/([^/]+)\/SoulFire-[^/]+\.(exe|dmg)$/u,
-  );
+  const release =
+    /^\/soulfiremc-com\/SoulFireClient\/releases\/download\/([^/]+)\/SoulFire-[^/]+\.(exe|dmg)$/u.exec(
+      url.pathname,
+    );
   if (url.origin === "https://github.com" && release) {
     return {
       event: "installer_download_clicked",

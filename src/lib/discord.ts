@@ -228,5 +228,5 @@ export const fetchDiscordInviteEffect = Effect.fn("fetchDiscordInvite")(
 
 /** Extract the invite code from discord.gg and discord.com/invite URLs. */
 export function extractInviteCode(url: string): string {
-  return url.match(DISCORD_INVITE_URL_PATTERN)?.[1] ?? url;
+  return DISCORD_INVITE_URL_PATTERN.exec(url)?.[1] ?? url;
 }

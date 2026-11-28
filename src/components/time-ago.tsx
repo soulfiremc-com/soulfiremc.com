@@ -5,14 +5,14 @@ import buildFormatter from "react-timeago/lib/formatters/buildFormatter";
 import de from "react-timeago/lib/language-strings/de";
 import pl from "react-timeago/lib/language-strings/pl";
 import ru from "react-timeago/lib/language-strings/ru";
+import TimeAgo, { type Props } from "react-timeago";
+import { useHydrated } from "@tanstack/react-router";
+
 const formatters = {
   de: buildFormatter(de),
   pl: buildFormatter(pl),
   ru: buildFormatter(ru),
 };
-
-import TimeAgo, { type Props } from "react-timeago";
-import { useHydrated } from "@tanstack/react-router";
 
 function toDate(value: Props["date"]): Date | null {
   if (value instanceof Date) {

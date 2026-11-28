@@ -10,9 +10,9 @@ export function referencedSchemas(
       return;
     visited.add(value);
     if (Array.isArray(value)) {
-      value.forEach((item) => {
+      for (const item of value) {
         visit(item);
-      });
+      }
       return;
     }
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the visitor only walks JSON objects from the OpenAPI document

@@ -7,7 +7,7 @@ import {
 } from "@/lib/integrations/posthog";
 import { createRecoverableErrorHandler } from "@/lib/react-error-reporting";
 
-window.addEventListener("vite:preloadError", (event) => {
+globalThis.addEventListener("vite:preloadError", (event) => {
   event.preventDefault();
 
   // Avoid reload loops for genuine network failures.
@@ -16,7 +16,7 @@ window.addEventListener("vite:preloadError", (event) => {
 
   if (Date.now() - lastReload > 10_000) {
     sessionStorage.setItem(key, String(Date.now()));
-    window.location.reload();
+    globalThis.location.reload();
   }
 });
 

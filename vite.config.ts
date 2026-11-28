@@ -23,6 +23,7 @@ import {
   getRenderedPageSitemap,
   shouldPrerenderPage,
 } from "./src/lib/sitemap.ts";
+
 const securityHeaders = {
   "X-DNS-Prefetch-Control": "on",
   "X-XSS-Protection": "0",

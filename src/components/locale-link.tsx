@@ -58,15 +58,15 @@ function isSamePageClick(
     to.includes("#")
   )
     return false;
-  const target = new URL(to, window.location.href);
+  const target = new URL(to, globalThis.location.href);
   return (
-    target.pathname === window.location.pathname &&
-    target.search === window.location.search
+    target.pathname === globalThis.location.pathname &&
+    target.search === globalThis.location.search
   );
 }
 
 function scrollToTop() {
-  const reduceMotion = window.matchMedia(
+  const reduceMotion = globalThis.matchMedia(
     "(prefers-reduced-motion: reduce)",
   ).matches;
   window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });

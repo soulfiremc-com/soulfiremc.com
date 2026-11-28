@@ -36,7 +36,7 @@ export function getRouter() {
         preloadDocsContentForHydration(),
         preloadAuthUiForHydration(),
         // Server-rendered text must match the first client render.
-        loadMessages(splitLocalePath(window.location.pathname).locale),
+        loadMessages(splitLocalePath(globalThis.location.pathname).locale),
       ]);
     },
   });
@@ -57,7 +57,7 @@ export function getRouter() {
 
 /** Loads the auth UI of a server-rendered auth page before React hydrates. */
 async function preloadAuthUiForHydration() {
-  if (!isAuthUiPath(window.location.pathname)) return;
+  if (!isAuthUiPath(globalThis.location.pathname)) return;
   try {
     await preloadAuthUi();
   } catch {

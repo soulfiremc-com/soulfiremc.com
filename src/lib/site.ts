@@ -1,4 +1,5 @@
 import en from "./messages/en.json";
+
 export const siteName = "SoulFire";
 // Vite defines import.meta.env. Scripts and tests load this module in Node,
 // where it is undefined. Keep the access static: the Vite dev module runner

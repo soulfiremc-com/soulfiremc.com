@@ -127,12 +127,12 @@ export function VoxelScene() {
     function leaveWindow(event: PointerEvent) {
       if (event.relatedTarget === null) resetPointer();
     }
-    window.addEventListener("pointermove", movePointer);
-    window.addEventListener("pointerout", leaveWindow);
+    globalThis.addEventListener("pointermove", movePointer);
+    globalThis.addEventListener("pointerout", leaveWindow);
     window.addEventListener("blur", resetPointer);
     return () => {
-      window.removeEventListener("pointermove", movePointer);
-      window.removeEventListener("pointerout", leaveWindow);
+      globalThis.removeEventListener("pointermove", movePointer);
+      globalThis.removeEventListener("pointerout", leaveWindow);
       window.removeEventListener("blur", resetPointer);
     };
   }, []);

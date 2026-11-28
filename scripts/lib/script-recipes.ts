@@ -119,8 +119,8 @@ export function validateRecipe(value: unknown, catalog: CatalogNode[]) {
     visiting.delete(id);
     visited.add(id);
   }
-  recipe.nodes.forEach((node) => {
+  for (const node of recipe.nodes) {
     visit(node.id);
-  });
+  }
   return recipe;
 }

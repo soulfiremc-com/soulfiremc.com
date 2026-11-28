@@ -53,7 +53,7 @@ export function SignInRequiredCredenza({
               const currentPath =
                 typeof window === "undefined"
                   ? "/"
-                  : `${window.location.pathname}${window.location.search}${returnHash ? `#${returnHash}` : window.location.hash}`;
+                  : `${globalThis.location.pathname}${globalThis.location.search}${returnHash ? `#${returnHash}` : globalThis.location.hash}`;
               const target = `/auth/sign-in?redirectTo=${encodeURIComponent(currentPath)}`;
               void router.navigate({ href: target });
             }}
