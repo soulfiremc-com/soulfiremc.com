@@ -1,9 +1,7 @@
 "use client";
 
-import { MailOpen } from "lucide-react";
-import { type SubmitEvent, useId, useState } from "react";
+import { type ReactNode, type SubmitEvent, useId, useState } from "react";
 import { ReviewStarInput } from "@/components/review-stars";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Credenza,
@@ -39,40 +37,25 @@ const ratingLabelKeys = [
   "reviews.ratingLabel.5",
 ] as const satisfies MessageKey[];
 
-export type ReviewComposerProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  itemName: string;
-  /** The saved review or an unsent draft. Read only when the dialog opens. */
-  initial: { rating: number | null; body: string };
-  editing: boolean;
-  invited: boolean;
-  pending: boolean;
-  onSubmit: (review: ReviewDraft) => void;
-};
+export type ReviewFormInitial = { rating: number | null; body: string };
 
-/** The dialog for writing or editing a review. */
-export function ReviewComposer(props: ReviewComposerProps) {
-  const t = useT();
-  return (
-    <Credenza open={props.open} onOpenChange={props.onOpenChange}>
-      <CredenzaContent className="sm:max-w-lg" closeLabel={t("common.close")}>
-        {/* The form mounts with the dialog, so each opening starts from the
-            saved review instead of an abandoned edit. */}
-        {props.open ? <ReviewComposerForm {...props} /> : null}
-      </CredenzaContent>
-    </Credenza>
-  );
-}
-
-function ReviewComposerForm({
-  itemName,
+/**
+ * The rating and text fields of a review. The caller lays out the fields and
+ * the submit button. `initial` is read only on mount.
+ */
+export function ReviewForm({
   initial,
-  editing,
-  invited,
   pending,
   onSubmit,
-}: ReviewComposerProps) {
+  className,
+  children,
+}: {
+  initial: ReviewFormInitial;
+  pending: boolean;
+  onSubmit: (review: ReviewDraft) => void;
+  className?: string;
+  children: (form: { fields: ReactNode; canSubmit: boolean }) => ReactNode;
+}) {
   const t = useT();
   const [rating, setRating] = useState(initial.rating);
   const [body, setBody] = useState(initial.body);
@@ -82,110 +65,166 @@ function ReviewComposerForm({
     0,
     REVIEW_BODY_MIN_LENGTH - body.trim().length,
   );
-  const valid = rating !== null && missingCharacters === 0;
+  const canSubmit = rating !== null && missingCharacters === 0 && !pending;
   const ratingLabel = rating === null ? undefined : ratingLabelKeys[rating - 1];
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (rating === null || !valid || pending) return;
+    if (rating === null || !canSubmit) return;
     onSubmit({ rating, body });
   };
 
-  return (
-    <form onSubmit={submit} className="contents">
-      <CredenzaHeader>
-        <CredenzaTitle>
-          {t(
-            editing ? "reviews.composer.editTitle" : "reviews.composer.title",
-            {
-              name: itemName,
-            },
-          )}
-        </CredenzaTitle>
-        <CredenzaDescription>
-          {t("reviews.composer.description")}
-        </CredenzaDescription>
-      </CredenzaHeader>
-      <CredenzaBody>
-        <FieldGroup>
-          {invited ? (
-            <Alert>
-              <MailOpen />
-              <AlertTitle>{t("reviews.invite.noticeTitle")}</AlertTitle>
-              <AlertDescription>
-                {t("reviews.invite.noticeDescription")}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          <Field>
-            <FieldLabel id={ratingLabelId}>
-              {t("reviews.composer.ratingLabel")}
-            </FieldLabel>
-            <div className="flex flex-wrap items-center gap-3">
-              <ReviewStarInput
-                value={rating ?? 0}
-                onChange={setRating}
-                disabled={pending}
-                labelledBy={ratingLabelId}
-                large
-              />
-              <span
-                className="text-sm font-medium text-muted-foreground"
-                aria-live="polite"
-              >
-                {ratingLabel ? t(ratingLabel) : ""}
-              </span>
-            </div>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={bodyId}>
-              {t("reviews.composer.bodyLabel")}
-            </FieldLabel>
-            <Textarea
-              id={bodyId}
-              value={body}
-              onChange={(event) => {
-                setBody(event.target.value);
-              }}
-              disabled={pending}
-              rows={6}
-              maxLength={REVIEW_BODY_MAX_LENGTH}
-              placeholder={t("reviews.comment.placeholder")}
-              className="min-h-36 resize-y"
-            />
-            <div className="flex items-start justify-between gap-4">
-              <FieldDescription>
-                {t("reviews.composer.bodyHint", {
-                  min: REVIEW_BODY_MIN_LENGTH,
-                })}
-              </FieldDescription>
-              <span
-                className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums"
-                aria-live="polite"
-              >
-                {missingCharacters > 0
-                  ? t("reviews.composer.charactersNeeded", {
-                      count: missingCharacters,
-                    })
-                  : `${body.length}/${REVIEW_BODY_MAX_LENGTH}`}
-              </span>
-            </div>
-          </Field>
-        </FieldGroup>
-      </CredenzaBody>
-      <CredenzaFooter>
-        <CredenzaClose
-          render={
-            <Button type="button" variant="outline">
-              {t("common.cancel")}
-            </Button>
-          }
+  const fields = (
+    <FieldGroup>
+      <Field>
+        <FieldLabel id={ratingLabelId}>
+          {t("reviews.composer.ratingLabel")}
+        </FieldLabel>
+        <div className="flex flex-wrap items-center gap-3">
+          <ReviewStarInput
+            value={rating ?? 0}
+            onChange={setRating}
+            disabled={pending}
+            labelledBy={ratingLabelId}
+            large
+          />
+          <span
+            className="text-sm font-medium text-muted-foreground"
+            aria-live="polite"
+          >
+            {ratingLabel ? t(ratingLabel) : ""}
+          </span>
+        </div>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={bodyId}>
+          {t("reviews.composer.bodyLabel")}
+        </FieldLabel>
+        <Textarea
+          id={bodyId}
+          value={body}
+          onChange={(event) => {
+            setBody(event.target.value);
+          }}
+          disabled={pending}
+          rows={6}
+          maxLength={REVIEW_BODY_MAX_LENGTH}
+          placeholder={t("reviews.comment.placeholder")}
+          className="min-h-36 resize-y"
         />
-        <Button type="submit" disabled={!valid || pending}>
-          {pending ? <Spinner data-icon="inline-start" /> : null}
-          {t(editing ? "reviews.updateReview" : "reviews.submitReview")}
-        </Button>
-      </CredenzaFooter>
+        <div className="flex items-start justify-between gap-4">
+          <FieldDescription>
+            {t("reviews.composer.bodyHint", { min: REVIEW_BODY_MIN_LENGTH })}
+          </FieldDescription>
+          <span
+            className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums"
+            aria-live="polite"
+          >
+            {missingCharacters > 0
+              ? t("reviews.composer.charactersNeeded", {
+                  count: missingCharacters,
+                })
+              : `${body.length}/${REVIEW_BODY_MAX_LENGTH}`}
+          </span>
+        </div>
+      </Field>
+    </FieldGroup>
+  );
+
+  return (
+    <form onSubmit={submit} className={className}>
+      {children({ fields, canSubmit })}
     </form>
+  );
+}
+
+export function ReviewSubmitButton({
+  canSubmit,
+  pending,
+  editing,
+  className,
+}: {
+  canSubmit: boolean;
+  pending: boolean;
+  editing: boolean;
+  className?: string;
+}) {
+  const t = useT();
+  return (
+    <Button type="submit" disabled={!canSubmit} className={className}>
+      {pending ? <Spinner data-icon="inline-start" /> : null}
+      {t(editing ? "reviews.updateReview" : "reviews.submitReview")}
+    </Button>
+  );
+}
+
+/** The dialog for writing or editing a review on a listing page. */
+export function ReviewComposer({
+  open,
+  onOpenChange,
+  itemName,
+  initial,
+  editing,
+  pending,
+  onSubmit,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  itemName: string;
+  /** The saved review or an unsent draft. Read only when the dialog opens. */
+  initial: ReviewFormInitial;
+  editing: boolean;
+  pending: boolean;
+  onSubmit: (review: ReviewDraft) => void;
+}) {
+  const t = useT();
+  return (
+    <Credenza open={open} onOpenChange={onOpenChange}>
+      <CredenzaContent className="sm:max-w-lg" closeLabel={t("common.close")}>
+        {/* The form mounts with the dialog, so each opening starts from the
+            saved review instead of an abandoned edit. */}
+        {open ? (
+          <ReviewForm
+            initial={initial}
+            pending={pending}
+            onSubmit={onSubmit}
+            className="contents"
+          >
+            {({ fields, canSubmit }) => (
+              <>
+                <CredenzaHeader>
+                  <CredenzaTitle>
+                    {t(
+                      editing
+                        ? "reviews.composer.editTitle"
+                        : "reviews.composer.title",
+                      { name: itemName },
+                    )}
+                  </CredenzaTitle>
+                  <CredenzaDescription>
+                    {t("reviews.composer.description")}
+                  </CredenzaDescription>
+                </CredenzaHeader>
+                <CredenzaBody>{fields}</CredenzaBody>
+                <CredenzaFooter>
+                  <CredenzaClose
+                    render={
+                      <Button type="button" variant="outline">
+                        {t("common.cancel")}
+                      </Button>
+                    }
+                  />
+                  <ReviewSubmitButton
+                    canSubmit={canSubmit}
+                    pending={pending}
+                    editing={editing}
+                  />
+                </CredenzaFooter>
+              </>
+            )}
+          </ReviewForm>
+        ) : null}
+      </CredenzaContent>
+    </Credenza>
   );
 }

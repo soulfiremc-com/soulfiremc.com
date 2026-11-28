@@ -2,7 +2,6 @@ import { isLocale, localizePath, type Locale } from "@/lib/i18n";
 import { translate, type MessageKey } from "@/lib/messages";
 import { localizeProviderData } from "@/lib/provider-i18n";
 import { useT } from "@/lib/i18n-react";
-import { Schema } from "effect";
 import { discordEmbedScript } from "@/lib/discord-embed";
 import { noop, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
@@ -10,7 +9,6 @@ import {
   createFileRoute,
   Link,
   notFound,
-  stripSearchParams,
 } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { Suspense } from "react";
@@ -39,7 +37,6 @@ import {
   getReviewJsonLd,
 } from "@/lib/review-core";
 import { reviewsQueryOptions } from "@/lib/reviews-query";
-import { reviewsSearchSchema } from "@/lib/reviews-search-params";
 import { getCanonicalLinks, getPageMeta } from "@/lib/seo";
 
 type ProxyDetailPageData = {
@@ -47,20 +44,17 @@ type ProxyDetailPageData = {
   pageJsonLd: WithContext<WebPage>;
   productJsonLd: WithContext<Product>;
   provider: Provider;
-  reviewsPage: number;
 };
 
 function ProxyProductStructuredData({
   productJsonLd,
   provider,
-  reviewsPage,
-}: Pick<ProxyDetailPageData, "productJsonLd" | "provider" | "reviewsPage">) {
+}: Pick<ProxyDetailPageData, "productJsonLd" | "provider">) {
   const { data } = useSuspenseQuery(
     reviewsQueryOptions({
       itemType: "proxy",
       slugs: [provider.slug],
       includeWrittenReviews: true,
-      reviewsPage,
     }),
   );
   const reviewSummary = data.summaries[provider.slug] ?? emptyReviewSummary();
@@ -82,16 +76,8 @@ function ProxyProviderPageContent({
   pageJsonLd,
   productJsonLd,
   provider,
-  reviewsPage,
 }: ProxyDetailPageData) {
   const t = useT();
-  const navigate = Route.useNavigate();
-  const setReviewPage = (nextPage: number) => {
-    void navigate({
-      search: (previous) => ({ ...previous, reviewsPage: nextPage }),
-      resetScroll: false,
-    });
-  };
   // The streamed review data can reach the client before hydration. Wait for
   // hydration so the server and client render the same summary.
   const reviewsQuery = useHydratedQueryResult(
@@ -100,7 +86,6 @@ function ProxyProviderPageContent({
         itemType: "proxy",
         slugs: [provider.slug],
         includeWrittenReviews: true,
-        reviewsPage,
       }),
     ),
   );
@@ -112,14 +97,13 @@ function ProxyProviderPageContent({
       <JsonLd data={pageJsonLd} />
       {/* A failed review request must not replace the page with an error. */}
       <CatchBoundary
-        getResetKey={() => `${provider.slug}:${reviewsPage}`}
+        getResetKey={() => provider.slug}
         errorComponent={() => <JsonLd data={productJsonLd} />}
       >
         <Suspense fallback={<JsonLd data={productJsonLd} />}>
           <ProxyProductStructuredData
             productJsonLd={productJsonLd}
             provider={provider}
-            reviewsPage={reviewsPage}
           />
         </Suspense>
       </CatchBoundary>
@@ -208,8 +192,6 @@ function ProxyProviderPageContent({
       <ItemReviewsSection
         itemType="proxy"
         itemName={provider.name}
-        onReviewPageChange={setReviewPage}
-        reviewPage={reviewsPage}
         slug={provider.slug}
       />
 
@@ -229,11 +211,9 @@ function ProxyProviderPageContent({
 }
 
 function getProxyDetailPageData({
-  reviewsPage,
   slug,
   locale,
 }: {
-  reviewsPage: number;
   slug: string;
   locale: Locale;
 }): ProxyDetailPageData {
@@ -313,21 +293,12 @@ function getProxyDetailPageData({
     pageJsonLd: localizeProviderData(pageJsonLd, locale),
     productJsonLd: localizeProviderData(productJsonLd, locale),
     provider,
-    reviewsPage,
   };
 }
 
 export const Route = createFileRoute("/{-$lang}/get-proxies/$slug")({
-  validateSearch: Schema.toStandardSchemaV1(reviewsSearchSchema),
-  search: {
-    middlewares: [stripSearchParams({ reviewsPage: 1, invite: false })],
-  },
-  loaderDeps: ({ search }) => ({
-    reviewsPage: search.reviewsPage,
-  }),
-  loader: ({ context, deps, params }) => {
+  loader: ({ context, params }) => {
     const data = getProxyDetailPageData({
-      reviewsPage: deps.reviewsPage,
       slug: params.slug,
       locale: isLocale(params.lang) ? params.lang : "en",
     });
@@ -337,7 +308,6 @@ export const Route = createFileRoute("/{-$lang}/get-proxies/$slug")({
           itemType: "proxy",
           slugs: [data.provider.slug],
           includeWrittenReviews: true,
-          reviewsPage: data.reviewsPage,
         }),
       )
       .catch(noop);

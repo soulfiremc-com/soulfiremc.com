@@ -564,8 +564,6 @@
   "reviews.invite.linkCopied": "Bewertungslink kopiert",
   "reviews.invite.label": "Eingeladen",
   "reviews.invite.labelDescription": "Der Shop hat dieser Person seinen Bewertungslink geschickt.",
-  "reviews.invite.noticeTitle": "Du hast einen Bewertungslink geöffnet",
-  "reviews.invite.noticeDescription": "Deine Bewertung erhält das Label „Eingeladen“, damit Leser sehen, dass der Shop darum gebeten hat.",
   "simulation.3dAnimationIsUnavailableShowingAStillScene": "Die 3D-Animation ist nicht verfügbar. Es wird ein Standbild angezeigt.",
   "simulation.advanceSimulationByOneSecond": "Simulation um eine Sekunde fortsetzen",
   "simulation.aggression": "Aggressivität",
@@ -1059,5 +1057,9 @@
   "reviews.invite.bannerTitle": "{name} bittet dich um eine Bewertung",
   "reviews.invite.bannerDescription": "Schreib eine ehrliche Bewertung deines Kaufs. Sie erhält das Label „Eingeladen“.",
   "reviews.savedDescription": "Deine Sterne zählen jetzt. Dein Text erscheint, sobald ein Moderator ihn geprüft hat.",
-  "reviews.noRatingsDescription": "Hier erscheinen Bewertungen von Käufern."
+  "reviews.noRatingsDescription": "Hier erscheinen Bewertungen von Käufern.",
+  "reviews.page.metaDescription": "Bewerte {name} und erzähle anderen Käufern, wie dein Kauf gelaufen ist.",
+  "reviews.page.thanksTitle": "Danke für deine Bewertung",
+  "reviews.page.viewListing": "{name} auf SoulFire ansehen",
+  "reviews.page.signInHint": "Vor dem Veröffentlichen meldest du dich an. Dein Text bleibt erhalten."
 }

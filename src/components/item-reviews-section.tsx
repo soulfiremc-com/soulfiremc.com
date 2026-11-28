@@ -2,7 +2,6 @@
 
 import { useT, useLocale } from "@/lib/i18n-react";
 
-import { useHydrated, useLocation, useSearch } from "@tanstack/react-router";
 import { useCopyButton } from "fumadocs-ui/utils/use-copy-button";
 import {
   Check,
@@ -17,7 +16,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AdminRemoveReviewButton } from "@/components/admin-remove-review-button";
 import { ProviderInfoPopover } from "@/components/provider-info-popover";
@@ -26,7 +25,6 @@ import { ReviewRemoveDialog } from "@/components/review-remove-dialog";
 import { ReviewTurnstileProvider } from "@/components/review-turnstile-provider";
 import { SignInRequiredCredenza } from "@/components/sign-in-required-credenza";
 import { CustomTimeAgo } from "@/components/time-ago";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,27 +46,25 @@ import {
   Pagination,
   PaginationContent,
   PaginationItem,
-  PaginationLink,
 } from "@/components/ui/pagination";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  useRestoredReviewDraft,
+  useSaveReview,
+} from "@/hooks/use-review-editor";
 import { emptyWrittenReviews, useReviews } from "@/hooks/use-reviews";
 import { useSession } from "@/lib/auth-hooks";
 import type { MessageKey } from "@/lib/messages";
 import {
   emptyReviewSummary,
   type ItemType,
-  REVIEW_BODY_MIN_LENGTH,
   type PublicReviewRecord,
   type RatingCounts,
   type ReviewSummary,
   type UserReviewRecord,
 } from "@/lib/review-core";
-import {
-  type ReviewDraft,
-  saveReviewDraft,
-  takeReviewDraft,
-} from "@/lib/review-draft";
+import type { ReviewDraft } from "@/lib/review-draft";
 import { getReviewLinkUrl } from "@/lib/review-links";
 import type { ReviewMutationResult } from "@/lib/review-mutations";
 import { cn, generateN } from "@/lib/utils";
@@ -121,41 +117,27 @@ function InvitedBadge() {
   );
 }
 
-function ReviewPageLink({
+function ReviewPageButton({
   children,
-  href,
+  disabled,
   label,
-  onNavigate,
+  onClick,
 }: {
   children: ReactNode;
-  href: string | undefined;
+  disabled: boolean;
   label: string;
-  onNavigate: () => void;
+  onClick: () => void;
 }) {
-  if (!href) {
-    return (
-      <Button type="button" variant="ghost" aria-label={label} disabled>
-        {children}
-      </Button>
-    );
-  }
-
   return (
-    <PaginationLink
-      size="default"
+    <Button
+      type="button"
+      variant="ghost"
       aria-label={label}
-      href={href}
-      onClick={(event) => {
-        // Let modified clicks open the page URL in a new tab or window.
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-          return;
-        }
-        event.preventDefault();
-        onNavigate();
-      }}
+      disabled={disabled}
+      onClick={onClick}
     >
       {children}
-    </PaginationLink>
+    </Button>
   );
 }
 
@@ -447,14 +429,10 @@ function ReviewEntry({ entry }: { entry: PublicReviewRecord }) {
 export function ItemReviewsSection({
   itemType,
   itemName,
-  onReviewPageChange,
-  reviewPage,
   slug,
 }: {
   itemType: ItemType;
   itemName: string;
-  onReviewPageChange: (page: number) => void;
-  reviewPage: number;
   slug: string;
 }) {
   return (
@@ -464,8 +442,6 @@ export function ItemReviewsSection({
         key={`${itemType}:${slug}`}
         itemType={itemType}
         itemName={itemName}
-        onReviewPageChange={onReviewPageChange}
-        reviewPage={reviewPage}
         slug={slug}
       />
     </ReviewTurnstileProvider>
@@ -475,18 +451,15 @@ export function ItemReviewsSection({
 function ItemReviewsSectionContent({
   itemType,
   itemName,
-  onReviewPageChange,
-  reviewPage,
   slug,
 }: {
   itemType: ItemType;
   itemName: string;
-  onReviewPageChange: (page: number) => void;
-  reviewPage: number;
   slug: string;
 }) {
   const t = useT();
   const locale = useLocale();
+  const [reviewPage, setReviewPage] = useState(1);
   const reviewSlugs = useMemo(() => [slug], [slug]);
   const { data: session, isPending: sessionPending } = useSession();
   const {
@@ -518,47 +491,20 @@ function ItemReviewsSectionContent({
   const [composerOpen, setComposerOpen] = useState(false);
   // A draft saved before sign-in replaces the stored review in the composer.
   const [draft, setDraft] = useState<ReviewDraft | null>(null);
-  const location = useLocation();
-  // Prerendered pages render without the search, so read it after hydration.
-  const hydrated = useHydrated();
-  const inviteParam = useSearch({
-    strict: false,
-    select: (search) => search.invite === true,
-  });
-  const invited = hydrated && inviteParam;
-  const reviewPageHref = (page: number) => {
-    const search = new URLSearchParams(location.searchStr);
-    if (page > 1) {
-      search.set("reviewsPage", String(page));
-    } else {
-      search.delete("reviewsPage");
-    }
-    const query = search.toString();
-    // A real URL keeps pagination working before hydration and in new tabs.
-    return `${location.pathname}${query ? `?${query}` : ""}#${REVIEWS_SECTION_ID}`;
-  };
   const changeReviewPage = (page: number) => {
-    if (!loading && !refreshing) {
-      onReviewPageChange(page);
-    }
+    if (loading || refreshing) return;
+    setReviewPage(page);
+    document
+      .querySelector(`#${REVIEWS_SECTION_ID}`)
+      ?.scrollIntoView({ block: "start" });
   };
 
-  useEffect(() => {
-    // Consume the draft only after mount. Cancel if React replays the effect
-    // or the visitor navigates away before the first frame.
-    const frame = requestAnimationFrame(() => {
-      const restored = takeReviewDraft(itemType, slug);
-      if (restored) {
-        setDraft(restored);
-        // The visitor signed in to send this draft, so continue where they
-        // left off.
-        setComposerOpen(true);
-      }
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [itemType, slug]);
+  useRestoredReviewDraft(itemType, slug, (restored) => {
+    setDraft(restored);
+    // The visitor signed in to send this draft, so continue where they left
+    // off.
+    setComposerOpen(true);
+  });
 
   const hasPreviousPage = reviewPageData.page > 1;
   const hasNextPage = reviewPageData.page < reviewPageData.totalPages;
@@ -580,53 +526,27 @@ function ItemReviewsSectionContent({
     setComposerOpen(true);
   };
 
+  const sendReview = useSaveReview({
+    itemType,
+    slug,
+    invited: false,
+    upsertReview,
+    onSignInRequired: () => {
+      setComposerOpen(false);
+      setShowSignInPrompt(true);
+    },
+  });
+
   const saveReview = async (review: ReviewDraft) => {
-    let result: ReviewMutationResult;
-    try {
-      result = await upsertReview(slug, { ...review, invited });
-    } catch {
-      toast.error(t("reviews.errors.saveFailed"), {
-        description: t("reviews.errors.connectionDescription"),
-      });
-      return;
-    }
-    if (result.skipped) return;
-    switch (result.error) {
-      case "unauthorized": {
-        saveReviewDraft(itemType, slug, review);
-        setComposerOpen(false);
-        setShowSignInPrompt(true);
-        return;
-      }
-      case "verification": {
-        toast.error(t("reviews.verificationFailed"), {
-          description: t("reviews.errors.reviewVerification"),
-        });
-        return;
-      }
-      case "invalid": {
-        toast.error(t("reviews.errors.saveFailed"), {
-          description: t("reviews.composer.bodyHint", {
-            min: REVIEW_BODY_MIN_LENGTH,
-          }),
-        });
-        return;
-      }
-      case null: {
-        break;
-      }
-      default: {
-        result.error satisfies never;
-        return;
-      }
-    }
+    const saved = await sendReview(review);
+    if (!saved) return;
     setDraft(null);
     setComposerOpen(false);
     toast.success(
       t(currentReview ? "reviews.reviewUpdated" : "reviews.reviewSaved"),
       {
         description: t(
-          result.held
+          saved.held
             ? "reviews.own.held.description"
             : "reviews.savedDescription",
         ),
@@ -691,18 +611,6 @@ function ItemReviewsSectionContent({
           />
 
           <div className="flex min-w-0 flex-col gap-4">
-            {invited && !currentReview ? (
-              <Alert>
-                <MailOpen />
-                <AlertTitle>
-                  {t("reviews.invite.bannerTitle", { name: itemName })}
-                </AlertTitle>
-                <AlertDescription>
-                  {t("reviews.invite.bannerDescription")}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-
             {currentReview ? (
               <OwnReviewCard
                 review={currentReview}
@@ -761,14 +669,10 @@ function ItemReviewsSectionContent({
                     >
                       <PaginationContent>
                         <PaginationItem>
-                          <ReviewPageLink
+                          <ReviewPageButton
                             label={t("reviews.previousPage")}
-                            href={
-                              hasPreviousPage && !refreshing
-                                ? reviewPageHref(reviewPageData.page - 1)
-                                : undefined
-                            }
-                            onNavigate={() => {
+                            disabled={!hasPreviousPage || refreshing}
+                            onClick={() => {
                               changeReviewPage(reviewPageData.page - 1);
                             }}
                           >
@@ -776,7 +680,7 @@ function ItemReviewsSectionContent({
                             <span className="hidden sm:block">
                               {t("common.previous")}
                             </span>
-                          </ReviewPageLink>
+                          </ReviewPageButton>
                         </PaginationItem>
                         <PaginationItem>
                           <span
@@ -790,14 +694,10 @@ function ItemReviewsSectionContent({
                           </span>
                         </PaginationItem>
                         <PaginationItem>
-                          <ReviewPageLink
+                          <ReviewPageButton
                             label={t("reviews.nextPage")}
-                            href={
-                              hasNextPage && !refreshing
-                                ? reviewPageHref(reviewPageData.page + 1)
-                                : undefined
-                            }
-                            onNavigate={() => {
+                            disabled={!hasNextPage || refreshing}
+                            onClick={() => {
                               changeReviewPage(reviewPageData.page + 1);
                             }}
                           >
@@ -805,7 +705,7 @@ function ItemReviewsSectionContent({
                               {t("common.next")}
                             </span>
                             <ChevronRight />
-                          </ReviewPageLink>
+                          </ReviewPageButton>
                         </PaginationItem>
                       </PaginationContent>
                     </Pagination>
@@ -836,7 +736,6 @@ function ItemReviewsSectionContent({
           body: draft?.body ?? currentReview?.body ?? "",
         }}
         editing={currentReview !== undefined}
-        invited={invited}
         pending={pending}
         onSubmit={(review) => void saveReview(review)}
       />

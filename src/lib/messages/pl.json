@@ -564,8 +564,6 @@
   "reviews.invite.linkCopied": "Skopiowano link do opinii",
   "reviews.invite.label": "Zaproszony",
   "reviews.invite.labelDescription": "Sklep wysłał tej osobie swój link do opinii.",
-  "reviews.invite.noticeTitle": "Otwierasz link do opinii",
-  "reviews.invite.noticeDescription": "Twoja opinia będzie miała etykietę Zaproszony, aby czytelnicy wiedzieli, że sklep o nią poprosił.",
   "simulation.3dAnimationIsUnavailableShowingAStillScene": "Animacja 3D jest niedostępna. Wyświetlany jest nieruchomy obraz.",
   "simulation.advanceSimulationByOneSecond": "Przesuń symulację o sekundę",
   "simulation.aggression": "Agresja",
@@ -1059,5 +1057,9 @@
   "reviews.invite.bannerTitle": "{name} prosi Cię o opinię",
   "reviews.invite.bannerDescription": "Napisz szczerą opinię o zakupie. Otrzyma etykietę „Zaproszony”.",
   "reviews.savedDescription": "Twoja ocena już się liczy. Tekst pojawi się po sprawdzeniu przez moderatora.",
-  "reviews.noRatingsDescription": "Tutaj pojawią się oceny kupujących."
+  "reviews.noRatingsDescription": "Tutaj pojawią się oceny kupujących.",
+  "reviews.page.metaDescription": "Oceń {name} i opowiedz innym kupującym, jak przebiegł zakup.",
+  "reviews.page.thanksTitle": "Dziękujemy za opinię",
+  "reviews.page.viewListing": "Zobacz {name} w SoulFire",
+  "reviews.page.signInHint": "Przed publikacją opinii zalogujesz się. Twój tekst zostanie zachowany."
 }

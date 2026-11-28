@@ -565,8 +565,6 @@
   "reviews.invite.linkCopied": "Review link copied",
   "reviews.invite.label": "Invited",
   "reviews.invite.labelDescription": "The shop sent this reviewer its review link.",
-  "reviews.invite.noticeTitle": "You opened a review link",
-  "reviews.invite.noticeDescription": "Your review will show an Invited label, so readers know the shop asked for it.",
   "simulation.3dAnimationIsUnavailableShowingAStillScene": "3D animation is unavailable. Showing a still scene.",
   "simulation.advanceSimulationByOneSecond": "Advance simulation by one second",
   "simulation.aggression": "Aggression",
@@ -1068,5 +1066,9 @@
   "reviews.invite.bannerTitle": "{name} asked you for a review",
   "reviews.invite.bannerDescription": "Write an honest review of your purchase. It will show an Invited label.",
   "reviews.savedDescription": "Your rating counts now. Your text appears once a moderator checks it.",
-  "reviews.noRatingsDescription": "Ratings from buyers will appear here."
+  "reviews.noRatingsDescription": "Ratings from buyers will appear here.",
+  "reviews.page.metaDescription": "Rate {name} and tell other buyers how your purchase went.",
+  "reviews.page.thanksTitle": "Thanks for your review",
+  "reviews.page.viewListing": "View {name} on SoulFire",
+  "reviews.page.signInHint": "You sign in before your review is posted. Your text is kept."
 }

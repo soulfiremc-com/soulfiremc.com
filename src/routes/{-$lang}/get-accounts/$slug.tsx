@@ -6,7 +6,6 @@ import {
   providerSinceIsoDate,
 } from "@/lib/provider-i18n";
 import { useT, useLocale } from "@/lib/i18n-react";
-import { Schema } from "effect";
 import { discordEmbedScript } from "@/lib/discord-embed";
 import { SiDiscord, SiTrustpilot } from "@icons-pack/react-simple-icons";
 import { noop, useQuery, useSuspenseQuery } from "@tanstack/react-query";
@@ -15,7 +14,6 @@ import {
   createFileRoute,
   Link,
   notFound,
-  stripSearchParams,
 } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -74,7 +72,6 @@ import {
   getReviewJsonLd,
 } from "@/lib/review-core";
 import { reviewsQueryOptions } from "@/lib/reviews-query";
-import { reviewsSearchSchema } from "@/lib/reviews-search-params";
 import { useHydratedQueryResult } from "@/hooks/use-hydrated-query-result";
 import { getCanonicalLinks, getPageMeta } from "@/lib/seo";
 import { cn } from "@/lib/utils";
@@ -151,16 +148,13 @@ type AccountDetailPageData = {
   pageJsonLd: WithContext<WebPage>;
   productJsonLd: WithContext<Product>;
   providers: Provider[];
-  reviewsPage: number;
   shop: Shop;
 };
 
 function getAccountDetailPageData({
-  reviewsPage,
   slug,
   locale,
 }: {
-  reviewsPage: number;
   slug: string;
   locale: Locale;
 }): AccountDetailPageData {
@@ -256,7 +250,6 @@ function getAccountDetailPageData({
     pageJsonLd: localizeProviderData(pageJsonLd, locale),
     productJsonLd: localizeProviderData(productJsonLd, locale),
     providers,
-    reviewsPage,
     shop,
   };
 }
@@ -272,7 +265,6 @@ function AccountProductSeoEnrichment({
       itemType: "account",
       slugs: [data.shop.slug],
       includeWrittenReviews: true,
-      reviewsPage: data.reviewsPage,
     }),
   );
   const { data: liveShopData } = useSuspenseQuery(
@@ -368,16 +360,8 @@ function SocialLinks({
 }
 
 export const Route = createFileRoute("/{-$lang}/get-accounts/$slug")({
-  validateSearch: Schema.toStandardSchemaV1(reviewsSearchSchema),
-  search: {
-    middlewares: [stripSearchParams({ reviewsPage: 1, invite: false })],
-  },
-  loaderDeps: ({ search }) => ({
-    reviewsPage: search.reviewsPage,
-  }),
-  loader: ({ context, deps, params }) => {
+  loader: ({ context, params }) => {
     const data = getAccountDetailPageData({
-      reviewsPage: deps.reviewsPage,
       slug: params.slug,
       locale: isLocale(params.lang) ? params.lang : "en",
     });
@@ -393,7 +377,6 @@ export const Route = createFileRoute("/{-$lang}/get-accounts/$slug")({
           itemType: "account",
           slugs: [data.shop.slug],
           includeWrittenReviews: true,
-          reviewsPage: data.reviewsPage,
         }),
       )
       .catch(noop);
@@ -452,13 +435,6 @@ function AccountDetailPage() {
   const t = useT();
   const locale = useLocale();
   const data = Route.useLoaderData();
-  const navigate = Route.useNavigate();
-  const setReviewPage = (reviewsPage: number) => {
-    void navigate({
-      search: (previous) => ({ ...previous, reviewsPage }),
-      resetScroll: false,
-    });
-  };
   const theme = data.shop.theme ? PROVIDER_THEMES[data.shop.theme] : undefined;
   const affiliateBadgeClassName =
     data.shop.theme === "localts" ? theme?.badge : undefined;
@@ -472,7 +448,6 @@ function AccountDetailPage() {
         itemType: "account",
         slugs: [data.shop.slug],
         includeWrittenReviews: true,
-        reviewsPage: data.reviewsPage,
       }),
     ),
   );
@@ -491,7 +466,7 @@ function AccountDetailPage() {
         <JsonLd data={data.pageJsonLd} />
         {/* A failed review or stock request must not replace the page. */}
         <CatchBoundary
-          getResetKey={() => `${data.shop.slug}:${data.reviewsPage}`}
+          getResetKey={() => data.shop.slug}
           errorComponent={() => <JsonLd data={data.productJsonLd} />}
         >
           <Suspense fallback={<JsonLd data={data.productJsonLd} />}>
@@ -776,8 +751,6 @@ function AccountDetailPage() {
         <ItemReviewsSection
           itemType="account"
           itemName={data.shop.name}
-          onReviewPageChange={setReviewPage}
-          reviewPage={data.reviewsPage}
           slug={data.shop.slug}
         />
 
