@@ -2,6 +2,15 @@ import type { AggregateRating, Review as SchemaReview } from "schema-dts";
 
 export type ItemType = "account" | "proxy" | "resource";
 
+/** Every review needs written text of at least this many characters. */
+export const REVIEW_BODY_MIN_LENGTH = 20;
+export const REVIEW_BODY_MAX_LENGTH = 2000;
+
+/** Whether review text is long enough once surrounding spaces are removed. */
+export function isReviewBodyValid(body: string) {
+  return body.trim().length >= REVIEW_BODY_MIN_LENGTH;
+}
+
 export function normalizeReviewSlugs(slugs: string[]) {
   return [
     ...new Set(slugs.map((slug) => slug.trim()).filter(Boolean)),
@@ -87,8 +96,16 @@ export type PublicReviewRecord = {
   authorImage: string | null;
 };
 
+/** Public review counts for 1 to 5 stars, at indexes 0 to 4. */
+export type RatingCounts = [number, number, number, number, number];
+
+export function emptyRatingCounts(): RatingCounts {
+  return [0, 0, 0, 0, 0];
+}
+
 export type PaginatedPublicReviewRecords = {
   entries: PublicReviewRecord[];
+  ratingCounts: RatingCounts;
   page: number;
   pageSize: number;
   totalCount: number;

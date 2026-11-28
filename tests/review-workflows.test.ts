@@ -80,7 +80,7 @@ const input = {
   itemType: "account",
   itemSlug: "shop",
   rating: 5,
-  body: "  Helpful service  ",
+  body: "  Helpful service and fast delivery  ",
   invited: false,
 } as const;
 const readInput: GetReviewsInput = {
@@ -143,23 +143,20 @@ await test("new reviews verify before inserting and normalize comments for moder
   assert.deepEqual(written[0], {
     ...input,
     userId: "user-1",
-    body: "Helpful service",
+    body: "Helpful service and fast delivery",
     commentStatus: "pending",
     ratingStatus: "approved",
   });
-  await run(submitReview({ ...input, body: "  " }));
-  assert.equal(defined(written[1]).body, null);
-  assert.equal(defined(written[1]).commentStatus, "approved");
   await run(submitReview({ ...input, body: "x".repeat(2001) }));
-  assert.equal(defined(written[2]).body?.length, 2000);
+  assert.equal(defined(written[1]).body?.length, 2000);
 });
 
 await test("review edits verify again and retain approval only for unchanged approved comments", async () => {
-  const cases: [ExistingReview, string | null, string][] = [
+  const cases: [ExistingReview, string, string][] = [
     [
       {
         id: "id",
-        body: "Helpful service",
+        body: "Helpful service and fast delivery",
         commentStatus: "approved",
         invited: false,
         ratingStatus: "approved",
@@ -175,13 +172,13 @@ await test("review edits verify again and retain approval only for unchanged app
         invited: false,
         ratingStatus: "approved",
       },
-      "changed",
+      "Changed text that is long enough",
       "pending",
     ],
     [
       {
         id: "id",
-        body: "Helpful service",
+        body: "Helpful service and fast delivery",
         commentStatus: "pending",
         invited: false,
         ratingStatus: "approved",
@@ -192,24 +189,13 @@ await test("review edits verify again and retain approval only for unchanged app
     [
       {
         id: "id",
-        body: "Helpful service",
+        body: "Helpful service and fast delivery",
         commentStatus: "rejected",
         invited: false,
         ratingStatus: "approved",
       },
       input.body,
       "pending",
-    ],
-    [
-      {
-        id: "id",
-        body: "old",
-        commentStatus: null,
-        invited: false,
-        ratingStatus: "approved",
-      },
-      null,
-      "approved",
     ],
   ];
   for (const [existing, body, commentStatus] of cases) {
@@ -235,7 +221,7 @@ await test("review edits verify again and retain approval only for unchanged app
     assert.deepEqual(update, {
       id: "id",
       rating: 5,
-      body: body?.trim() || null,
+      body: body.trim(),
       commentStatus,
       invited: false,
     });
@@ -331,6 +317,7 @@ await test("review reads preserve personal reviews and pagination, and skip pers
     pageSize: 8,
     totalCount: 9,
     totalPages: 2,
+    ratingCounts: [0, 0, 1, 3, 5] as [number, number, number, number, number],
   };
   const store: Partial<ReviewStoreService> = {
     summaries: (type, slugs) => {
@@ -390,6 +377,7 @@ await test("review reads fall back for operational failures while defects still 
     userReviews: {},
     writtenReviews: {
       entries: [],
+      ratingCounts: [0, 0, 0, 0, 0],
       page: 2,
       pageSize: 8,
       totalCount: 0,
@@ -495,49 +483,14 @@ await test("review submissions verify before reading or writing storage", async 
   });
 });
 
-await test("an empty comment clears the stored comment and needs no moderation", async () => {
-  const updates: unknown[] = [];
-  const run = dependencies({
-    store: {
-      find: () =>
-        Effect.succeed<ExistingReview | undefined>({
-          id: "id",
-          body: "Written comment",
-          commentStatus: "rejected",
-          invited: false,
-          ratingStatus: "approved",
-        }),
-      update: (id, value) =>
-        Effect.sync(() => {
-          updates.push({ id, ...value });
-        }),
-    },
-  });
-  assert.deepEqual(await run(submitReview({ ...input, body: null })), {
-    ok: true,
-    ratingStatus: "approved",
-  });
-  assert.deepEqual(updates[0], {
-    id: "id",
-    rating: 5,
-    body: null,
-    commentStatus: "approved",
-    invited: false,
-  });
-
-  const created: ReviewWrite[] = [];
-  const first = dependencies({
-    store: {
-      find: () => Effect.succeed<ExistingReview | undefined>(undefined),
-      create: (value) =>
-        Effect.sync(() => {
-          created.push(value);
-        }),
-    },
-  });
-  await first(submitReview({ ...input, body: "   " }));
-  assert.equal(defined(created[0]).body, null);
-  assert.equal(defined(created[0]).commentStatus, "approved");
+await test("every review needs text before it reaches verification or storage", async () => {
+  const run = dependencies({ verify: Effect.die(new Error("Verified")) });
+  for (const body of ["", "   ", "Too short", ` ${"x".repeat(19)} `]) {
+    assert.deepEqual(await run(submitReview({ ...input, body })), {
+      ok: false,
+      error: "invalid",
+    });
+  }
 });
 
 await test("cut comments are stored as trimmed text that moderation can match", async () => {

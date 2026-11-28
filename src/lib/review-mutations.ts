@@ -12,7 +12,7 @@ import type {
 } from "@/lib/reviews-actions";
 
 export type ReviewMutationResult = {
-  error: "unauthorized" | "verification" | null;
+  error: "unauthorized" | "verification" | "invalid" | null;
   /** Another request was running, so this one did not reach the server. */
   skipped?: true;
   /** The rating waits for a moderator before it counts. */

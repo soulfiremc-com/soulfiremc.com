@@ -80,7 +80,10 @@ void test(
           );
           assert.ok(
             html.includes(
-              translate(locale, suffix ? "reviews.writtenReview" : "faq.title"),
+              translate(
+                locale,
+                suffix ? "reviews.ratingsReviews" : "faq.title",
+              ),
             ),
             path,
           );

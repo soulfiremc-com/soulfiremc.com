@@ -3,6 +3,7 @@
 import { useT, useLocale } from "@/lib/i18n-react";
 
 import { Star } from "lucide-react";
+import { useState } from "react";
 import { cn, generateN } from "@/lib/utils";
 
 type Size = "sm" | "md" | "lg";
@@ -71,16 +72,24 @@ export function ReviewStarInput({
   onChange,
   disabled,
   labelledBy,
+  large = false,
 }: {
   /** The selected rating, or 0 when nothing is selected yet. */
   value: number;
   onChange: (value: number) => void;
   disabled?: boolean;
   labelledBy?: string;
+  large?: boolean;
 }) {
   const t = useT();
+  // Preview the rating under the pointer before it is chosen.
+  const [hovered, setHovered] = useState<number | null>(null);
+  const shown = disabled ? value : (hovered ?? value);
   return (
     <div
+      onPointerLeave={() => {
+        setHovered(null);
+      }}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a labelled group of star buttons; fieldset would add form semantics and min-content sizing
       role="group"
       aria-labelledby={labelledBy}
@@ -88,7 +97,7 @@ export function ReviewStarInput({
     >
       {Array.from({ length: 5 }, (_, index) => {
         const starValue = index + 1;
-        const active = starValue <= value;
+        const active = starValue <= shown;
 
         return (
           <button
@@ -99,6 +108,9 @@ export function ReviewStarInput({
             onClick={() => {
               if (!disabled) onChange(starValue);
             }}
+            onPointerEnter={() => {
+              setHovered(starValue);
+            }}
             aria-disabled={disabled || undefined}
             className={cn(
               "rounded-sm p-1 text-rating transition-transform outline-none hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:scale-100",
@@ -107,7 +119,12 @@ export function ReviewStarInput({
             aria-label={t("reviews.setRating5", { count: starValue })}
             aria-pressed={value === starValue}
           >
-            <Star className={cn(sizeClasses.lg, active && "fill-current")} />
+            <Star
+              className={cn(
+                large ? "block size-8 shrink-0" : sizeClasses.lg,
+                active && "fill-current",
+              )}
+            />
           </button>
         );
       })}

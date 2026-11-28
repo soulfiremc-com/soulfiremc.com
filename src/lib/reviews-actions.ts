@@ -66,7 +66,7 @@ const submitReviewInputSchema = Schema.Struct({
   rating: Schema.Finite.check(Schema.isInt())
     .check(Schema.isGreaterThanOrEqualTo(1))
     .check(Schema.isLessThanOrEqualTo(5)),
-  body: Schema.NullOr(Schema.String),
+  body: Schema.String.check(Schema.isMaxLength(4000)),
   turnstileToken: Schema.NullOr(Schema.String).pipe(
     Schema.withDecodingDefaultType(Effect.succeed(null)),
   ),

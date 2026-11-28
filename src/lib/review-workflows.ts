@@ -1,6 +1,9 @@
 import { Clock, Context, Schema, Effect } from "effect";
 import {
+  emptyRatingCounts,
   emptyReviewSummary,
+  isReviewBodyValid,
+  REVIEW_BODY_MAX_LENGTH,
   type ItemType,
   type PaginatedPublicReviewRecords,
   type ReviewCommentStatus,
@@ -52,6 +55,11 @@ export class ReviewStoreError extends Schema.TaggedError<
   ReviewStoreError,
   { readonly brand: unique symbol }
 >()("ReviewStoreError", { operation: Schema.String, cause: Schema.Unknown }) {}
+// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
+class ReviewBodyError extends Schema.TaggedError<
+  ReviewBodyError,
+  { readonly brand: unique symbol }
+>()("ReviewBodyError", {}) {}
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
 class ReviewUnauthorizedError extends Schema.TaggedError<
   ReviewUnauthorizedError,
@@ -133,7 +141,7 @@ export type SubmitReviewInput = {
   itemType: ItemType;
   itemSlug: string;
   rating: number;
-  body: string | null;
+  body: string;
   /** The reviewer opened the shop's review link. */
   invited: boolean;
 };
@@ -146,7 +154,7 @@ export type GetReviewsResult = {
 };
 export type SubmitReviewResult =
   | { ok: true; ratingStatus: ReviewRatingStatus }
-  | { ok: false; error: "unauthorized" }
+  | { ok: false; error: "unauthorized" | "invalid" }
   | { ok: false; error: "verification"; errorCodes: string[] };
 export type DeleteReviewResult =
   | { ok: true }
@@ -193,6 +201,7 @@ function emptyReviews(
       input.includeWrittenReviews && slugs.length === 1
         ? {
             entries: [],
+            ratingCounts: emptyRatingCounts(),
             page: input.reviewsPage,
             pageSize: REVIEWS_PAGE_SIZE,
             totalCount: 0,
@@ -255,6 +264,11 @@ export const submitReview = Effect.fn("submitReview")(function* (
 ) {
   return yield* Effect.gen(function* () {
     const user = yield* requireUser;
+    // Trim again after the cut, so the stored text matches the trimmed text
+    // that moderators see and send back.
+    const body = input.body.trim().slice(0, REVIEW_BODY_MAX_LENGTH).trimEnd();
+    // Text explains a rating to other buyers, so every rating needs it.
+    if (!isReviewBodyValid(body)) return yield* ReviewBodyError.make();
     // Every write needs a fresh challenge, so edits cannot flood the
     // database or the moderation queue.
     const { verify } = yield* ReviewVerification;
@@ -262,13 +276,9 @@ export const submitReview = Effect.fn("submitReview")(function* (
     const store = yield* ReviewStore;
     const existing = yield* store.find(user.id, input.itemType, input.itemSlug);
     const now = yield* Clock.currentTimeMillis;
-    // Trim again after the cut, so the stored text matches the trimmed text
-    // that moderators see and send back.
-    const body = input.body?.trim().slice(0, 2000).trimEnd() || null;
     const commentStatus: ReviewCommentStatus =
-      !body ||
-      (existing?.commentStatus === "approved" &&
-        (existing.body?.trim() || null) === body)
+      existing?.commentStatus === "approved" &&
+      (existing.body?.trim() || null) === body
         ? "approved"
         : "pending";
 
@@ -305,6 +315,8 @@ export const submitReview = Effect.fn("submitReview")(function* (
     Effect.catchTags({
       ReviewUnauthorizedError: () =>
         Effect.succeed({ ok: false, error: "unauthorized" } as const),
+      ReviewBodyError: () =>
+        Effect.succeed({ ok: false, error: "invalid" } as const),
       TurnstileVerificationError: (error) =>
         Effect.succeed({
           ok: false,

@@ -11,6 +11,7 @@ import { useHydratedQueryResult } from "@/hooks/use-hydrated-query-result";
 import { useReviewTurnstile } from "@/components/review-turnstile-context";
 import { useSession } from "@/lib/auth-hooks";
 import {
+  emptyRatingCounts,
   emptyReviewSummary,
   isSameReviewItems,
   type ItemType,
@@ -51,6 +52,7 @@ export function emptyWrittenReviews(
 ): PaginatedPublicReviewRecords {
   return {
     entries: [],
+    ratingCounts: emptyRatingCounts(),
     page,
     pageSize: 8,
     totalCount: 0,

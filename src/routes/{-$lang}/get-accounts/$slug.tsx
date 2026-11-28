@@ -775,6 +775,7 @@ function AccountDetailPage() {
 
         <ItemReviewsSection
           itemType="account"
+          itemName={data.shop.name}
           onReviewPageChange={setReviewPage}
           reviewPage={data.reviewsPage}
           slug={data.shop.slug}

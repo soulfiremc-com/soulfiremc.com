@@ -141,7 +141,7 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
             itemType: "account",
             itemSlug: slug,
             rating: 5,
-            body: "Useful service",
+            body: "Useful service with quick delivery",
             invited: false,
           } as const;
           assert.deepEqual(await run(submitReview(input)), {
@@ -211,7 +211,7 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
           );
           assert.equal(
             defined(result.writtenReviews?.entries[0]).body,
-            "Useful service",
+            "Useful service with quick delivery",
           );
           assert.equal(defined(result.summaries[slug]).averageRating, 4);
           assert.equal(
@@ -269,7 +269,7 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
                 itemType: "account",
                 itemSlug: slug,
                 rating: 1,
-                body: null,
+                body: "Never received my order at all.",
                 invited: false,
               }),
             ),
@@ -295,14 +295,14 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
           );
           assert.ok(queued);
           assert.equal(queued.ratingHeld, true);
-          assert.equal(queued.body, null);
+          assert.equal(queued.body, "Never received my order at all.");
           // A held rating is approved or removed, never only rejected.
           assert.deepEqual(
             await run(
               moderateReview({
                 reviewId: queued.id,
                 commentStatus: "rejected",
-                body: "",
+                body: queued.body,
               }),
             ),
             { ok: false, error: "stale" },
@@ -312,7 +312,7 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
               moderateReview({
                 reviewId: queued.id,
                 commentStatus: "approved",
-                body: "",
+                body: queued.body,
               }),
             ),
             { ok: true },

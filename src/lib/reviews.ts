@@ -5,10 +5,12 @@ import { getAvatarUrl } from "@/lib/avatar";
 import { user } from "@/lib/db/auth-schema";
 import { review } from "@/lib/db/schema";
 import {
+  emptyRatingCounts,
   emptyReviewSummary,
   type ItemType,
   type PaginatedPublicReviewRecords,
   type PublicReviewRecord,
+  type RatingCounts,
   type ReviewCommentStatus,
   type ReviewSummary,
   type UserReviewRecord,
@@ -238,6 +240,32 @@ export const getWrittenReviews = Effect.fn("Reviews.getWrittenReviews")(
   },
 );
 
+export const getRatingCounts = Effect.fn("Reviews.getRatingCounts")(function* (
+  itemType: ItemType,
+  slug: string,
+) {
+  const { reviews: reviewDb } = yield* ReviewDatabase;
+  const rows = yield* reviewQuery("getRatingCounts", () =>
+    reviewDb
+      .select({ rating: review.rating, count: sql<number>`count(*)` })
+      .from(review)
+      .innerJoin(user, eq(review.userId, user.id))
+      .where(
+        and(
+          eq(review.itemType, itemType),
+          eq(review.itemSlug, slug),
+          publicReview,
+        ),
+      )
+      .groupBy(review.rating),
+  );
+  const counts: RatingCounts = emptyRatingCounts();
+  for (const row of rows) {
+    if (row.rating >= 1 && row.rating <= 5) counts[row.rating - 1] = row.count;
+  }
+  return counts;
+});
+
 export const getPaginatedWrittenReviews = Effect.fn(
   "Reviews.getPaginatedWrittenReviews",
 )(function* (
@@ -256,16 +284,20 @@ export const getPaginatedWrittenReviews = Effect.fn(
     totalPages === 0
       ? 1
       : Math.min(Math.max(1, options?.page ?? 1), totalPages);
-  const entries =
+  const [entries, ratingCounts] =
     totalCount === 0
-      ? []
-      : yield* getWrittenReviews(itemType, slug, {
-          page,
-          pageSize,
-        });
+      ? [[], emptyRatingCounts()]
+      : yield* Effect.all(
+          [
+            getWrittenReviews(itemType, slug, { page, pageSize }),
+            getRatingCounts(itemType, slug),
+          ],
+          { concurrency: 2 },
+        );
 
   return {
     entries,
+    ratingCounts,
     page,
     pageSize,
     totalCount,

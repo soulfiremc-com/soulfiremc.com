@@ -207,6 +207,7 @@ function ProxyProviderPageContent({
 
       <ItemReviewsSection
         itemType="proxy"
+        itemName={provider.name}
         onReviewPageChange={setReviewPage}
         reviewPage={reviewsPage}
         slug={provider.slug}
