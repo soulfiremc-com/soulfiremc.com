@@ -7,11 +7,11 @@ import {
   ArrowRight,
   ArrowUpRight,
   Blocks,
-  Box,
+  Bot,
   Check,
   Code2,
   Download,
-  Globe2,
+  Gauge,
   Play,
   Terminal,
   Workflow,
@@ -123,27 +123,27 @@ function DemoVideo() {
   );
 }
 
-const capabilities = [
+const uses = [
   {
-    icon: Box,
-    title: "home.realMinecraftClients",
-    text: "home.builtOnFabricSoBotsUseMinecraftSOwn",
-    link: "home.howSoulfireWorks",
-    path: "concepts",
+    icon: Bot,
+    title: "home.automate",
+    text: "home.farmMineBuildTradeStayOnlineOrAnswerChat",
+    link: "home.automationGuide",
+    path: "automation",
   },
   {
-    icon: Globe2,
-    title: "home.javaAndBedrock",
-    text: "home.connectToVersionsFromClassicThroughTheLatestRelease",
-    link: "home.supportedVersions",
-    path: "reference/versions",
+    icon: Gauge,
+    title: "home.test",
+    text: "home.joinManyBotsAtOnceAndRunRepeatableLoad",
+    link: "home.testingGuide",
+    path: "testing",
   },
   {
     icon: Blocks,
-    title: "home.addYourOwnPlugins",
-    text: "home.enableTheBuiltInPluginsOrWriteAFabric",
-    link: "home.buildAPlugin",
-    path: "development",
+    title: "home.build",
+    text: "home.useTheTypescriptOrPythonSdkCallTheApi",
+    link: "home.sdkGuide",
+    path: "sdk",
   },
 ] as const;
 
@@ -381,9 +381,7 @@ export function HomeFrontpage({
                 <h1 id="hero-title">
                   <TranslatedLines text="home.putBotsToWork" accent />
                 </h1>
-                <p>
-                  {t("home.stressTestYourMinecraftServerAutomateTasksWithReal")}
-                </p>
+                <p>{t("home.meta.description")}</p>
                 <div className="home-hero-actions">
                   <Button
                     render={
@@ -420,12 +418,12 @@ export function HomeFrontpage({
             >
               <Reveal className="home-section-heading">
                 <h2 id="intro-title">
-                  <TranslatedLines text="home.realClientsForTheServersYouRun" />
+                  <TranslatedLines text="home.automateTestAndBuild" />
                 </h2>
                 <p>{t("home.botsRunMinecraftSOwnClientCodeJoinJava")}</p>
               </Reveal>
               <div className="home-capabilities">
-                {capabilities.map(({ icon: Icon, title, text, link, path }) => (
+                {uses.map(({ icon: Icon, title, text, link, path }) => (
                   <Reveal key={title}>
                     <article>
                       <Icon className="home-capability-icon" />

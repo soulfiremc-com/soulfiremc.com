@@ -28,7 +28,7 @@ import {
 import { kofiTiersUrl, kofiUrl } from "@/lib/support-links";
 
 const freeTierFeatures = [
-  "support.fullSoulfireBotFramework",
+  "support.fullSoulfireBotPlatform",
   "support.windowsMacosAndLinux",
   "support.javaFromClassicToLatestPlusBedrock",
   "support.visualScriptingSystem",

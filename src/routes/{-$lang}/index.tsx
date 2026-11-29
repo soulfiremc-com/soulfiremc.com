@@ -27,7 +27,7 @@ const faqItems: {
 }[] = [
   {
     question: "home.whatIsSoulfire",
-    answerHtml: "home.soulfireIsAMinecraftBotFrameworkBuiltOnFabric",
+    answerHtml: "home.soulfireIsAMinecraftBotPlatformItsBots",
   },
   {
     question: "home.isSoulfireFree",
@@ -80,9 +80,7 @@ function HomePage() {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: "SoulFire",
-    description: t(
-      "home.minecraftBotsForServerTestingAutomationAndDevelopment",
-    ),
+    description: t("home.meta.description"),
     applicationCategory: "DeveloperApplication",
     operatingSystem: "Windows, macOS, Linux",
     offers: {
@@ -104,6 +102,8 @@ function HomePage() {
       "Open source",
       "Cross-platform support",
       "CLI and GUI modes",
+      "TypeScript and Python SDKs",
+      "MCP server for AI agents",
       "Bedrock Edition support",
     ],
     url: `https://soulfiremc.com${localizeHref("/", locale)}`,
