@@ -31,6 +31,8 @@ import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as BlogFeedDotxmlRouteImport } from './routes/blog/feed[.]xml'
 import { Route as DiscordLinkedRoleRouteImport } from './routes/discord_.linked-role'
+import { Route as ResourcesIndexRouteImport } from './routes/resources/index'
+import { Route as ResourcesSplatRouteImport } from './routes/resources/$'
 import { Route as Char123LangChar125IndexRouteImport } from './routes/{-$lang}/index'
 import { Route as Char123LangChar125DocsDotmdxRouteImport } from './routes/{-$lang}/docs[.]mdx'
 import { Route as Char123LangChar125DonateRouteImport } from './routes/{-$lang}/donate'
@@ -162,6 +164,16 @@ const BlogFeedDotxmlRoute = BlogFeedDotxmlRouteImport.update({
 const DiscordLinkedRoleRoute = DiscordLinkedRoleRouteImport.update({
   id: '/discord_/linked-role',
   path: '/discord/linked-role',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResourcesIndexRoute = ResourcesIndexRouteImport.update({
+  id: '/resources/',
+  path: '/resources/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResourcesSplatRoute = ResourcesSplatRouteImport.update({
+  id: '/resources/$',
+  path: '/resources/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char123LangChar125IndexRoute = Char123LangChar125IndexRouteImport.update({
@@ -312,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/blog/$slug': typeof BlogSlugRoute
   '/blog/feed.xml': typeof BlogFeedDotxmlRoute
   '/discord/linked-role': typeof DiscordLinkedRoleRoute
+  '/resources/$': typeof ResourcesSplatRoute
   '/{-$lang}/docs.mdx': typeof Char123LangChar125DocsDotmdxRoute
   '/{-$lang}/donate': typeof Char123LangChar125DonateRoute
   '/{-$lang}/download': typeof Char123LangChar125DownloadRoute
@@ -320,6 +333,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/auth/': typeof AuthIndexRoute
   '/blog/': typeof BlogIndexRoute
+  '/resources/': typeof ResourcesIndexRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/search-index/$lang': typeof ApiSearchIndexLangRoute
@@ -356,6 +370,7 @@ export interface FileRoutesByTo {
   '/blog/$slug': typeof BlogSlugRoute
   '/blog/feed.xml': typeof BlogFeedDotxmlRoute
   '/discord/linked-role': typeof DiscordLinkedRoleRoute
+  '/resources/$': typeof ResourcesSplatRoute
   '/{-$lang}/docs.mdx': typeof Char123LangChar125DocsDotmdxRoute
   '/{-$lang}/donate': typeof Char123LangChar125DonateRoute
   '/{-$lang}/download': typeof Char123LangChar125DownloadRoute
@@ -364,6 +379,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/auth': typeof AuthIndexRoute
   '/blog': typeof BlogIndexRoute
+  '/resources': typeof ResourcesIndexRoute
   '/{-$lang}': typeof Char123LangChar125IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/search-index/$lang': typeof ApiSearchIndexLangRoute
@@ -403,6 +419,7 @@ export interface FileRoutesById {
   '/blog/$slug': typeof BlogSlugRoute
   '/blog/feed.xml': typeof BlogFeedDotxmlRoute
   '/discord_/linked-role': typeof DiscordLinkedRoleRoute
+  '/resources/$': typeof ResourcesSplatRoute
   '/{-$lang}/docs.mdx': typeof Char123LangChar125DocsDotmdxRoute
   '/{-$lang}/donate': typeof Char123LangChar125DonateRoute
   '/{-$lang}/download': typeof Char123LangChar125DownloadRoute
@@ -411,6 +428,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/auth/': typeof AuthIndexRoute
   '/blog/': typeof BlogIndexRoute
+  '/resources/': typeof ResourcesIndexRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/search-index/$lang': typeof ApiSearchIndexLangRoute
@@ -451,6 +469,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/blog/feed.xml'
     | '/discord/linked-role'
+    | '/resources/$'
     | '/{-$lang}/docs.mdx'
     | '/{-$lang}/donate'
     | '/{-$lang}/download'
@@ -459,6 +478,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/auth/'
     | '/blog/'
+    | '/resources/'
     | '/{-$lang}/'
     | '/api/auth/$'
     | '/api/search-index/$lang'
@@ -495,6 +515,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/blog/feed.xml'
     | '/discord/linked-role'
+    | '/resources/$'
     | '/{-$lang}/docs.mdx'
     | '/{-$lang}/donate'
     | '/{-$lang}/download'
@@ -503,6 +524,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/blog'
+    | '/resources'
     | '/{-$lang}'
     | '/api/auth/$'
     | '/api/search-index/$lang'
@@ -541,6 +563,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/blog/feed.xml'
     | '/discord_/linked-role'
+    | '/resources/$'
     | '/{-$lang}/docs.mdx'
     | '/{-$lang}/donate'
     | '/{-$lang}/download'
@@ -549,6 +572,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/auth/'
     | '/blog/'
+    | '/resources/'
     | '/{-$lang}/'
     | '/api/auth/$'
     | '/api/search-index/$lang'
@@ -587,9 +611,11 @@ export interface RootRouteChildren {
   BlogSlugRoute: typeof BlogSlugRoute
   BlogFeedDotxmlRoute: typeof BlogFeedDotxmlRoute
   DiscordLinkedRoleRoute: typeof DiscordLinkedRoleRoute
+  ResourcesSplatRoute: typeof ResourcesSplatRoute
   AccountIndexRoute: typeof AccountIndexRoute
   AuthIndexRoute: typeof AuthIndexRoute
   BlogIndexRoute: typeof BlogIndexRoute
+  ResourcesIndexRoute: typeof ResourcesIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiSearchIndexLangRoute: typeof ApiSearchIndexLangRoute
   OgDocsImageDotwebpRoute: typeof OgDocsImageDotwebpRoute
@@ -756,6 +782,20 @@ declare module '@tanstack/react-router' {
       path: '/discord/linked-role'
       fullPath: '/discord/linked-role'
       preLoaderRoute: typeof DiscordLinkedRoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/resources/': {
+      id: '/resources/'
+      path: '/resources'
+      fullPath: '/resources/'
+      preLoaderRoute: typeof ResourcesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/resources/$': {
+      id: '/resources/$'
+      path: '/resources/$'
+      fullPath: '/resources/$'
+      preLoaderRoute: typeof ResourcesSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/{-$lang}/': {
@@ -986,9 +1026,11 @@ const rootRouteChildren: RootRouteChildren = {
   BlogSlugRoute: BlogSlugRoute,
   BlogFeedDotxmlRoute: BlogFeedDotxmlRoute,
   DiscordLinkedRoleRoute: DiscordLinkedRoleRoute,
+  ResourcesSplatRoute: ResourcesSplatRoute,
   AccountIndexRoute: AccountIndexRoute,
   AuthIndexRoute: AuthIndexRoute,
   BlogIndexRoute: BlogIndexRoute,
+  ResourcesIndexRoute: ResourcesIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiSearchIndexLangRoute: ApiSearchIndexLangRoute,
   OgDocsImageDotwebpRoute: OgDocsImageDotwebpRoute,

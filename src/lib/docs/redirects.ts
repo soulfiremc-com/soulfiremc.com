@@ -22,6 +22,7 @@ export const docsRedirects = new Map<string, string>([
   ["usage/cli-flags", "/docs/reference/cli-flags"],
   ["usage/operation-modes", "/docs/concepts/operation-modes"],
   ["usage/plugins", "/docs/concepts/plugins"],
+  ["reference/plugins", "/docs/reference/built-in-plugins"],
   ["terminology", "/docs/reference/terminology"],
   ["installation", "/docs/start-here"],
   ["guides", "/docs/how-to"],

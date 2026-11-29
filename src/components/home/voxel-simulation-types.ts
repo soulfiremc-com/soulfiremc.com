@@ -187,5 +187,7 @@ export type SimulationSummary = {
   night: number;
   storm: boolean;
   canBreach: boolean;
+  /** Seconds until TNT recharges after a blast. 0 when it is not recharging. */
+  breachIn: number;
   canStorm: boolean;
 };

@@ -1732,6 +1732,9 @@ export function getSimulationSummary(
       state.adventure.enabled &&
       state.elapsed >= state.adventure.breachReadyAt &&
       state.adventure.charges.length < 4,
+    breachIn: state.adventure.enabled
+      ? Math.max(0, state.adventure.breachReadyAt - state.elapsed)
+      : 0,
     canStorm:
       state.adventure.enabled && state.elapsed >= state.adventure.stormReadyAt,
   };

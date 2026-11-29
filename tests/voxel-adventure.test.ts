@@ -10,6 +10,7 @@ import {
 } from "@/components/home/voxel-adventure";
 import {
   createSimulation,
+  getSimulationSummary,
   getTile,
   stepSimulation,
   triggerBreach,
@@ -488,4 +489,23 @@ void test("a bot that flees for too long turns and stops running", () => {
     if (bot.task === "flee") fleeing++;
   }
   assert.ok(fleeing > 20 && fleeing < 80);
+});
+
+void test("the summary counts down until TNT recharges", () => {
+  const state = createSimulation(4);
+  isolate(state);
+  state.elapsed = Math.max(state.elapsed, state.adventure.breachReadyAt);
+  assert.equal(getSimulationSummary(state).breachIn, 0);
+  assert.equal(getSimulationSummary(state).canBreach, true);
+
+  assert.equal(triggerBreach(state), true);
+  const cooling = getSimulationSummary(state);
+  assert.equal(cooling.canBreach, false);
+  assert.equal(cooling.breachIn, 5);
+
+  run(state, 3);
+  assert.ok(Math.abs(getSimulationSummary(state).breachIn - 2) < 0.01);
+  run(state, 2.5);
+  assert.equal(getSimulationSummary(state).breachIn, 0);
+  assert.equal(getSimulationSummary(state).canBreach, true);
 });

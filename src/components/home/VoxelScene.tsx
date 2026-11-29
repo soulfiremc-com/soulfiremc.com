@@ -62,6 +62,15 @@ export function VoxelScene() {
       : "simulation.pauseSceneAnimation",
   );
   const speedLabel = t("simulation.simulationSpeed", { speed });
+  // A disabled TNT button explains itself, so visitors do not click it again.
+  const breachSeconds = Math.ceil(summary.breachIn);
+  const tntLabel = !ready
+    ? t("simulation.sceneLoading")
+    : summary.canBreach
+      ? t("simulation.triggerATntBreach")
+      : breachSeconds > 0
+        ? t("simulation.tntRecharging", { seconds: breachSeconds })
+        : t("simulation.tntAllPlaced");
   const WeatherIcon = summary.storm
     ? CloudLightning
     : summary.night > 0.4
@@ -194,10 +203,16 @@ export function VoxelScene() {
               disabled={!ready || !summary.canBreach}
               // Pressing it disables it, so keep focus on it for keyboard users.
               focusableWhenDisabled
-              aria-label={t("simulation.triggerATntBreach")}
+              aria-label={tntLabel}
+              title={tntLabel}
             >
               <Bomb data-icon="inline-start" />
               TNT
+              {ready && !summary.canBreach && breachSeconds > 0 && (
+                <span aria-hidden="true" className="tabular-nums">
+                  {breachSeconds}s
+                </span>
+              )}
             </Button>
             <Button
               variant="ghost"
