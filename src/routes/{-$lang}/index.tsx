@@ -2,11 +2,13 @@ import { translate } from "@/lib/messages";
 import type { MessageKey } from "@/lib/messages";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { localizeHref, isLocale } from "@/lib/i18n";
+import { noop } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { FAQPage, SoftwareApplication, WithContext } from "schema-dts";
 import { HomeFrontpage } from "@/components/home/HomeFrontpage";
 import { JsonLd } from "@/components/json-ld";
 import { SiteShell } from "@/components/site-shell";
+import { latestReleaseQueryOptions } from "@/lib/download-release";
 import { getRequiredEnv } from "@/lib/env";
 import {
   createStructuredDataGraph,
@@ -132,6 +134,10 @@ function HomePage() {
 }
 
 export const Route = createFileRoute("/{-$lang}/")({
+  // The hero button downloads the installer directly.
+  loader: ({ context }) => {
+    void context.queryClient.query(latestReleaseQueryOptions).catch(noop);
+  },
   head: ({ params }) => {
     const locale = isLocale(params.lang) ? params.lang : "en";
     const title = translate(locale, "home.meta.title");

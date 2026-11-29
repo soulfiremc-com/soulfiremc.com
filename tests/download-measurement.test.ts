@@ -10,6 +10,7 @@ void test("installer intent records the selected build without the destination U
       os: "windows",
       architecture: "arm64",
       href: links.windows.arm64,
+      source: "download_page",
     }),
     {
       event: "installer_download_clicked",
@@ -27,9 +28,20 @@ void test("installer intent records the selected build without the destination U
       os: "macos",
       architecture: "x64",
       href: links.macos.x64,
+      source: "download_page",
       retry: true,
     })?.properties.retry,
     true,
+  );
+  // Homepage clicks stay apart from download page clicks.
+  assert.equal(
+    getClientDownloadMeasurement({
+      os: "windows",
+      architecture: "x64",
+      href: links.windows.x64,
+      source: "home_page",
+    })?.properties.source,
+    "home_page",
   );
 });
 
@@ -40,6 +52,7 @@ void test("store and release-page visits are not counted as installer downloads"
       os: "linux",
       architecture: "x64",
       href: links.linux.x64,
+      source: "download_page",
     })?.event,
     "installer_store_opened",
   );
@@ -48,6 +61,7 @@ void test("store and release-page visits are not counted as installer downloads"
       os: "windows",
       architecture: "x64",
       href: links.windows.x64,
+      source: "download_page",
     })?.event,
     "installer_releases_opened",
   );
@@ -59,6 +73,7 @@ void test("unrecognized destinations cannot generate an installer conversion", (
       os: "windows",
       architecture: "x64",
       href: "https://example.com/SoulFire.exe",
+      source: "download_page",
     }),
     null,
   );

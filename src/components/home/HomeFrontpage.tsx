@@ -32,7 +32,21 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ClientDownloadDialog,
+  PrimaryDownloadLink,
+} from "@/components/client-download";
+import {
+  type ClientDownloads,
+  useClientDownloads,
+} from "@/hooks/use-client-downloads";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { useHydratedQueryResult } from "@/hooks/use-hydrated-query-result";
+import {
+  fallbackReleaseData,
+  latestReleaseQueryOptions,
+} from "@/lib/download-release";
 import {
   Dialog,
   DialogContent,
@@ -358,6 +372,37 @@ function SdkSection() {
   );
 }
 
+/**
+ * Downloads the installer for this computer. Until the platform and release
+ * are known, and on phones, it opens the download page instead.
+ */
+function HomeDownloadButton({ downloads }: { downloads: ClientDownloads }) {
+  const t = useT();
+  if (!downloads.primaryResolved) {
+    return (
+      <Button
+        render={
+          <Link to="/{-$lang}/download">
+            <Download data-icon="inline-start" />
+            {t("download.title")}
+            <ArrowRight data-icon="inline-end" />
+          </Link>
+        }
+        nativeButton={false}
+        size="lg"
+      />
+    );
+  }
+  return (
+    <PrimaryDownloadLink
+      downloads={downloads}
+      pendingLabel={t("download.title")}
+      pendingIcon={<Download data-icon="inline-start" />}
+      className={buttonVariants({ size: "lg" })}
+    />
+  );
+}
+
 export function HomeFrontpage({
   githubLink,
   faqItems,
@@ -366,6 +411,11 @@ export function HomeFrontpage({
   faqItems: { question: string; answerElement: ReactNode }[];
 }) {
   const t = useT();
+  const release = useHydratedQueryResult(useQuery(latestReleaseQueryOptions));
+  const downloads = useClientDownloads({
+    links: (release.data ?? fallbackReleaseData).clientDownloads,
+    source: "home_page",
+  });
   return (
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion="user">
@@ -383,21 +433,22 @@ export function HomeFrontpage({
                 </h1>
                 <p>{t("home.meta.description")}</p>
                 <div className="home-hero-actions">
-                  <Button
-                    render={
-                      <Link to="/{-$lang}/download">
-                        <Download data-icon="inline-start" />
-                        {t("download.title")}
-                        <ArrowRight data-icon="inline-end" />
-                      </Link>
-                    }
-                    nativeButton={false}
-                    size="lg"
-                  />
+                  <HomeDownloadButton downloads={downloads} />
                   <DemoVideo />
                 </div>
                 <p className="home-platforms">
                   {t("home.freeForWindowsMacosAndLinux")}
+                  {downloads.primaryResolved ? (
+                    <>
+                      {" "}
+                      <Link
+                        to="/{-$lang}/download"
+                        className="underline underline-offset-4 hover:text-foreground"
+                      >
+                        {t("home.otherPlatforms")}
+                      </Link>
+                    </>
+                  ) : null}
                 </p>
               </div>
               <VoxelScene />
@@ -529,17 +580,7 @@ export function HomeFrontpage({
                   <TranslatedLines text="home.startYourFirstSession" />
                 </h2>
                 <div className="home-final-actions">
-                  <Button
-                    render={
-                      <Link to="/{-$lang}/download">
-                        <Download data-icon="inline-start" />
-                        {t("download.title")}
-                        <ArrowRight data-icon="inline-end" />
-                      </Link>
-                    }
-                    nativeButton={false}
-                    size="lg"
-                  />
+                  <HomeDownloadButton downloads={downloads} />
                   <Link
                     to="/{-$lang}/docs/$"
                     params={{ _splat: "" }}
@@ -561,6 +602,7 @@ export function HomeFrontpage({
             </section>
           </div>
         </main>
+        <ClientDownloadDialog dialog={downloads.dialog} />
       </MotionConfig>
     </LazyMotion>
   );

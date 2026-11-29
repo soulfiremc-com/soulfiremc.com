@@ -1,21 +1,26 @@
 import type { ClientDownloadArch, ClientDownloadOs } from "./download-links";
 
+/** The page whose button started the download. */
+export type DownloadSource = "download_page" | "home_page";
+
 export function getClientDownloadMeasurement({
   os,
   architecture,
   href,
+  source,
   retry = false,
 }: {
   os: ClientDownloadOs;
   architecture: ClientDownloadArch;
   href: string;
+  source: DownloadSource;
   retry?: boolean;
 }) {
   const url = new URL(href);
   const properties = {
     operating_system: os,
     architecture,
-    source: "download_page",
+    source,
     retry,
   };
 
