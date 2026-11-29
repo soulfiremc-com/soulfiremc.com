@@ -1,4 +1,8 @@
-export type ProviderThemeDecorationName = "localts" | "fernan" | "alts-fast";
+export type ProviderThemeDecorationName =
+  | "localts"
+  | "fernan"
+  | "alts-fast"
+  | "shibamc";
 
 export function ProviderThemeDecoration({
   theme,
@@ -31,6 +35,12 @@ export function ProviderThemeDecoration({
           <div className="absolute right-1 bottom-0 size-2 bg-current" />
           <div className="absolute right-0 bottom-3 size-1.5 bg-current" />
           <div className="absolute right-2 bottom-6 size-1 bg-current" />
+        </div>
+      ) : null}
+      {theme === "shibamc" ? (
+        <div className="absolute top-3 right-3 flex gap-2 text-shibamc-ink/40 dark:text-shibamc-lime/50">
+          <div className="h-1.5 w-3 skew-y-20 bg-current" />
+          <div className="h-1.5 w-3 skew-y-[-20deg] bg-current" />
         </div>
       ) : null}
     </div>

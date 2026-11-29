@@ -378,6 +378,28 @@
       }
     ]
   },
+  "/accounts/shibamc.png": {
+    "width": 256,
+    "height": 256,
+    "variants": [
+      {
+        "width": 48,
+        "src": "/_images/8e295fc2520a08bdf9f5-48.webp"
+      },
+      {
+        "width": 96,
+        "src": "/_images/8e295fc2520a08bdf9f5-96.webp"
+      },
+      {
+        "width": 192,
+        "src": "/_images/8e295fc2520a08bdf9f5-192.webp"
+      },
+      {
+        "width": 256,
+        "src": "/_images/8e295fc2520a08bdf9f5-256.webp"
+      }
+    ]
+  },
   "/accounts/skycron.png": {
     "width": 128,
     "height": 128,

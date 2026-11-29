@@ -381,6 +381,8 @@
   "providers.accounts.ravealts.mfa.summary": "Permanent accounts with full access. Change email, password and username. Also sells Microsoft/Xbox accounts with Game Pass and Bedrock. Accepts crypto, card, Klarna and more.",
   "providers.accounts.ravealts.nfa.priceDetails": "Public checkout currently sells 500 credits for $4.99, 1000 for $8.99, 2000 for $15.99, plus a $5 VIP key. Dispenser keys are $19.99 (1 month), $44.99 (3 months), $69.99 (6 months), and $99.99 (1 year). Invalid accounts are auto-refunded when precheck fails.",
   "providers.accounts.ravealts.nfa.summary": "Credit-based dashboard with instant delivery, live validation, API access, and public credit packs. Also sells Dispenser keys for automated bulk generation.",
+  "providers.accounts.shibamc.mfa.priceDetails": "Sellers set their own prices, starting at $5.00 per account. Use Make Offer to negotiate, or post a WTB request for bulk orders. Payments use Litecoin or Solana and stay in middleman escrow until release, with private dispute resolution before funds reach the seller.",
+  "providers.accounts.shibamc.mfa.summary": "Peer-to-peer marketplace for full-access Minecraft accounts and cape codes. Sellers choose instant automatic delivery or manual middleman escrow. Buyers can make offers or post requests on the WTB board.",
   "providers.accounts.since": "Since {date}",
   "providers.accounts.skycron.nfa.priceDetails": "Generator access runs through the Discord bot. Includes Hypixel, DonutSMP, Minemen, GommeHD, and CubeCraft unbans.",
   "providers.accounts.skycron.nfa.summary": "Discord bot-based NFA generator with Hypixel, DonutSMP, Minemen, GommeHD, and CubeCraft unbans plus banned alts. Short cooldowns keep generation moving.",

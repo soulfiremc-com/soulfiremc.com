@@ -31,7 +31,7 @@ export type Badge =
   | "partner"
   | "affiliate";
 
-export type ProviderThemeName = "localts" | "fernan" | "alts-fast";
+export type ProviderThemeName = "localts" | "fernan" | "alts-fast" | "shibamc";
 
 export type ProviderTheme = {
   ring: string;
@@ -178,6 +178,20 @@ export const PROVIDER_THEMES: Record<ProviderThemeName, ProviderTheme> = {
       "bg-cyan-700 text-white hover:bg-cyan-800 dark:bg-cyan-400 dark:text-cyan-950 dark:hover:bg-cyan-300",
     secondaryButton:
       "border border-cyan-500/25 bg-cyan-100/70 text-cyan-950 hover:bg-cyan-200/70 dark:bg-cyan-300/10 dark:text-cyan-100 dark:hover:bg-cyan-300/15",
+  },
+  shibamc: {
+    ring: "ring-shibamc-lime/60 dark:ring-shibamc-lime/30",
+    bg: "border-shibamc-lime/50 bg-shibamc-lime/10 dark:border-shibamc-lime/20 dark:bg-shibamc-ink/60",
+    cardShadow: "shadow-[0_12px_30px_-22px_rgba(192,248,42,0.8)]",
+    badge:
+      "border border-shibamc-ink/15 bg-shibamc-lime/30 text-shibamc-ink dark:border-shibamc-lime/25 dark:bg-shibamc-lime/10 dark:text-shibamc-lime",
+    logo: "ring-2 ring-shibamc-lime/60 bg-shibamc-ink shadow-sm",
+    price:
+      "border border-shibamc-ink/15 bg-shibamc-lime/40 text-shibamc-ink dark:border-shibamc-lime/25 dark:bg-shibamc-lime/15 dark:text-shibamc-lime",
+    primaryButton:
+      "bg-shibamc-ink text-shibamc-lime hover:bg-shibamc-ink/85 dark:bg-shibamc-lime dark:text-shibamc-ink dark:hover:bg-shibamc-lime/85",
+    secondaryButton:
+      "border border-shibamc-ink/15 bg-shibamc-lime/25 text-shibamc-ink hover:bg-shibamc-lime/40 dark:border-shibamc-lime/20 dark:bg-shibamc-lime/10 dark:text-shibamc-lime dark:hover:bg-shibamc-lime/15",
   },
 };
 
@@ -869,6 +883,29 @@ export const SHOPS: Shop[] = [
         badges: ["replacement-warranty"],
         price: "common.variesBySeller",
         priceDetails: "providers.accounts.gameboost.mfa.priceDetails",
+      },
+    },
+  },
+  {
+    slug: "shibamc",
+    name: "Shiba Market Club",
+    logo: "/accounts/shibamc.png",
+    theme: "shibamc",
+    url: "https://shibamc.club/r/SOULFIRE",
+    websiteUrl: "https://shibamc.club",
+    discordUrl: "https://discord.gg/kZEjYBRF9R",
+    trustpilotUrl: "https://www.trustpilot.com/review/shibamc.club",
+    paymentMethods: ["Litecoin", "Solana"],
+    socialLinks: [{ platform: "email", url: "mailto:shibamc.club@gmail.com" }],
+    startDate: "Jul 2026",
+    listings: {
+      "mfa-accounts": {
+        summary: "providers.accounts.shibamc.mfa.summary",
+        // Sellers choose delivery and warranty terms per listing.
+        badges: ["affiliate"],
+        // Marketplace prices vary by seller, so they are not sorted.
+        price: "common.variesBySeller",
+        priceDetails: "providers.accounts.shibamc.mfa.priceDetails",
       },
     },
   },
