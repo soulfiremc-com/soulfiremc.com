@@ -4,25 +4,15 @@ import { useT } from "@/lib/i18n-react";
 import { isLocale } from "@/lib/i18n";
 import { Schema, Effect } from "effect";
 import { useHydratedQueryResult } from "@/hooks/use-hydrated-query-result";
-import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { SiGithub } from "@icons-pack/react-simple-icons";
 import { useCopyButton } from "fumadocs-ui/utils/use-copy-button";
 import { noop, queryOptions, useQuery } from "@tanstack/react-query";
-import {
-  createFileRoute,
-  Link,
-  stripSearchParams,
-  useHydrated,
-  useRouterState,
-} from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import {
-  BookOpen,
   Check,
-  CircuitBoard,
   Coffee,
   Copy,
-  Cpu,
   Download,
   Heart,
   PlayCircle,
@@ -30,18 +20,11 @@ import {
   Smartphone,
   Terminal,
 } from "lucide-react";
-import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useState } from "react";
 import { Image } from "@/components/image";
 import { SiteShell } from "@/components/site-shell";
 import { CustomTimeAgo } from "@/components/time-ago";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Credenza,
   CredenzaBody,
@@ -60,11 +43,12 @@ import {
 } from "@/lib/download-platform";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
+  type ClientDownloadArch,
+  type ClientDownloadOs,
   createClientDownloads,
   createServerDownloads,
   CLIENT_RELEASES_URL,
   type DownloadLinkMap,
-  FLATHUB_URL,
   getClientReleaseNotesUrl,
   isReleaseAssetUrl,
 } from "@/lib/download-links";
@@ -73,85 +57,56 @@ import { getCanonicalLinks, getPageMeta } from "@/lib/seo";
 import { kofiUrl } from "@/lib/support-links";
 import { cn } from "@/lib/utils";
 
-const FALLBACK_CPU = {
-  id: "x64",
-  label: "x86_64 / AMD64",
-  detail: "download.intelOrAmdProcessors",
-  icon: "cpu",
-} as const;
+const OS_LABELS = {
+  windows: "Windows",
+  macos: "macOS",
+  linux: "Linux",
+} as const satisfies Record<ClientDownloadOs, string>;
 
-const ARM_CPU = {
-  id: "arm64",
-  label: "AArch64 / ARM64",
-  detail: "download.appleSiliconSnapdragonOrArmServers",
-  icon: "circuit",
-} as const;
+const OS_ICONS = {
+  windows: "/platform/windows.png",
+  macos: "/platform/macos.png",
+  linux: "/platform/linux.png",
+} as const satisfies Record<ClientDownloadOs, string>;
 
-const WINDOWS_OPTION = {
-  id: "windows",
-  label: "Windows",
-  detail: "download.windows10OrNewer",
-  iconSrc: "/platform/windows.png",
-  preferredCpuId: FALLBACK_CPU.id,
-} as const;
+// The usual CPU for each system when the browser does not report one.
+const PREFERRED_CPU = {
+  windows: "x64",
+  macos: "arm64",
+  linux: "x64",
+} as const satisfies Record<ClientDownloadOs, ClientDownloadArch>;
 
-const OS_OPTIONS = [
-  WINDOWS_OPTION,
-  {
-    id: "macos",
-    label: "macOS",
-    detail: "download.appleSiliconIntel",
-    iconSrc: "/platform/macos.png",
-    preferredCpuId: ARM_CPU.id,
-  },
-  {
-    id: "linux",
-    label: "Linux",
-    detail: "download.mostDistrosSupported",
-    iconSrc: "/platform/linux.png",
-    preferredCpuId: FALLBACK_CPU.id,
-  },
-] as const;
+type ClientBuild = {
+  os: ClientDownloadOs;
+  cpu: ClientDownloadArch;
+  label: string;
+};
 
-type OsOption = (typeof OS_OPTIONS)[number];
+// Flathub serves every CPU, so Linux has one entry.
+const CLIENT_BUILDS: ClientBuild[] = [
+  { os: "windows", cpu: "x64", label: "Windows (x64)" },
+  { os: "windows", cpu: "arm64", label: "Windows (ARM64)" },
+  { os: "macos", cpu: "arm64", label: "macOS (Apple Silicon)" },
+  { os: "macos", cpu: "x64", label: "macOS (Intel)" },
+  { os: "linux", cpu: "x64", label: "Linux (Flathub)" },
+];
 
-const CPU_OPTIONS = [FALLBACK_CPU, ARM_CPU] as const;
+const OS_IDS = ["windows", "macos", "linux"] as const;
+const CPU_IDS = ["x64", "arm64"] as const;
 
-const DEFAULT_OS = WINDOWS_OPTION;
-const DEFAULT_CPU = FALLBACK_CPU;
-type CpuOption = (typeof CPU_OPTIONS)[number];
-
-const PREFERRED_CPU_BY_OS = OS_OPTIONS.reduce(
-  (acc, option) => {
-    acc[option.id] = option.preferredCpuId;
-    return acc;
-  },
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the reduce fills one entry for every operating system
-  {} as Record<OsOption["id"], CpuOption["id"]>,
-);
-
-const OS_IDS = OS_OPTIONS.map((option) => option.id);
-
-const CPU_IDS = CPU_OPTIONS.map((option) => option.id);
-
+// Links like /download?os=macos&cpu=arm64 choose the main button's build.
 const downloadSearchSchema = Schema.Struct({
-  os: Schema.Literals(OS_IDS).pipe(
-    Schema.catchDecoding(() => Effect.succeedSome(DEFAULT_OS.id)),
-    Schema.withDecodingDefaultType(Effect.succeed(DEFAULT_OS.id)),
+  os: Schema.optional(
+    Schema.Literals(OS_IDS).pipe(
+      Schema.catchDecoding(() => Effect.succeedNone),
+    ),
   ),
-  cpu: Schema.Literals(CPU_IDS).pipe(
-    Schema.catchDecoding(() => Effect.succeedSome(DEFAULT_CPU.id)),
-    Schema.withDecodingDefaultType(Effect.succeed(DEFAULT_CPU.id)),
+  cpu: Schema.optional(
+    Schema.Literals(CPU_IDS).pipe(
+      Schema.catchDecoding(() => Effect.succeedNone),
+    ),
   ),
 });
-
-type DownloadSelection = (typeof downloadSearchSchema)["Type"];
-
-function ignoreAbortError(error: unknown) {
-  // A newer search update cancels the previous navigation. That is expected.
-  if (error instanceof DOMException && error.name === "AbortError") return;
-  throw error;
-}
 
 function releaseLinkProps(href: string) {
   // Without a resolved version the link is a release page, not a file.
@@ -160,342 +115,263 @@ function releaseLinkProps(href: string) {
     : { target: "_blank", rel: "noopener noreferrer" };
 }
 
-function SelectedMark() {
+type Platform =
+  | { status: "pending" }
+  | { status: "mobile" }
+  | { status: "desktop"; os: ClientDownloadOs; cpu: ClientDownloadArch };
+
+/**
+ * The build for the main button. The page is prerendered, so the platform is
+ * known only after hydration. Search parameters override detection.
+ */
+function useDownloadPlatform(): Platform {
+  const search = Route.useSearch();
+  const [platform, setPlatform] = useState<Platform>({ status: "pending" });
+
+  useEffect(() => {
+    let cancelled = false;
+    const detected = detectDownloadPlatform(globalThis.navigator);
+    // Phones cannot run the installers. A link with ?os= still shows one.
+    const mobile = detected.mobile && !search.os;
+    const hintedCpu = mobile
+      ? Promise.resolve(null)
+      : detectDownloadCpuFromHints(globalThis.navigator);
+    void hintedCpu.then((cpu) => {
+      if (cancelled) return;
+      if (mobile) {
+        setPlatform({ status: "mobile" });
+        return;
+      }
+      const os = search.os ?? detected.os ?? "windows";
+      // This computer's CPU only applies to its own operating system.
+      const detectedCpu = os === detected.os ? (cpu ?? detected.cpu) : null;
+      setPlatform({
+        status: "desktop",
+        os,
+        cpu: search.cpu ?? detectedCpu ?? PREFERRED_CPU[os],
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [search.os, search.cpu]);
+
+  return platform;
+}
+
+type StartedDownload = { build: ClientBuild; href: string };
+
+function DownloadHero({
+  links,
+  release,
+}: {
+  links: DownloadLinkMap;
+  release: ReactNode;
+}) {
+  const t = useT();
+  const platform = useDownloadPlatform();
+  const [started, setStarted] = useState<StartedDownload | null>(null);
+  const [thanksOpen, setThanksOpen] = useState(false);
+
+  const start = (build: ClientBuild, href: string) => {
+    trackClientDownload({ os: build.os, architecture: build.cpu, href });
+    setStarted({ build, href });
+    setThanksOpen(true);
+  };
+
+  const primary =
+    platform.status === "desktop"
+      ? (CLIENT_BUILDS.find(
+          (build) =>
+            build.os === platform.os &&
+            (build.os === "linux" || build.cpu === platform.cpu),
+        ) ?? null)
+      : null;
+  const primaryHref = primary
+    ? links[primary.os][primary.cpu]
+    : CLIENT_RELEASES_URL;
+  const otherBuilds = CLIENT_BUILDS.filter((build) => build !== primary);
+
   return (
-    <span className="absolute top-3 right-3 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-      <Check className="size-3.5" aria-hidden="true" />
-    </span>
+    <section className="flex flex-col gap-8">
+      <div className="flex flex-col gap-3">
+        <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
+          {t("download.title")}
+        </h1>
+        <p className="max-w-xl text-lg text-muted-foreground">
+          {t("download.description")}
+        </p>
+      </div>
+
+      {platform.status === "mobile" ? (
+        <MobileDownloadNotice />
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            {/* A real link starts the download even before hydration finishes. */}
+            <a
+              href={primaryHref}
+              {...releaseLinkProps(primaryHref)}
+              onClick={() => {
+                // Before detection settles, the link opens the release page.
+                if (primary) start(primary, primaryHref);
+              }}
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "h-14 gap-3 px-7 text-base",
+              )}
+            >
+              {primary ? (
+                <Image
+                  src={OS_ICONS[primary.os]}
+                  alt=""
+                  width={24}
+                  height={24}
+                  className="size-6"
+                />
+              ) : (
+                <Download className="size-5" />
+              )}
+              {primary
+                ? t("download.downloadFor", { os: OS_LABELS[primary.os] })
+                : t("download.title")}
+            </a>
+            <a
+              href="https://demo.soulfiremc.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                buttonVariants({ size: "lg", variant: "ghost" }),
+                "h-14 gap-2 px-5 text-base text-muted-foreground",
+              )}
+            >
+              <PlayCircle className="size-5" />
+              {t("download.tryTheBrowserDemo")}
+            </a>
+          </div>
+          {primary?.os === "linux" ? (
+            <p className="text-sm text-muted-foreground">
+              {t("download.linuxOpensFlathub")}
+            </p>
+          ) : null}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+        <div>{release}</div>
+        <p className="flex flex-wrap gap-x-4 gap-y-1">
+          <span>{t("download.otherBuilds")}</span>
+          {otherBuilds.map((build) => {
+            const href = links[build.os][build.cpu];
+            return (
+              <a
+                key={`${build.os}-${build.cpu}`}
+                href={href}
+                {...releaseLinkProps(href)}
+                onClick={() => {
+                  start(build, href);
+                }}
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                {build.label}
+              </a>
+            );
+          })}
+        </p>
+      </div>
+
+      {started ? (
+        <ThankYouDialog
+          started={started}
+          open={thanksOpen}
+          onOpenChange={setThanksOpen}
+        />
+      ) : null}
+    </section>
   );
 }
 
-function DownloadConfigurator({ links }: { links: DownloadLinkMap }) {
+function ThankYouDialog({
+  started: { build, href },
+  open,
+  onOpenChange,
+}: {
+  started: StartedDownload;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useT();
-  const selection = usePrerenderedSearch(
-    Route.useSearch(),
-    Schema.decodeSync(downloadSearchSchema)({}),
-  );
-  const navigate = Route.useNavigate();
-  const hasExplicitOs = useRouterState({
-    select: ({ location }) => location.search.os !== undefined,
-  });
-  const hasExplicitCpu = useRouterState({
-    select: ({ location }) => location.search.cpu !== undefined,
-  });
-  const hasDetectedPlatform = useRef(false);
-  const hasChosenPlatform = useRef(false);
-  const [showThankYou, setShowThankYou] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  // The page is prerendered, so the server cannot know the visitor's platform.
-  // Show no selection until detection settles so the cards do not visibly
-  // switch from the default build to the detected one.
-  const [isDetectionSettled, setIsDetectionSettled] = useState(false);
-  const hydrated = useHydrated();
-  // Phones and links with both search params skip detection.
-  const isPlatformResolved =
-    isDetectionSettled ||
-    isMobile ||
-    (hydrated && hasExplicitOs && hasExplicitCpu);
-
-  useEffect(() => {
-    if (hasDetectedPlatform.current) return;
-    hasDetectedPlatform.current = true;
-    const { os, cpu, mobile } = detectDownloadPlatform(globalThis.navigator);
-    setIsMobile(mobile);
-    if (mobile || (hasExplicitOs && hasExplicitCpu)) return;
-
-    void detectDownloadCpuFromHints(globalThis.navigator)
-      .then((hintedCpu) => {
-        // Keep a choice the visitor made while the browser answered.
-        if (hasChosenPlatform.current) return undefined;
-        const detectedCpu = hintedCpu ?? cpu;
-        if (!os && !detectedCpu) return undefined;
-        return navigate({
-          search: (previous) => {
-            const nextOs = hasExplicitOs ? previous.os : (os ?? previous.os);
-            // This computer's CPU only applies to its own operating system.
-            const cpuForOs =
-              detectedCpu && (!os || os === nextOs)
-                ? detectedCpu
-                : PREFERRED_CPU_BY_OS[nextOs];
-            return {
-              ...previous,
-              os: nextOs,
-              cpu: hasExplicitCpu ? previous.cpu : cpuForOs,
-            };
-          },
-          replace: true,
-          resetScroll: false,
-        }).catch(ignoreAbortError);
-      })
-      .finally(() => {
-        setIsDetectionSettled(true);
-      });
-  }, [hasExplicitOs, hasExplicitCpu, navigate]);
-
-  const selectedOs = isPlatformResolved ? selection.os : null;
-  // Flathub serves every CPU, so Linux has no CPU choice.
-  const selectedCpu =
-    isPlatformResolved && selection.os !== "linux" ? selection.cpu : null;
-  // Until detection settles, the link opens the release page with every build.
-  const downloadHref = isPlatformResolved
-    ? links[selection.os][selection.cpu]
-    : CLIENT_RELEASES_URL;
-  const downloadLinkProps = releaseLinkProps(downloadHref);
-  const selectedOsLabel =
-    OS_OPTIONS.find((option) => option.id === selection.os)?.label ??
-    selection.os;
-
-  const handleOsChange = (os: DownloadSelection["os"]) => {
-    hasChosenPlatform.current = true;
-    setIsDetectionSettled(true);
-    void navigate({
-      search: (previous) => ({ ...previous, os, cpu: PREFERRED_CPU_BY_OS[os] }),
-      replace: true,
-      resetScroll: false,
-    }).catch(ignoreAbortError);
-  };
-
-  const handleCpuChange = (cpu: DownloadSelection["cpu"]) => {
-    hasChosenPlatform.current = true;
-    setIsDetectionSettled(true);
-    void navigate({
-      search: (previous) => ({ ...previous, cpu }),
-      replace: true,
-      resetScroll: false,
-    }).catch(ignoreAbortError);
-  };
-
+  const osLabel = OS_LABELS[build.os];
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-2xl">
-          {t("download.chooseYourBuild")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-8">
-        <div className="flex flex-col gap-3">
-          <p className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-            {t("download.operatingSystem")}
+    <Credenza open={open} onOpenChange={onOpenChange}>
+      <CredenzaContent>
+        <CredenzaHeader>
+          <CredenzaTitle className="flex items-center gap-2">
+            <Heart className="size-5 text-destructive" />
+            {t("download.thankYouForDownloading")}
+          </CredenzaTitle>
+          <CredenzaDescription>
+            {isReleaseAssetUrl(href) ? (
+              <TranslatedMessage
+                text="download.yourDownloadShouldStartShortlyIfItDoesnT"
+                values={{
+                  retry: (
+                    <a
+                      href={href}
+                      onClick={() => {
+                        trackClientDownload({
+                          os: build.os,
+                          architecture: build.cpu,
+                          href,
+                          retry: true,
+                        });
+                      }}
+                      className="text-primary underline"
+                      {...releaseLinkProps(href)}
+                    >
+                      {t("download.retryTheDownload")}
+                    </a>
+                  ),
+                }}
+              />
+            ) : (
+              t("download.finishInTheNewTab")
+            )}
+          </CredenzaDescription>
+        </CredenzaHeader>
+        <CredenzaBody>
+          <DownloadNextSteps os={build.os} osLabel={osLabel} />
+          <p className="mt-6 text-sm text-muted-foreground">
+            {t("download.soulfireIsFreeOpenSourceAndCommunityDrivenIf")}
           </p>
-          <div
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a labelled group of choice cards; fieldset would add form semantics and min-content sizing
-            role="group"
-            aria-label={t("download.operatingSystem")}
-            className="grid gap-4 sm:grid-cols-3"
-          >
-            {OS_OPTIONS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={selectedOs === option.id}
-                onClick={() => {
-                  handleOsChange(option.id);
-                }}
-                className={cn(
-                  "relative rounded-xl border p-4 pr-10 text-left transition outline-none hover:border-primary/60 focus-visible:ring-3 focus-visible:ring-ring/50",
-                  selectedOs === option.id
-                    ? "border-primary bg-primary/10"
-                    : "bg-background",
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="rounded-lg bg-primary/10 p-2 text-primary">
-                    <Image
-                      src={option.iconSrc}
-                      alt=""
-                      width={28}
-                      height={28}
-                      className="size-7"
-                    />
-                  </div>
-                  <div>
-                    <div className="text-base font-semibold">
-                      {option.label}
-                    </div>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {t(option.detail)}
-                    </p>
-                  </div>
-                </div>
-                {selectedOs === option.id && <SelectedMark />}
-              </button>
-            ))}
-          </div>
-        </div>
-        {/* The CPU choice stays mounted for Linux so the layout never shifts. */}
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <p className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-              {t("download.cpuArchitecture")}
-            </p>
-            {/* Always rendered so the hint keeps its line when it wraps. */}
-            <p
-              id="download-cpu-hint"
-              className={cn(
-                "text-sm text-muted-foreground",
-                selectedOs !== "linux" && "invisible",
-              )}
+          <div className="mt-4 flex flex-col gap-3">
+            <a
+              href={kofiUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ variant: "outline" }), "w-full")}
             >
-              {t("download.flathubPicksTheArchitecture")}
-            </p>
+              <Coffee data-icon="inline-start" />
+              {t("download.buyMeACoffeeOnKoFi")}
+            </a>
+            <a
+              href={import.meta.env.VITE_GITHUB_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+            >
+              <SiGithub data-icon="inline-start" />
+              {t("download.starOnGithub")}
+            </a>
           </div>
-          <div
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a labelled group of choice cards; fieldset would add form semantics and min-content sizing
-            role="group"
-            aria-label={t("download.cpuArchitecture")}
-            aria-describedby={
-              selectedOs === "linux" ? "download-cpu-hint" : undefined
-            }
-            className="grid gap-4 sm:grid-cols-2"
-          >
-            {CPU_OPTIONS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={selectedCpu === option.id}
-                disabled={selectedOs === "linux"}
-                onClick={() => {
-                  handleCpuChange(option.id);
-                }}
-                className={cn(
-                  "relative rounded-xl border p-4 pr-10 text-left transition outline-none focus-visible:ring-3 focus-visible:ring-ring/50 enabled:hover:border-primary/60 disabled:opacity-50",
-                  selectedCpu === option.id
-                    ? "border-primary bg-primary/10"
-                    : "bg-background",
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="rounded-lg bg-primary/10 p-2 text-primary">
-                    {option.icon === "cpu" ? (
-                      <Cpu className="size-5 text-primary" />
-                    ) : (
-                      <CircuitBoard className="size-5 text-primary" />
-                    )}
-                  </div>
-                  <div>
-                    <div className="text-base font-semibold">
-                      {option.label}
-                    </div>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {t(option.detail)}
-                    </p>
-                  </div>
-                </div>
-                {selectedCpu === option.id && <SelectedMark />}
-              </button>
-            ))}
-          </div>
-        </div>
-        {/* On phones the notice sits below the fold, so it does not push visible content down. */}
-        {isMobile && <MobileDownloadNotice />}
-        {/* A real link starts the download even before hydration finishes. */}
-        <a
-          href={downloadHref}
-          {...downloadLinkProps}
-          onClick={() => {
-            // Before detection settles, the link is a plain release page visit.
-            if (!isPlatformResolved) return;
-            trackClientDownload({
-              os: selection.os,
-              architecture: selection.cpu,
-              href: downloadHref,
-            });
-            setShowThankYou(true);
-          }}
-          className={cn(
-            // Phones cannot run the installers, so the copy link and demo
-            // in the notice take the primary role there.
-            buttonVariants({
-              size: "lg",
-              variant: isMobile ? "outline" : "default",
-            }),
-            "w-full gap-2 text-xs sm:text-sm",
-          )}
-        >
-          <Download className="size-5" />
-          {!isPlatformResolved
-            ? t("download.title")
-            : downloadHref === FLATHUB_URL
-              ? t("download.getOnFlathub")
-              : t("download.downloadFor", { os: selectedOsLabel })}
-        </a>
-      </CardContent>
-      <Credenza open={showThankYou} onOpenChange={setShowThankYou}>
-        <CredenzaContent>
-          <CredenzaHeader>
-            <CredenzaTitle className="flex items-center gap-2">
-              <Heart className="size-5 text-destructive" />
-              {t("download.thankYouForDownloading")}
-            </CredenzaTitle>
-            <CredenzaDescription>
-              {isReleaseAssetUrl(downloadHref) ? (
-                <TranslatedMessage
-                  text="download.yourDownloadShouldStartShortlyIfItDoesnT"
-                  values={{
-                    retry: (
-                      <a
-                        href={downloadHref}
-                        onClick={() => {
-                          trackClientDownload({
-                            os: selection.os,
-                            architecture: selection.cpu,
-                            href: downloadHref,
-                            retry: true,
-                          });
-                        }}
-                        className="text-primary underline"
-                        {...downloadLinkProps}
-                      >
-                        {t("download.retryTheDownload")}
-                      </a>
-                    ),
-                  }}
-                />
-              ) : (
-                t("download.finishInTheNewTab")
-              )}
-            </CredenzaDescription>
-          </CredenzaHeader>
-          <CredenzaBody>
-            <DownloadNextSteps os={selection.os} osLabel={selectedOsLabel} />
-            <p className="mt-6 text-sm text-muted-foreground">
-              {t("download.soulfireIsFreeOpenSourceAndCommunityDrivenIf")}
-            </p>
-            <div className="mt-4 flex flex-col gap-3">
-              <a
-                href={kofiUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(
-                  buttonVariants({ variant: "outline" }),
-                  "w-full gap-2",
-                )}
-              >
-                <Coffee className="size-4" />
-                {t("download.buyMeACoffeeOnKoFi")}
-              </a>
-              <a
-                href={import.meta.env.VITE_GITHUB_LINK}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(
-                  buttonVariants({ variant: "outline" }),
-                  "w-full gap-2",
-                )}
-              >
-                <SiGithub className="size-4" />
-                {t("download.starOnGithub")}
-              </a>
-            </div>
-          </CredenzaBody>
-          <CredenzaFooter>
-            <CredenzaClose
-              render={<Button variant="secondary">{t("common.close")}</Button>}
-            />
-          </CredenzaFooter>
-        </CredenzaContent>
-      </Credenza>
-    </Card>
+        </CredenzaBody>
+        <CredenzaFooter>
+          <CredenzaClose
+            render={<Button variant="secondary">{t("common.close")}</Button>}
+          />
+        </CredenzaFooter>
+      </CredenzaContent>
+    </Credenza>
   );
 }
 
@@ -543,7 +419,7 @@ function DownloadNextSteps({
   os,
   osLabel,
 }: {
-  os: DownloadSelection["os"];
+  os: ClientDownloadOs;
   osLabel: string;
 }) {
   const t = useT();
@@ -595,6 +471,60 @@ const SERVER_ICONS: Record<string, ReactNode> = {
   "SoulFire Dedicated": <Server className="size-5" />,
 };
 
+function ServerBuilds({
+  downloads,
+}: {
+  downloads: ReturnType<typeof createServerDownloads>;
+}) {
+  const t = useT();
+  return (
+    <section className="flex flex-col gap-4 border-t pt-10">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-lg font-semibold">{t("download.server.title")}</h2>
+        <p className="max-w-xl text-sm text-muted-foreground">
+          {t("download.server.description")}
+        </p>
+      </div>
+      <ul className="flex flex-col divide-y">
+        {downloads.map((item) => (
+          <li
+            key={item.name}
+            className="flex items-center justify-between gap-4 py-3"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="text-muted-foreground">
+                {SERVER_ICONS[item.name] ?? <Server className="size-5" />}
+              </span>
+              <div className="min-w-0">
+                <p className="font-medium">{item.name}</p>
+                <p className="text-sm text-muted-foreground">
+                  {t(item.description)}
+                </p>
+              </div>
+            </div>
+            <a
+              href={item.url}
+              {...releaseLinkProps(item.url)}
+              aria-label={t("download.downloadItem", { name: item.name })}
+              className={buttonVariants({ size: "sm", variant: "outline" })}
+            >
+              <Download data-icon="inline-start" />
+              {t("download.jar")}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <Link
+        to="/{-$lang}/docs/$"
+        params={{ _splat: "start-here/choose-your-setup" }}
+        className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+      >
+        {t("download.whichSetupDoINeed")}
+      </Link>
+    </section>
+  );
+}
+
 type DownloadPageContentProps = {
   clientDownloads: DownloadLinkMap;
   releaseDate: string | null;
@@ -603,6 +533,54 @@ type DownloadPageContentProps = {
   serverDownloads: ReturnType<typeof createServerDownloads>;
 };
 
+function ReleaseLine({
+  releaseDate,
+  releaseName,
+  releasePending,
+}: Omit<DownloadPageContentProps, "clientDownloads" | "serverDownloads">) {
+  const t = useT();
+  if (releasePending) {
+    return <Skeleton className="inline-block h-4 w-48 align-middle" />;
+  }
+  const notes = (
+    <a
+      href={getClientReleaseNotesUrl(releaseName)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-medium text-foreground underline-offset-4 hover:underline"
+    >
+      {t("download.releaseNotes")}
+    </a>
+  );
+  const version = (
+    <span className="font-medium text-foreground">{releaseName}</span>
+  );
+  if (releaseName === "latest") return notes;
+  return releaseDate ? (
+    <TranslatedMessage
+      text="download.versionReleased"
+      values={{
+        version,
+        time: (
+          <Suspense
+            fallback={
+              <Skeleton className="inline-block h-4 w-20 align-middle" />
+            }
+          >
+            <CustomTimeAgo date={releaseDate} />
+          </Suspense>
+        ),
+        notes,
+      }}
+    />
+  ) : (
+    <TranslatedMessage
+      text="download.versionOnly"
+      values={{ version, notes }}
+    />
+  );
+}
+
 function DownloadPageContent({
   clientDownloads,
   releaseDate,
@@ -610,175 +588,19 @@ function DownloadPageContent({
   releasePending,
   serverDownloads,
 }: DownloadPageContentProps) {
-  const t = useT();
   return (
-    <main className="mx-auto flex w-full max-w-(--fd-layout-width) flex-col gap-10 px-4 py-12">
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-              {t("download.title")}
-            </h1>
-            <p className="max-w-2xl text-lg text-muted-foreground">
-              {t("download.description")}
-            </p>
-          </div>
-          <div className="text-sm text-muted-foreground">
-            {t("download.latestRelease")}{" "}
-            {releasePending ? (
-              <Skeleton className="inline-block h-4 w-24 align-middle" />
-            ) : (
-              <span className="font-medium text-foreground">
-                {releaseName === "latest"
-                  ? t("download.latestVersion")
-                  : t("download.version", { version: releaseName })}
-              </span>
-            )}
-            {releaseDate ? (
-              <>
-                {" "}
-                {t("download.updated")}{" "}
-                <Suspense
-                  fallback={
-                    <Skeleton className="inline-block h-4 w-20 align-middle" />
-                  }
-                >
-                  <CustomTimeAgo date={releaseDate} />
-                </Suspense>
-              </>
-            ) : null}
-            {releasePending ? null : (
-              <>
-                {" · "}
-                <a
-                  href={getClientReleaseNotesUrl(releaseName)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  {t("download.releaseNotes")}
-                </a>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-      <DownloadConfigurator links={clientDownloads} />
-      <div className="grid gap-6 sm:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <BookOpen className="size-5 text-primary" />
-              {t("download.learnTheWorkflow")}
-            </CardTitle>
-            <CardDescription>{t("download.learn.description")}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <Link
-              to="/{-$lang}/docs/$"
-              params={{ _splat: "start-here" }}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t("download.openTheDocs")}
-            </Link>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <PlayCircle className="size-5 text-primary" />
-              {t("download.watchItInAction")}
-            </CardTitle>
-            <CardDescription>
-              {t("download.preferToLearnVisuallyUseTheLiveGuiDemo")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <a
-              href="https://demo.soulfiremc.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t("download.visitTheDemo")}
-            </a>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">
-              {t("download.serverCliBuilds")}
-            </CardTitle>
-            <CardDescription>
-              {t("download.server.description")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {serverDownloads.map((item) => (
-              <div
-                key={item.name}
-                className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="rounded-lg bg-primary/10 p-2 text-primary">
-                    {SERVER_ICONS[item.name] ?? <Server className="size-5" />}
-                  </div>
-                  <div>
-                    <p
-                      id={`server-download-${item.name.toLowerCase().replaceAll(" ", "-")}`}
-                      className="font-medium"
-                    >
-                      {item.name}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {t(item.description)}
-                    </p>
-                  </div>
-                </div>
-                <a
-                  href={item.url}
-                  {...releaseLinkProps(item.url)}
-                  aria-describedby={`server-download-${item.name.toLowerCase().replaceAll(" ", "-")}`}
-                  className={cn(
-                    buttonVariants({ size: "sm" }),
-                    "w-full sm:w-auto",
-                  )}
-                >
-                  {t("download.download")}
-                </a>
-              </div>
-            ))}
-            <Link
-              to="/{-$lang}/docs/$"
-              params={{ _splat: "start-here/choose-your-setup" }}
-              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-            >
-              {t("download.whichSetupDoINeed")}
-            </Link>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <Heart className="size-5 text-primary" />
-              {t("download.supportTheProject")}
-            </CardTitle>
-            <CardDescription>
-              {t("download.soulfireIsFreeAndOpenSourceDonationsHelpKeep")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <a
-              href={kofiUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t("download.donateOnKoFi")}
-            </a>
-          </CardContent>
-        </Card>
-      </div>
+    <main className="mx-auto flex w-full max-w-(--fd-layout-width) flex-col gap-16 px-4 py-16 sm:py-24">
+      <DownloadHero
+        links={clientDownloads}
+        release={
+          <ReleaseLine
+            releaseDate={releaseDate}
+            releaseName={releaseName}
+            releasePending={releasePending}
+          />
+        }
+      />
+      <ServerBuilds downloads={serverDownloads} />
     </main>
   );
 }
@@ -818,11 +640,6 @@ const fallbackDownloadData = {
 
 export const Route = createFileRoute("/{-$lang}/download")({
   validateSearch: Schema.toStandardSchemaV1(downloadSearchSchema),
-  search: {
-    middlewares: [
-      stripSearchParams({ os: DEFAULT_OS.id, cpu: DEFAULT_CPU.id }),
-    ],
-  },
   loader: ({ context }) => {
     void context.queryClient.query(downloadPageQueryOptions).catch(noop);
   },
