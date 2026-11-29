@@ -140,6 +140,8 @@
   --color-localts-sky: #85c4f3;
   --color-shibamc-lime: #c0f82a;
   --color-shibamc-ink: #0b0f0d;
+  --color-g2g-red: #e51c28;
+  --color-g2g-ink: #161616;
   --color-rating: var(--rating);
   --color-rating-muted: var(--rating-muted);
   --tracking-review: 0.14em;

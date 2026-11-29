@@ -2,7 +2,8 @@ export type ProviderThemeDecorationName =
   | "localts"
   | "fernan"
   | "alts-fast"
-  | "shibamc";
+  | "shibamc"
+  | "g2g";
 
 export function ProviderThemeDecoration({
   theme,
@@ -41,6 +42,13 @@ export function ProviderThemeDecoration({
         <div className="absolute top-3 right-3 flex gap-2 text-shibamc-ink/40 dark:text-shibamc-lime/50">
           <div className="h-1.5 w-3 skew-y-20 bg-current" />
           <div className="h-1.5 w-3 skew-y-[-20deg] bg-current" />
+        </div>
+      ) : null}
+      {theme === "g2g" ? (
+        <div className="absolute top-2 right-2 size-8 text-g2g-red/45 dark:text-g2g-red/50">
+          <div className="absolute top-1 right-0 h-1.5 w-6 bg-current" />
+          <div className="absolute top-1 right-0 h-4 w-1.5 bg-current" />
+          <div className="absolute top-3.5 right-0 h-1.5 w-4 bg-current" />
         </div>
       ) : null}
     </div>

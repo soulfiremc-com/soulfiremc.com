@@ -31,7 +31,12 @@ export type Badge =
   | "partner"
   | "affiliate";
 
-export type ProviderThemeName = "localts" | "fernan" | "alts-fast" | "shibamc";
+export type ProviderThemeName =
+  | "localts"
+  | "fernan"
+  | "alts-fast"
+  | "shibamc"
+  | "g2g";
 
 export type ProviderTheme = {
   ring: string;
@@ -192,6 +197,19 @@ export const PROVIDER_THEMES: Record<ProviderThemeName, ProviderTheme> = {
       "bg-shibamc-ink text-shibamc-lime hover:bg-shibamc-ink/85 dark:bg-shibamc-lime dark:text-shibamc-ink dark:hover:bg-shibamc-lime/85",
     secondaryButton:
       "border border-shibamc-ink/15 bg-shibamc-lime/25 text-shibamc-ink hover:bg-shibamc-lime/40 dark:border-shibamc-lime/20 dark:bg-shibamc-lime/10 dark:text-shibamc-lime dark:hover:bg-shibamc-lime/15",
+  },
+  g2g: {
+    ring: "ring-g2g-red/40 dark:ring-g2g-red/35",
+    bg: "border-g2g-red/25 bg-g2g-red/5 dark:border-g2g-red/25 dark:bg-g2g-ink/70",
+    cardShadow: "shadow-[0_12px_30px_-22px_rgba(229,28,40,0.7)]",
+    badge:
+      "border border-g2g-red/25 bg-g2g-red/10 text-g2g-red dark:border-g2g-red/30 dark:bg-g2g-red/15 dark:text-foreground",
+    logo: "ring-2 ring-g2g-red/40 bg-white shadow-sm",
+    price:
+      "border border-g2g-red/25 bg-white text-g2g-ink dark:border-g2g-red/30 dark:bg-g2g-red/15 dark:text-foreground",
+    primaryButton: "bg-g2g-red text-white hover:bg-g2g-red/85",
+    secondaryButton:
+      "border border-g2g-ink/15 bg-white/80 text-g2g-ink hover:bg-g2g-red/10 dark:border-g2g-red/25 dark:bg-g2g-ink/80 dark:text-foreground dark:hover:bg-g2g-red/15",
   },
 };
 
@@ -812,6 +830,7 @@ export const SHOPS: Shop[] = [
     slug: "g2g",
     name: "G2G",
     logo: "/accounts/g2g.png",
+    theme: "g2g",
     // SoulFire affiliate reflink for the Minecraft accounts category.
     url: "https://www.g2g.com/r/f9dcd2c282ff4d989cc083c4bed2424a",
     websiteUrl: "https://www.g2g.com",
