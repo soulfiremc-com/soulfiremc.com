@@ -65,12 +65,14 @@ import {
   type UserReviewRecord,
 } from "@/lib/review-core";
 import type { ReviewDraft } from "@/lib/review-draft";
+import { ratingCountKey } from "@/lib/rating-count";
 import { getReviewLinkUrl } from "@/lib/review-links";
 import type { ReviewMutationResult } from "@/lib/review-mutations";
 import { cn, generateN } from "@/lib/utils";
 import { ReviewStars } from "./review-stars";
 
 const REVIEWS_SECTION_ID = "reviews";
+const REVIEW_LIST_ID = "review-list";
 
 function initial(name: string) {
   return name.trim().charAt(0).toUpperCase() || "?";
@@ -78,13 +80,14 @@ function initial(name: string) {
 
 function CopyReviewLinkButton({ slug }: { slug: string }) {
   const t = useT();
+  const locale = useLocale();
   const [copied, handleCopy] = useCopyButton(() =>
-    navigator.clipboard.writeText(getReviewLinkUrl(slug)),
+    navigator.clipboard.writeText(getReviewLinkUrl(slug, locale)),
   );
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
+      <Button type="button" variant="link" size="xs" onClick={handleCopy}>
         {copied ? (
           <Check data-icon="inline-start" className="text-success" />
         ) : (
@@ -259,7 +262,7 @@ function ReviewSummaryCard({
               <div className="flex flex-col gap-1 pb-1">
                 <ReviewStars value={summary.averageRating} size="lg" />
                 <p className="text-sm text-muted-foreground">
-                  {t("reviews.totalRatings", {
+                  {t(ratingCountKey(locale, summary.reviewCount), {
                     count: summary.reviewCount.toLocaleString(locale),
                   })}
                 </p>
@@ -270,13 +273,10 @@ function ReviewSummaryCard({
         )}
         {action}
         <Separator />
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-sm font-medium">{t("reviews.shopOwner.title")}</p>
-          <p className="text-sm text-muted-foreground">
-            {t("reviews.shopOwner.description")}
-          </p>
+        <p className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+          {t("reviews.shopOwner.title")}
           <CopyReviewLinkButton slug={slug} />
-        </div>
+        </p>
       </CardContent>
     </Card>
   );
@@ -388,7 +388,6 @@ function OwnReviewCard({
 }
 
 function ReviewEntry({ entry }: { entry: PublicReviewRecord }) {
-  const t = useT();
   return (
     <Card>
       <CardContent className="flex flex-col gap-3">
@@ -412,15 +411,9 @@ function ReviewEntry({ entry }: { entry: PublicReviewRecord }) {
           </div>
           <AdminRemoveReviewButton reviewId={entry.id} />
         </div>
-        {entry.body ? (
-          <p className="text-sm/6 wrap-break-word whitespace-pre-line">
-            {entry.body}
-          </p>
-        ) : entry.commentStatus === "pending" ? (
-          <p className="text-sm text-muted-foreground italic">
-            {t("reviews.reviewPending")}
-          </p>
-        ) : null}
+        <p className="text-sm/6 wrap-break-word whitespace-pre-line">
+          {entry.body}
+        </p>
       </CardContent>
     </Card>
   );
@@ -494,8 +487,9 @@ function ItemReviewsSectionContent({
   const changeReviewPage = (page: number) => {
     if (loading || refreshing) return;
     setReviewPage(page);
+    // Start at the first review, not above the summary card on phones.
     document
-      .querySelector(`#${REVIEWS_SECTION_ID}`)
+      .querySelector(`#${REVIEW_LIST_ID}`)
       ?.scrollIntoView({ block: "start" });
   };
 
@@ -518,18 +512,17 @@ function ItemReviewsSectionContent({
       : visibleRangeStart + visibleReviews.length - 1;
 
   const openComposer = () => {
-    if (sessionPending) return;
-    if (!session?.user) {
-      setShowSignInPrompt(true);
-      return;
-    }
     setComposerOpen(true);
   };
+  // Visitors write first and sign in when they submit. The draft survives
+  // the sign-in.
+  const signedIn = sessionPending || Boolean(session?.user);
 
   const sendReview = useSaveReview({
     itemType,
     slug,
     invited: false,
+    signedIn,
     upsertReview,
     onSignInRequired: () => {
       setComposerOpen(false);
@@ -654,7 +647,10 @@ function ItemReviewsSectionContent({
               )
             ) : (
               <>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div
+                  id={REVIEW_LIST_ID}
+                  className="flex scroll-mt-20 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                >
                   <p className="text-sm text-muted-foreground">
                     {t("reviews.showingReviewsOf", {
                       start: visibleRangeStart.toLocaleString(locale),
@@ -736,6 +732,7 @@ function ItemReviewsSectionContent({
           body: draft?.body ?? currentReview?.body ?? "",
         }}
         editing={currentReview !== undefined}
+        signedIn={signedIn}
         pending={pending}
         onSubmit={(review) => void saveReview(review)}
       />
@@ -748,7 +745,7 @@ function ItemReviewsSectionContent({
         open={showSignInPrompt}
         onOpenChange={setShowSignInPrompt}
         title={t("reviews.signInToLeaveAReview")}
-        description={t("reviews.youNeedToBeSignedInToRateAnd")}
+        description={t("reviews.signInPrompt.description")}
         returnHash={REVIEWS_SECTION_ID}
       />
     </>

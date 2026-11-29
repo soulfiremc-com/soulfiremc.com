@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { reviewQuery, ReviewDatabase } from "@/lib/review-database";
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getAvatarUrl } from "@/lib/avatar";
 import { user } from "@/lib/db/auth-schema";
 import { review } from "@/lib/db/schema";
@@ -148,29 +148,24 @@ function getEffectiveCommentStatus({
   return commentStatus ?? "pending";
 }
 
-function getPublicComment({
-  body,
-  commentStatus,
-}: {
-  body: string | null;
-  commentStatus: ReviewCommentStatus | null;
-}): {
-  body: string | null;
-  commentStatus: ReviewCommentStatus;
-} {
-  const trimmedBody = body?.trim() || null;
-  if (!trimmedBody) {
-    return { body: null, commentStatus: "approved" };
-  }
-
-  if (commentStatus === "approved") {
-    return { body: trimmedBody, commentStatus };
-  }
-
-  return {
-    body: null,
-    commentStatus: getEffectiveCommentStatus({ body, commentStatus }),
-  };
+/**
+ * Public reviews with approved text. Rating-only and unmoderated reviews count
+ * toward the average but stay out of the list.
+ */
+function writtenReviewFilter(
+  itemType: ItemType,
+  slug: string,
+  excludeUserId: string | undefined,
+) {
+  return and(
+    eq(review.itemType, itemType),
+    eq(review.itemSlug, slug),
+    publicReview,
+    eq(review.commentStatus, "approved"),
+    sql`trim(coalesce(${review.body}, '')) <> ''`,
+    // The viewer sees their own review in its own card.
+    excludeUserId === undefined ? undefined : ne(review.userId, excludeUserId),
+  );
 }
 
 export const getWrittenReviews = Effect.fn("Reviews.getWrittenReviews")(
@@ -180,6 +175,7 @@ export const getWrittenReviews = Effect.fn("Reviews.getWrittenReviews")(
     options?: {
       page?: number;
       pageSize?: number;
+      excludeUserId?: string;
     },
   ) {
     const { reviews: reviewDb } = yield* ReviewDatabase;
@@ -194,7 +190,6 @@ export const getWrittenReviews = Effect.fn("Reviews.getWrittenReviews")(
           itemSlug: review.itemSlug,
           rating: review.rating,
           body: review.body,
-          commentStatus: review.commentStatus,
           invited: review.invited,
           createdAt: review.createdAt,
           username: user.username,
@@ -204,13 +199,7 @@ export const getWrittenReviews = Effect.fn("Reviews.getWrittenReviews")(
         })
         .from(review)
         .innerJoin(user, eq(review.userId, user.id))
-        .where(
-          and(
-            eq(review.itemType, itemType),
-            eq(review.itemSlug, slug),
-            publicReview,
-          ),
-        )
+        .where(writtenReviewFilter(itemType, slug, options?.excludeUserId))
         // The id breaks ties, so reviews created in the same millisecond keep
         // one order across pages instead of repeating or going missing.
         .orderBy(desc(review.createdAt), desc(review.id))
@@ -218,27 +207,34 @@ export const getWrittenReviews = Effect.fn("Reviews.getWrittenReviews")(
         .offset(offset),
     );
 
-    return rows.map((row): PublicReviewRecord => {
-      const authorName = row.displayUsername ?? row.username ?? "User";
-      const publicComment = getPublicComment({
-        body: row.body,
-        commentStatus: row.commentStatus,
-      });
-
-      return {
-        id: row.id,
-        itemSlug: row.itemSlug,
-        rating: row.rating,
-        body: publicComment.body,
-        commentStatus: publicComment.commentStatus,
-        invited: row.invited,
-        createdAt: row.createdAt.toISOString(),
-        authorName,
-        authorImage: getAvatarUrl(row.userImage, row.userEmail),
-      };
-    });
+    return rows.map((row): PublicReviewRecord => ({
+      id: row.id,
+      itemSlug: row.itemSlug,
+      rating: row.rating,
+      body: row.body?.trim() ?? "",
+      invited: row.invited,
+      createdAt: row.createdAt.toISOString(),
+      authorName: row.displayUsername ?? row.username ?? "User",
+      authorImage: getAvatarUrl(row.userImage, row.userEmail),
+    }));
   },
 );
+
+const countWrittenReviews = Effect.fn("Reviews.countWrittenReviews")(function* (
+  itemType: ItemType,
+  slug: string,
+  excludeUserId: string | undefined,
+) {
+  const { reviews: reviewDb } = yield* ReviewDatabase;
+  const rows = yield* reviewQuery("countWrittenReviews", () =>
+    reviewDb
+      .select({ count: sql<number>`count(*)` })
+      .from(review)
+      .innerJoin(user, eq(review.userId, user.id))
+      .where(writtenReviewFilter(itemType, slug, excludeUserId)),
+  );
+  return rows[0]?.count ?? 0;
+});
 
 export const getRatingCounts = Effect.fn("Reviews.getRatingCounts")(function* (
   itemType: ItemType,
@@ -271,29 +267,51 @@ export const getPaginatedWrittenReviews = Effect.fn(
 )(function* (
   itemType: ItemType,
   slug: string,
-  totalCount: number,
+  /** The public rating count. Zero skips every query. */
+  ratingCount: number,
   options?: {
     page?: number;
     pageSize?: number;
+    excludeUserId?: string;
   },
 ) {
   const pageSize = Math.max(1, options?.pageSize ?? 8);
-  const totalPages =
-    totalCount === 0 ? 0 : Math.max(1, Math.ceil(totalCount / pageSize));
-  const page =
-    totalPages === 0
-      ? 1
-      : Math.min(Math.max(1, options?.page ?? 1), totalPages);
-  const [entries, ratingCounts] =
-    totalCount === 0
-      ? [[], emptyRatingCounts()]
-      : yield* Effect.all(
-          [
-            getWrittenReviews(itemType, slug, { page, pageSize }),
-            getRatingCounts(itemType, slug),
-          ],
-          { concurrency: 2 },
-        );
+  const requestedPage = Math.max(1, options?.page ?? 1);
+  const excludeUserId = options?.excludeUserId;
+  if (ratingCount === 0) {
+    return {
+      entries: [],
+      ratingCounts: emptyRatingCounts(),
+      page: 1,
+      pageSize,
+      totalCount: 0,
+      totalPages: 0,
+    } satisfies PaginatedPublicReviewRecords;
+  }
+
+  const [requestedEntries, ratingCounts, totalCount] = yield* Effect.all(
+    [
+      getWrittenReviews(itemType, slug, {
+        page: requestedPage,
+        pageSize,
+        excludeUserId,
+      }),
+      getRatingCounts(itemType, slug),
+      countWrittenReviews(itemType, slug, excludeUserId),
+    ],
+    { concurrency: 3 },
+  );
+  const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
+  const page = Math.min(requestedPage, Math.max(1, totalPages));
+  // A page past the end, after reviews were removed, shows the last page.
+  const entries =
+    page === requestedPage
+      ? requestedEntries
+      : yield* getWrittenReviews(itemType, slug, {
+          page,
+          pageSize,
+          excludeUserId,
+        });
 
   return {
     entries,

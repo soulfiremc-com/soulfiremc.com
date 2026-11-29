@@ -177,6 +177,7 @@ function ProxyProviderPageContent({
                 <ReviewSummaryBadge
                   summary={reviewSummary}
                   status={getReviewSummaryStatus(reviewsQuery)}
+                  href="#reviews"
                 />
               )}
             </div>

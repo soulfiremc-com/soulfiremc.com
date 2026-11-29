@@ -161,9 +161,14 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
             defined(result.userReviews[slug]).commentStatus,
             "pending",
           );
-          const entry = result.writtenReviews?.entries[0];
+          // Text waits for moderation, so the list stays empty.
+          assert.deepEqual(result.writtenReviews?.entries, []);
+          const queue = await run(getPendingComments);
+          assert.ok(queue.ok);
+          const entry = queue.comments.find(
+            (comment) => comment.itemSlug === slug,
+          );
           assert.ok(entry);
-          assert.equal(entry.body, null);
           assert.equal(entry.invited, false);
           assert.deepEqual(
             await run(
@@ -209,15 +214,17 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
               reviewsPage: 1,
             }),
           );
+          // The author sees their review in its own card, not in the list.
+          assert.deepEqual(result.writtenReviews?.entries, []);
+          const [published] = await runQuery(
+            getWrittenReviews("account", slug),
+          );
           assert.equal(
-            defined(result.writtenReviews?.entries[0]).body,
+            defined(published).body,
             "Useful service with quick delivery",
           );
           assert.equal(defined(result.summaries[slug]).averageRating, 4);
-          assert.equal(
-            defined(result.writtenReviews?.entries[0]).invited,
-            true,
-          );
+          assert.equal(defined(published).invited, true);
           await run(deleteReview(input));
           assert.equal(
             defined(
@@ -452,24 +459,26 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
             100,
           );
           const firstSlug = defined(slugs[0]);
-          const [entry] = await runQuery(
-            getWrittenReviews("account", firstSlug),
+          assert.deepEqual(
+            await runQuery(getWrittenReviews("account", firstSlug)),
+            [],
           );
+          const [entry] = await reviewDb
+            .select({ id: review.id })
+            .from(review)
+            .where(eq(review.itemSlug, firstSlug));
           assert.ok(entry);
-          assert.equal(entry.body, null);
-          assert.ok(Number.isFinite(Date.parse(entry.createdAt)));
           assert.equal(
             await runQuery(
               updateReviewCommentStatus(entry.id, "approved", firstSlug),
             ),
             true,
           );
-          assert.equal(
-            defined(
-              (await runQuery(getWrittenReviews("account", firstSlug)))[0],
-            ).body,
-            firstSlug,
+          const approved = defined(
+            (await runQuery(getWrittenReviews("account", firstSlug)))[0],
           );
+          assert.equal(approved.body, firstSlug);
+          assert.ok(Number.isFinite(Date.parse(approved.createdAt)));
           await assert.rejects(
             reviewDb
               .insert(review)

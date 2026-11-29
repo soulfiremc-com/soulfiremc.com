@@ -112,21 +112,19 @@ export function ReviewForm({
           placeholder={t("reviews.comment.placeholder")}
           className="min-h-36 resize-y"
         />
-        <div className="flex items-start justify-between gap-4">
-          <FieldDescription>
-            {t("reviews.composer.bodyHint", { min: REVIEW_BODY_MIN_LENGTH })}
-          </FieldDescription>
-          <span
-            className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums"
-            aria-live="polite"
-          >
-            {missingCharacters > 0
-              ? t("reviews.composer.charactersNeeded", {
-                  count: missingCharacters,
-                })
-              : `${body.length}/${REVIEW_BODY_MAX_LENGTH}`}
-          </span>
-        </div>
+        <span
+          className="self-end text-xs text-muted-foreground tabular-nums"
+          aria-live="polite"
+        >
+          {missingCharacters > 0
+            ? t("reviews.composer.charactersNeeded", {
+                count: missingCharacters,
+              })
+            : `${body.length}/${REVIEW_BODY_MAX_LENGTH}`}
+        </span>
+        <FieldDescription>
+          {t("reviews.composer.bodyHint", { min: REVIEW_BODY_MIN_LENGTH })}
+        </FieldDescription>
       </Field>
     </FieldGroup>
   );
@@ -142,18 +140,24 @@ export function ReviewSubmitButton({
   canSubmit,
   pending,
   editing,
+  signedIn,
   className,
 }: {
   canSubmit: boolean;
   pending: boolean;
   editing: boolean;
+  /** Signed-out visitors sign in first. Their text is kept. */
+  signedIn: boolean;
   className?: string;
 }) {
   const t = useT();
+  let label: MessageKey = "reviews.submitReview";
+  if (!signedIn) label = "reviews.signInToSubmit";
+  else if (editing) label = "reviews.updateReview";
   return (
     <Button type="submit" disabled={!canSubmit} className={className}>
       {pending ? <Spinner data-icon="inline-start" /> : null}
-      {t(editing ? "reviews.updateReview" : "reviews.submitReview")}
+      {t(label)}
     </Button>
   );
 }
@@ -165,6 +169,7 @@ export function ReviewComposer({
   itemName,
   initial,
   editing,
+  signedIn,
   pending,
   onSubmit,
 }: {
@@ -174,6 +179,7 @@ export function ReviewComposer({
   /** The saved review or an unsent draft. Read only when the dialog opens. */
   initial: ReviewFormInitial;
   editing: boolean;
+  signedIn: boolean;
   pending: boolean;
   onSubmit: (review: ReviewDraft) => void;
 }) {
@@ -218,6 +224,7 @@ export function ReviewComposer({
                     canSubmit={canSubmit}
                     pending={pending}
                     editing={editing}
+                    signedIn={signedIn}
                   />
                 </CredenzaFooter>
               </>

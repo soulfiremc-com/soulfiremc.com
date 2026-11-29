@@ -636,6 +636,7 @@ function AccountDetailPage() {
                 <ReviewSummaryBadge
                   summary={reviewSummary}
                   status={getReviewSummaryStatus(reviewsQuery)}
+                  href="#reviews"
                 />
               </div>
             </div>

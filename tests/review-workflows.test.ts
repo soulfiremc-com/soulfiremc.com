@@ -333,10 +333,11 @@ await test("review reads preserve personal reviews and pagination, and skip pers
       assert.equal(type, "account");
       assert.equal(slug, "shop");
       assert.equal(count, 9);
-      assert.deepEqual(options, { page: 2, pageSize: 8 });
+      listOptions.push(options);
       return Effect.succeed(page);
     },
   };
+  const listOptions: unknown[] = [];
   assert.deepEqual(await dependencies({ store })(getReviews(readInput)), {
     summaries,
     userReviews,
@@ -353,6 +354,11 @@ await test("review reads preserve personal reviews and pagination, and skip pers
       writtenReviews: page,
     },
   );
+  // The viewer's own review stays out of the list.
+  assert.deepEqual(listOptions, [
+    { page: 2, pageSize: 8, excludeUserId: "user-1" },
+    { page: 2, pageSize: 8 },
+  ]);
   assert.deepEqual(
     await dependencies()(getReviews({ ...readInput, slugs: ["  "] })),
     { summaries: {}, userReviews: {} },

@@ -39,12 +39,15 @@ export function useSaveReview({
   itemType,
   slug,
   invited,
+  signedIn,
   upsertReview,
   onSignInRequired,
 }: {
   itemType: ItemType;
   slug: string;
   invited: boolean;
+  /** False skips the request and asks the visitor to sign in. */
+  signedIn: boolean;
   upsertReview: (
     slug: string,
     review: ReviewDraft & { invited: boolean },
@@ -52,7 +55,16 @@ export function useSaveReview({
   onSignInRequired: () => void;
 }) {
   const t = useT();
+  const requireSignIn = (review: ReviewDraft) => {
+    // Keep the text so the visitor can send it after signing in.
+    saveReviewDraft(itemType, slug, review);
+    onSignInRequired();
+  };
   return async (review: ReviewDraft): Promise<{ held: boolean } | null> => {
+    if (!signedIn) {
+      requireSignIn(review);
+      return null;
+    }
     let result: ReviewMutationResult;
     try {
       result = await upsertReview(slug, { ...review, invited });
@@ -65,9 +77,7 @@ export function useSaveReview({
     if (result.skipped) return null;
     switch (result.error) {
       case "unauthorized": {
-        // Keep the text so the visitor can send it after signing in.
-        saveReviewDraft(itemType, slug, review);
-        onSignInRequired();
+        requireSignIn(review);
         return null;
       }
       case "verification": {

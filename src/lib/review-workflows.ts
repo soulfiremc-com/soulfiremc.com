@@ -88,8 +88,8 @@ export type ReviewStoreService = {
   writtenReviews: (
     itemType: ItemType,
     slug: string,
-    totalCount: number,
-    options: { page: number; pageSize: number },
+    ratingCount: number,
+    options: { page: number; pageSize: number; excludeUserId?: string },
   ) => Effect.Effect<PaginatedPublicReviewRecords, ReviewStoreError>;
   find: (
     userId: string,
@@ -245,6 +245,7 @@ export const getReviews = Effect.fn("getReviews")(function* (
             {
               page: input.reviewsPage,
               pageSize: REVIEWS_PAGE_SIZE,
+              ...(user ? { excludeUserId: user.id } : {}),
             },
           )
         : undefined;

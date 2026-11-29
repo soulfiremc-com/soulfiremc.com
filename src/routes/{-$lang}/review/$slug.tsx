@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, CircleCheck, RotateCw, TriangleAlert } from "lucide-react";
+import { ArrowRight, CircleCheck, RotateCw, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Image } from "@/components/image";
 import { ReviewForm, ReviewSubmitButton } from "@/components/review-composer";
@@ -113,6 +113,7 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
     pendingBySlug,
     upsertReview,
   } = useReviews(itemType, slugs);
+  const signedIn = Boolean(session?.user);
   const currentReview = userReviews[slug];
   const pending = pendingBySlug[slug] ?? false;
   const editing = currentReview !== undefined;
@@ -125,13 +126,14 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
     itemType,
     slug,
     invited: true,
+    signedIn,
     upsertReview,
     onSignInRequired: () => {
       setShowSignInPrompt(true);
     },
   });
 
-  const listingLink = (
+  const listingLink = (label: string, variant: "default" | "ghost") => (
     <Button
       render={
         <Link
@@ -143,18 +145,21 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
           params={{ lang, slug }}
           hash="reviews"
         >
-          <ArrowLeft data-icon="inline-start" />
-          {t("reviews.page.viewListing", { name })}
+          {label}
+          <ArrowRight data-icon="inline-end" />
         </Link>
       }
       nativeButton={false}
-      variant="ghost"
-      className="self-start text-muted-foreground"
+      variant={variant}
+      className={
+        variant === "ghost" ? "self-start text-muted-foreground" : undefined
+      }
     />
   );
 
   let body;
-  if (loading || sessionPending) {
+  // Signed-out visitors have no saved review to wait for.
+  if (sessionPending || (signedIn && loading)) {
     body = (
       <Card>
         <CardContent className="flex flex-col gap-4">
@@ -165,7 +170,7 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
         </CardContent>
       </Card>
     );
-  } else if (failed) {
+  } else if (signedIn && failed) {
     body = (
       <Card>
         <CardHeader>
@@ -206,7 +211,8 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
             )}
           </CardDescription>
         </CardHeader>
-        <CardFooter>
+        <CardFooter className="flex-wrap gap-2">
+          {listingLink(t("reviews.page.seeAllReviews"), "default")}
           <Button
             type="button"
             variant="outline"
@@ -245,11 +251,12 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
                 canSubmit={canSubmit}
                 pending={pending}
                 editing={editing}
+                signedIn={signedIn}
                 className="w-full"
               />
               <p className="text-center text-xs text-muted-foreground">
                 {t(
-                  session?.user
+                  signedIn
                     ? "reviews.composer.description"
                     : "reviews.page.signInHint",
                 )}
@@ -266,31 +273,25 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
       <header className="flex flex-col gap-4">
         <div className="flex items-center gap-4">
           <ItemLogo name={name} logo={target.logo} />
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-sm text-muted-foreground">
-              {t("reviews.invite.bannerTitle", { name })}
-            </p>
-            <h1 className="text-3xl font-bold tracking-tight wrap-break-word">
-              {t(
-                editing
-                  ? "reviews.composer.editTitle"
-                  : "reviews.composer.title",
-                { name },
-              )}
-            </h1>
-          </div>
+          {/* One heading for new and edited reviews, so it does not change
+              when the saved review loads. */}
+          <h1 className="min-w-0 text-3xl font-bold tracking-tight wrap-break-word">
+            {t("reviews.composer.title", { name })}
+          </h1>
         </div>
         <p className="text-muted-foreground">
-          {t("reviews.invite.bannerDescription")}
+          {t("reviews.invite.bannerDescription", { name })}
         </p>
       </header>
       {body}
-      {listingLink}
+      {saved
+        ? null
+        : listingLink(t("reviews.page.viewListing", { name }), "ghost")}
       <SignInRequiredCredenza
         open={showSignInPrompt}
         onOpenChange={setShowSignInPrompt}
         title={t("reviews.signInToLeaveAReview")}
-        description={t("reviews.youNeedToBeSignedInToRateAnd")}
+        description={t("reviews.signInPrompt.description")}
       />
     </>
   );

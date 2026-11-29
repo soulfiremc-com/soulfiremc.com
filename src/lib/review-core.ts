@@ -83,12 +83,12 @@ export type UserReviewRecord = {
   ratingStatus: ReviewRatingStatus;
 };
 
+/** A published review with moderated text. */
 export type PublicReviewRecord = {
   id: string;
   itemSlug: string;
   rating: number;
-  body: string | null;
-  commentStatus: ReviewCommentStatus;
+  body: string;
   /** The reviewer arrived through the shop's review link. */
   invited: boolean;
   createdAt: string;
@@ -149,7 +149,7 @@ export function getReviewJsonLd(
       name: entry.authorName,
     },
     datePublished: entry.createdAt.slice(0, 10),
-    ...(entry.body ? { reviewBody: entry.body } : {}),
+    reviewBody: entry.body,
     reviewRating: {
       "@type": "Rating",
       ratingValue: entry.rating,

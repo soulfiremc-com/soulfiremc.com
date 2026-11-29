@@ -23,8 +23,13 @@ void test("review links resolve account shops and proxy providers", () => {
   });
   assert.equal(getReviewTarget("no-such-shop"), undefined);
   assert.equal(
-    getReviewLinkUrl(shop.slug),
+    getReviewLinkUrl(shop.slug, "en"),
     `https://soulfiremc.com/review/${shop.slug}`,
+  );
+  // Customers read the page in the language the owner copied the link from.
+  assert.equal(
+    getReviewLinkUrl(shop.slug, "de"),
+    `https://soulfiremc.com/de/review/${shop.slug}`,
   );
 });
 

@@ -1,10 +1,14 @@
 import { getShopBySlug } from "@/lib/accounts-data";
+import { type Locale, localizePath } from "@/lib/i18n";
 import { getProviderBySlug } from "@/lib/proxies-data";
 import type { ItemType } from "@/lib/review-core";
 
-/** The short link a shop sends its customers to collect reviews. */
-export function getReviewLinkUrl(slug: string) {
-  return `https://soulfiremc.com/review/${slug}`;
+/**
+ * The short link a shop sends its customers to collect reviews. It opens in
+ * the language the shop owner copied it from.
+ */
+export function getReviewLinkUrl(slug: string, locale: Locale) {
+  return `https://soulfiremc.com${localizePath(`/review/${slug}`, locale)}`;
 }
 
 export type ReviewTarget = {
