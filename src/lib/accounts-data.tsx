@@ -482,7 +482,7 @@ export const SHOPS: Shop[] = [
         summary: "providers.accounts.aqua-mfa.mfa.summary",
         badges: ["high-quality", "instant-delivery", "lifetime-warranty"],
         price: "$4.00-$5.50",
-        priceValue: 4.0,
+        priceValue: 4,
         couponCode: "SOULFIRE",
         couponDiscount: "offers.fivePercentOff",
       },

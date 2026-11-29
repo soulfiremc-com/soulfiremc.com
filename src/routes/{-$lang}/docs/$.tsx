@@ -144,7 +144,7 @@ const clientLoader = browserCollections.docs.createClientLoader<{
   id: "docs-page",
   // fumadocs calls this as a hook inside its renderer component.
   component: function useDocsPage(
-    { default: MDX, toc, frontmatter, lastModified },
+    { default: MdxContent, toc, frontmatter, lastModified },
     props,
   ) {
     return (
@@ -169,7 +169,7 @@ const clientLoader = browserCollections.docs.createClientLoader<{
           lang={props.contentLocale}
           data-docs-content-path={props.currentPath}
         >
-          <MDX components={docsMdxComponents} />
+          <MdxContent components={docsMdxComponents} />
         </DocsBody>
         {lastModified && <LastUpdated date={lastModified} />}
         <Feedback />

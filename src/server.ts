@@ -23,7 +23,7 @@ const securityHeaders = [
   ["Cross-Origin-Opener-Policy", "same-origin-allow-popups"],
 ] as const;
 
-export default {
+const server = {
   fetch: async (request: Request, env: Cloudflare.Env) => {
     const sessions = createRequestSessions(env.DB, request);
     const originalResponse = await runWithD1Database(sessions, () =>
@@ -41,3 +41,5 @@ export default {
     return response;
   },
 };
+
+export default server;

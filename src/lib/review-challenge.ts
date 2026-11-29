@@ -9,7 +9,7 @@ export class ReviewChallengeError extends Schema.TaggedError<
   cause: Schema.optionalKey(Schema.Unknown),
 }) {}
 
-type ChallengeWidget = { reset(): void; execute(): void };
+type ChallengeWidget = { reset: () => void; execute: () => void };
 type PendingChallenge = {
   resume: (result: Effect.Effect<string, ReviewChallengeError>) => void;
 };
@@ -46,8 +46,8 @@ export function createReviewChallenge(timeoutMs = 20_000) {
       try {
         widget.reset();
         widget.execute();
-      } catch (cause) {
-        reject("Cloudflare Turnstile failed to start verification.", cause);
+      } catch (error) {
+        reject("Cloudflare Turnstile failed to start verification.", error);
       }
 
       // Runs on completion, timeout, and interruption. A finished challenge

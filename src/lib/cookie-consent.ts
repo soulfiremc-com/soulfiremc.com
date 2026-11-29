@@ -6,13 +6,13 @@ export const CONSENT_CHANGE_EVENT = "soulfire:cookie-consent-change";
 
 /** Shows the consent banner again so a visitor can change their choice. */
 export function reopenCookieConsent() {
-  window.dispatchEvent(new Event(REOPEN_EVENT));
+  globalThis.dispatchEvent(new Event(REOPEN_EVENT));
 }
 
 function subscribeToConsent(onChange: () => void) {
-  window.addEventListener(CONSENT_CHANGE_EVENT, onChange);
+  globalThis.addEventListener(CONSENT_CHANGE_EVENT, onChange);
   return () => {
-    window.removeEventListener(CONSENT_CHANGE_EVENT, onChange);
+    globalThis.removeEventListener(CONSENT_CHANGE_EVENT, onChange);
   };
 }
 

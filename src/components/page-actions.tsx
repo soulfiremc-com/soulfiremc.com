@@ -29,18 +29,20 @@ export function LLMCopyButton({
   const t = useT();
   const [isLoading, setIsLoading] = useState(false);
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
-  const resetTimer = useRef<number | undefined>(undefined);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   useEffect(
     () => () => {
-      window.clearTimeout(resetTimer.current);
+      globalThis.clearTimeout(resetTimer.current);
     },
     [],
   );
 
   const showStatus = (next: "copied" | "failed") => {
-    window.clearTimeout(resetTimer.current);
+    globalThis.clearTimeout(resetTimer.current);
     setStatus(next);
-    resetTimer.current = window.setTimeout(() => {
+    resetTimer.current = globalThis.setTimeout(() => {
       setStatus("idle");
     }, 1500);
   };

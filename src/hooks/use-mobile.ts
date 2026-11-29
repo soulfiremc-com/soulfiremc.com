@@ -6,7 +6,7 @@ import * as React from "react";
 const MOBILE_QUERY = "(width < 48rem)";
 
 function subscribeToMobileQuery(onChange: () => void) {
-  const mql = window.matchMedia(MOBILE_QUERY);
+  const mql = globalThis.matchMedia(MOBILE_QUERY);
   mql.addEventListener("change", onChange);
   return () => {
     mql.removeEventListener("change", onChange);
@@ -16,7 +16,7 @@ function subscribeToMobileQuery(onChange: () => void) {
 export function useIsMobile() {
   return React.useSyncExternalStore(
     subscribeToMobileQuery,
-    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => globalThis.matchMedia(MOBILE_QUERY).matches,
     () => false,
   );
 }

@@ -6,6 +6,14 @@ import { encode } from "blurhash";
 import { Schema, Effect } from "effect";
 import sharp from "sharp";
 import type { StaticImageManifest } from "../../src/lib/static-images";
+import {
+  access,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
 class StaticImageError extends Schema.TaggedError<
@@ -158,15 +166,6 @@ export function generateStaticImages({
     return { images: entries.length, variants: generated.size };
   });
 }
-
-import {
-  access,
-  mkdir,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from "node:fs/promises";
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
 class StaticImageAccessError extends Schema.TaggedError<

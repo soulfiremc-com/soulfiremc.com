@@ -14,7 +14,7 @@ test("selects the default tab when its label has several words", () => {
     ),
   );
 
-  const selected = html.match(/<button[^>]*aria-selected="true"[^>]*>(.*?)</u);
+  const selected = /<button[^>]*aria-selected="true"[^>]*>(.*?)</u.exec(html);
   assert.equal(selected?.[1], "Self Hosted Server");
   assert.match(html, /Local steps/u);
 });

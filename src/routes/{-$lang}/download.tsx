@@ -199,11 +199,11 @@ function DownloadConfigurator({ links }: { links: DownloadLinkMap }) {
   useEffect(() => {
     if (hasDetectedPlatform.current) return;
     hasDetectedPlatform.current = true;
-    const { os, cpu, mobile } = detectDownloadPlatform(window.navigator);
+    const { os, cpu, mobile } = detectDownloadPlatform(globalThis.navigator);
     setIsMobile(mobile);
     if (mobile || (hasExplicitOs && hasExplicitCpu)) return;
 
-    void detectDownloadCpuFromHints(window.navigator)
+    void detectDownloadCpuFromHints(globalThis.navigator)
       .then((hintedCpu) => {
         // Keep a choice the visitor made while the browser answered.
         if (hasChosenPlatform.current) return undefined;
@@ -503,7 +503,7 @@ function MobileDownloadNotice() {
   const t = useT();
   const [copied, handleCopy] = useCopyButton(() =>
     navigator.clipboard.writeText(
-      `${window.location.origin}${window.location.pathname}`,
+      `${globalThis.location.origin}${globalThis.location.pathname}`,
     ),
   );
   return (

@@ -13,7 +13,7 @@ import {
 } from "@/lib/cookie-consent";
 import { applyAnalyticsConsent } from "@/lib/integrations/posthog";
 
-const CookieConsentBanner = () => {
+function CookieConsentBanner() {
   const t = useT();
   const consent = useAnalyticsConsent();
   const [openOverride, setOpenOverride] = useState<boolean | null>(null);
@@ -30,9 +30,9 @@ const CookieConsentBanner = () => {
       setOpenOverride(true);
       setReopened(true);
     };
-    window.addEventListener(REOPEN_EVENT, show);
+    globalThis.addEventListener(REOPEN_EVENT, show);
     return () => {
-      window.removeEventListener(REOPEN_EVENT, show);
+      globalThis.removeEventListener(REOPEN_EVENT, show);
     };
   }, []);
 
@@ -64,7 +64,7 @@ const CookieConsentBanner = () => {
     setOpenOverride(true);
     void applyAnalyticsConsent(status).then((posthog) => {
       if (!posthog) return;
-      window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
+      globalThis.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
     });
     // React commits this click's update before PostHog's document click
     // listener records the click, so its dead-click check never sees the
@@ -136,6 +136,6 @@ const CookieConsentBanner = () => {
       </section>
     </>
   );
-};
+}
 
 export { CookieConsentBanner };

@@ -24,12 +24,11 @@ function run(state: SimulationState, seconds: number) {
 
 function isolate(state: SimulationState) {
   const world = state.adventure;
-  world.nextStorm =
-    world.nextBolt =
-    world.nextWave =
-    world.nextSiege =
-    world.nextLava =
-      Infinity;
+  world.nextStorm = Infinity;
+  world.nextBolt = Infinity;
+  world.nextWave = Infinity;
+  world.nextSiege = Infinity;
+  world.nextLava = Infinity;
   world.charges = [];
   world.mobs = [];
   world.arrows = [];
@@ -136,8 +135,10 @@ void test("siege kits consume team stock and retain the crafting bot as owner", 
   owner.task = "retreat";
   owner.genome.aggression = 1;
   enemy.task = "retreat";
-  state.teams[1].wood = state.teams[1].stone = 0;
-  state.teams[0].wood = state.teams[0].stone = 5;
+  state.teams[1].wood = 0;
+  state.teams[1].stone = 0;
+  state.teams[0].wood = 5;
+  state.teams[0].stone = 5;
   state.adventure.nextSiege = 0;
   stepSimulation(state, 0.1);
   assert.equal(state.teams[0].wood, 4);
@@ -195,7 +196,8 @@ void test("skeletons fire moving arrows that can hit bots", () => {
   let sawArrow = false,
     sawHit = false;
   for (let tick = 0; tick < 60; tick++) {
-    target.task = enemy.task = "retreat";
+    enemy.task = "retreat";
+    target.task = "retreat";
     stepSimulation(state, 0.1);
     sawArrow ||= state.adventure.arrows.some((arrow) => arrow.x < -2);
     sawHit ||= target.hurt > 0;

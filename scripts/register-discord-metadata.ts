@@ -1,4 +1,5 @@
 import { printError, printLine } from "./lib/output";
+
 const DISCORD_BOT_TOKEN = process.env["DISCORD_BOT_TOKEN"];
 const DISCORD_CLIENT_ID = process.env["DISCORD_CLIENT_ID"];
 

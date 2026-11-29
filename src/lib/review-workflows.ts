@@ -76,48 +76,48 @@ export class ReviewSession extends Context.Service<
 >()("soulfiremc.com/lib/review-workflows/ReviewSession") {}
 
 export type ReviewStoreService = {
-  summaries(
+  summaries: (
     itemType: ItemType,
     slugs: string[],
-  ): Effect.Effect<Record<string, ReviewSummary>, ReviewStoreError>;
-  userReviews(
+  ) => Effect.Effect<Record<string, ReviewSummary>, ReviewStoreError>;
+  userReviews: (
     userId: string,
     itemType: ItemType,
     slugs: string[],
-  ): Effect.Effect<Record<string, UserReviewRecord>, ReviewStoreError>;
-  writtenReviews(
+  ) => Effect.Effect<Record<string, UserReviewRecord>, ReviewStoreError>;
+  writtenReviews: (
     itemType: ItemType,
     slug: string,
     totalCount: number,
     options: { page: number; pageSize: number },
-  ): Effect.Effect<PaginatedPublicReviewRecords, ReviewStoreError>;
-  find(
+  ) => Effect.Effect<PaginatedPublicReviewRecords, ReviewStoreError>;
+  find: (
     userId: string,
     itemType: ItemType,
     slug: string,
-  ): Effect.Effect<ExistingReview | undefined, ReviewStoreError>;
-  create(input: ReviewWrite): Effect.Effect<void, ReviewStoreError>;
-  update(
+  ) => Effect.Effect<ExistingReview | undefined, ReviewStoreError>;
+  create: (input: ReviewWrite) => Effect.Effect<void, ReviewStoreError>;
+  update: (
     id: string,
     input: Pick<ReviewWrite, "rating" | "body" | "commentStatus" | "invited">,
-  ): Effect.Effect<void, ReviewStoreError>;
+  ) => Effect.Effect<void, ReviewStoreError>;
   pendingComments: Effect.Effect<
     PendingReviewCommentRecord[],
     ReviewStoreError
   >;
   /** Returns false when the comment is no longer pending with this body. */
-  moderate(
+  moderate: (
     id: string,
     status: "approved" | "rejected",
     body: string,
-  ): Effect.Effect<boolean, ReviewStoreError>;
+  ) => Effect.Effect<boolean, ReviewStoreError>;
   /** Deletes a review by id. Used by moderators. */
-  remove(id: string): Effect.Effect<void, ReviewStoreError>;
-  delete(
+  remove: (id: string) => Effect.Effect<void, ReviewStoreError>;
+  delete: (
     userId: string,
     itemType: ItemType,
     slug: string,
-  ): Effect.Effect<void, ReviewStoreError>;
+  ) => Effect.Effect<void, ReviewStoreError>;
 };
 export class ReviewStore extends Context.Service<
   ReviewStore,

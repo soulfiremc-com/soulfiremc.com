@@ -25,9 +25,9 @@ type PageFeedback = {
 };
 
 function subscribeToFeedback(onChange: () => void) {
-  window.addEventListener("storage", onChange);
+  globalThis.addEventListener("storage", onChange);
   return () => {
-    window.removeEventListener("storage", onChange);
+    globalThis.removeEventListener("storage", onChange);
   };
 }
 

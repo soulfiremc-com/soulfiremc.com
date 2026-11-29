@@ -62,7 +62,10 @@ await test("widget errors and unmounts release the challenge without leaking to 
       cause,
     },
   );
-  const widget = { reset() {}, execute() {} };
+  const widget = {
+    reset() {},
+    execute() {},
+  };
   const pending = Effect.runPromise(challenge.execute(widget));
   const rejection = assert.rejects(pending, /was unloaded/u);
   challenge.reject("Cloudflare Turnstile was unloaded.");
@@ -74,7 +77,10 @@ await test("widget errors and unmounts release the challenge without leaking to 
 
 await test("timeouts and interruption clean up pending challenges", async () => {
   const challenge = createReviewChallenge(20);
-  const widget = { reset() {}, execute() {} };
+  const widget = {
+    reset() {},
+    execute() {},
+  };
   await assert.rejects(
     Effect.runPromise(challenge.execute(widget)),
     /timed out/u,

@@ -832,10 +832,10 @@ function chooseBuildSite(
     team.wood >= STRUCTURE_COSTS.bridge.wood &&
     structureCount(state, bot.team, "bridge") < MAX_BRIDGES_PER_TEAM
   ) {
-    state.tiles.forEach((tile, index) => {
+    for (const [index, tile] of state.tiles.entries()) {
       if (tile.material === "water" && canPlace(state, "bridge", index))
         options.push({ kind: "bridge", index, score: Math.abs(tile.z) });
-    });
+    }
   }
   if (
     team.stone >= STRUCTURE_COSTS.wall.stone &&

@@ -27,7 +27,7 @@ function readSelection(key: string) {
   if (typeof window === "undefined") return null;
 
   try {
-    return window.localStorage.getItem(key) ?? selections.get(key) ?? null;
+    return globalThis.localStorage.getItem(key) ?? selections.get(key) ?? null;
   } catch {
     return selections.get(key) ?? null;
   }
@@ -36,7 +36,7 @@ function readSelection(key: string) {
 function saveSelection(key: string, value: string) {
   selections.set(key, value);
   try {
-    window.localStorage.setItem(key, value);
+    globalThis.localStorage.setItem(key, value);
   } catch {
     // Keep the selection for this page when storage is unavailable.
   }
@@ -56,12 +56,12 @@ function subscribe(key: string, listener: () => void) {
       listener();
     }
   };
-  window.addEventListener("storage", onStorage);
+  globalThis.addEventListener("storage", onStorage);
 
   return () => {
     group.delete(listener);
     if (group.size === 0) listeners.delete(key);
-    window.removeEventListener("storage", onStorage);
+    globalThis.removeEventListener("storage", onStorage);
   };
 }
 

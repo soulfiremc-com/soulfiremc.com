@@ -1,4 +1,5 @@
 import { splitLocalePath } from "./i18n.ts";
+
 const DAILY_PAGES = new Set([
   "/",
   "/blog",
@@ -57,13 +58,13 @@ export function getBlogSitemapPages(filenames: readonly string[]) {
 }
 
 function getAttribute(tag: string, name: string) {
-  return tag.match(new RegExp(`\\s${name}\\s*=\\s*(["'])(.*?)\\1`, "iu"))?.[2];
+  return new RegExp(`\\s${name}\\s*=\\s*(["'])(.*?)\\1`, "iu").exec(tag)?.[2];
 }
 
 function isIndexableCanonicalPage(path: string, html: string, host: string) {
   if (!shouldPrerenderPage(path)) return false;
 
-  const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/iu)?.[1];
+  const head = /<head\b[^>]*>([\s\S]*?)<\/head>/iu.exec(html)?.[1];
   if (!head) return false;
 
   for (const [tag] of head.matchAll(/<meta\b[^>]*>/giu)) {

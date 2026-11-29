@@ -1,5 +1,6 @@
 import * as entrypoint from "./src/server.ts" with { type: "cf-worker" };
 import { bindings, defineConfig } from "cf/config";
+
 export default defineConfig(({ isPreview }) => ({
   accountId: "4dd0e72d7bf89402be905fb40cdb230a",
   worker: {
