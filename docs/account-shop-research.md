@@ -12,7 +12,8 @@ Temporary Game Pass access, offline accounts, cape codes, and name-only offers d
 Eldorado, G2G, and GameBoost therefore show **Varies by seller**.
 Their entries omit a numeric price for sorting and structured data.
 
-No new entry has a SoulFire affiliate, partner, official integration, or high-quality badge.
+At research time, no new entry had a SoulFire affiliate, partner, official integration, or high-quality badge.
+G2G later gained the affiliate badge after SoulFire enrolled in its affiliate program and linked a reflink.
 A public affiliate program does not establish a relationship with SoulFire.
 Instant delivery applies only to FastAlts, whose public product and policy pages describe automatic stock delivery.
 The other catalogs include external checkout or seller-dependent delivery.

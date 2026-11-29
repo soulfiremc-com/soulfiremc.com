@@ -812,7 +812,8 @@ export const SHOPS: Shop[] = [
     slug: "g2g",
     name: "G2G",
     logo: "/accounts/g2g.png",
-    url: "https://www.g2g.com/categories/minecraft-account",
+    // SoulFire affiliate reflink for the Minecraft accounts category.
+    url: "https://www.g2g.com/r/f9dcd2c282ff4d989cc083c4bed2424a",
     websiteUrl: "https://www.g2g.com",
     trustpilotUrl: "https://www.trustpilot.com/review/www.g2g.com",
     paymentMethods: [
@@ -835,7 +836,7 @@ export const SHOPS: Shop[] = [
     listings: {
       "mfa-accounts": {
         summary: "providers.accounts.g2g.mfa.summary",
-        badges: ["replacement-warranty"],
+        badges: ["affiliate", "replacement-warranty"],
         price: "common.variesBySeller",
         priceDetails: "providers.accounts.g2g.mfa.priceDetails",
       },
