@@ -125,6 +125,7 @@
   "download.meta.description": "Download the SoulFire app for Windows, macOS, and Linux. Java is included.",
   "download.mobile.description": "SoulFire runs on Windows, macOS, and Linux. Copy the link to open this page on your computer, or try the demo in your browser now.",
   "download.description": "The SoulFire app for Windows, macOS, and Linux. Java is included.",
+  "download.appScreenshot": "The SoulFire app showing a project with one connected bot",
   "download.linuxOpensFlathub": "Opens Flathub, which installs the right build for your CPU.",
   "download.versionReleased": "Version {version}, released {time}. {notes}",
   "download.versionOnly": "Version {version}. {notes}",

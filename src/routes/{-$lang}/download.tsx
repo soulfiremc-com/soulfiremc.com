@@ -193,91 +193,106 @@ function DownloadHero({
   const otherBuilds = CLIENT_BUILDS.filter((build) => build !== primary);
 
   return (
-    <section className="flex flex-col gap-8">
-      <div className="flex flex-col gap-3">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
-          {t("download.title")}
-        </h1>
-        <p className="max-w-xl text-lg text-muted-foreground">
-          {t("download.description")}
-        </p>
+    <section className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center">
+      <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-3">
+          <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
+            {t("download.title")}
+          </h1>
+          <p className="max-w-xl text-lg text-muted-foreground">
+            {t("download.description")}
+          </p>
+        </div>
+
+        {platform.status === "mobile" ? (
+          <MobileDownloadNotice />
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              {/* A real link starts the download even before hydration finishes. */}
+              <a
+                href={primaryHref}
+                {...releaseLinkProps(primaryHref)}
+                onClick={() => {
+                  // Before detection settles, the link opens the release page.
+                  if (primary) start(primary, primaryHref);
+                }}
+                className={cn(
+                  buttonVariants({ size: "lg" }),
+                  "h-14 gap-3 px-7 text-base",
+                )}
+              >
+                {primary ? (
+                  <Image
+                    src={OS_ICONS[primary.os]}
+                    alt=""
+                    width={24}
+                    height={24}
+                    className="size-6"
+                  />
+                ) : (
+                  <Download className="size-5" />
+                )}
+                {primary
+                  ? t("download.downloadFor", { os: OS_LABELS[primary.os] })
+                  : t("download.title")}
+              </a>
+              <a
+                href="https://demo.soulfiremc.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  buttonVariants({ size: "lg", variant: "ghost" }),
+                  "h-14 gap-2 px-5 text-base text-muted-foreground",
+                )}
+              >
+                <PlayCircle className="size-5" />
+                {t("download.tryTheBrowserDemo")}
+              </a>
+            </div>
+            {primary?.os === "linux" ? (
+              <p className="text-sm text-muted-foreground">
+                {t("download.linuxOpensFlathub")}
+              </p>
+            ) : null}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+          <div>{release}</div>
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>{t("download.otherBuilds")}</span>
+            {otherBuilds.map((build) => {
+              const href = links[build.os][build.cpu];
+              return (
+                <a
+                  key={`${build.os}-${build.cpu}`}
+                  href={href}
+                  {...releaseLinkProps(href)}
+                  onClick={() => {
+                    start(build, href);
+                  }}
+                  className="font-medium text-foreground underline-offset-4 hover:underline"
+                >
+                  {build.label}
+                </a>
+              );
+            })}
+          </p>
+        </div>
       </div>
 
-      {platform.status === "mobile" ? (
-        <MobileDownloadNotice />
-      ) : (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            {/* A real link starts the download even before hydration finishes. */}
-            <a
-              href={primaryHref}
-              {...releaseLinkProps(primaryHref)}
-              onClick={() => {
-                // Before detection settles, the link opens the release page.
-                if (primary) start(primary, primaryHref);
-              }}
-              className={cn(
-                buttonVariants({ size: "lg" }),
-                "h-14 gap-3 px-7 text-base",
-              )}
-            >
-              {primary ? (
-                <Image
-                  src={OS_ICONS[primary.os]}
-                  alt=""
-                  width={24}
-                  height={24}
-                  className="size-6"
-                />
-              ) : (
-                <Download className="size-5" />
-              )}
-              {primary
-                ? t("download.downloadFor", { os: OS_LABELS[primary.os] })
-                : t("download.title")}
-            </a>
-            <a
-              href="https://demo.soulfiremc.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                buttonVariants({ size: "lg", variant: "ghost" }),
-                "h-14 gap-2 px-5 text-base text-muted-foreground",
-              )}
-            >
-              <PlayCircle className="size-5" />
-              {t("download.tryTheBrowserDemo")}
-            </a>
-          </div>
-          {primary?.os === "linux" ? (
-            <p className="text-sm text-muted-foreground">
-              {t("download.linuxOpensFlathub")}
-            </p>
-          ) : null}
-        </div>
-      )}
-
-      <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-        <div>{release}</div>
-        <p className="flex flex-wrap gap-x-4 gap-y-1">
-          <span>{t("download.otherBuilds")}</span>
-          {otherBuilds.map((build) => {
-            const href = links[build.os][build.cpu];
-            return (
-              <a
-                key={`${build.os}-${build.cpu}`}
-                href={href}
-                {...releaseLinkProps(href)}
-                onClick={() => {
-                  start(build, href);
-                }}
-                className="font-medium text-foreground underline-offset-4 hover:underline"
-              >
-                {build.label}
-              </a>
-            );
-          })}
-        </p>
+      {/* A real screen from the browser demo, so the picture matches the app. */}
+      <div className="overflow-hidden rounded-xl border bg-card shadow-2xl shadow-black/40">
+        <Image
+          src="/download/soulfire-app.webp"
+          alt={t("download.appScreenshot")}
+          width={1600}
+          height={816}
+          sizes="(min-width: 1024px) 55vw, 100vw"
+          priority
+          className="h-auto w-full"
+        />
       </div>
 
       {started ? (

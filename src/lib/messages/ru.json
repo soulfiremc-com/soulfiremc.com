@@ -124,6 +124,7 @@
   "download.meta.description": "Скачайте приложение SoulFire для Windows, macOS и Linux. Java уже входит в комплект.",
   "download.mobile.description": "SoulFire работает в Windows, macOS и Linux. Скопируйте ссылку, чтобы открыть эту страницу на компьютере, или попробуйте демо в браузере прямо сейчас.",
   "download.description": "Приложение SoulFire для Windows, macOS и Linux. Java уже входит в комплект.",
+  "download.appScreenshot": "Приложение SoulFire с проектом и одним подключённым ботом",
   "download.linuxOpensFlathub": "Откроется Flathub, он установит сборку для вашего процессора.",
   "download.versionReleased": "Версия {version}, вышла {time}. {notes}",
   "download.versionOnly": "Версия {version}. {notes}",

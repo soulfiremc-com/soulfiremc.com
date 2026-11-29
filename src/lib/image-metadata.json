@@ -492,6 +492,41 @@
       }
     ]
   },
+  "/download/soulfire-app.webp": {
+    "width": 1600,
+    "height": 816,
+    "background": "data:image/bmp;base64,Qk32BAAAAAAAADYAAAAoAAAACAAAAAgAAAABABgAAAAAAMAAAAATCwAAEwsAAAAAAAAAAAAAKSMiJSAfGxgWExIPFBMPGRURFxIQDgkJKCQiJCEfGxkXFBQQFhUQGRcTFxQRDQsJJyUjJCIgGxsYFRYRFxcRGhkUFxYSDQ4KKSYkJSMgHB0YFRgRFxkRGhoUGBgTDxIMLCclKCUhHR4YExkRFhkQGxsUGhoTExUOMCklKyYiHh8YERkPExkOGxsSHBsTFhgQMyomLiciHh8YDhkOERgMGxoRHhsTGRoRNComLyciHyAYDRkNEBgLHBoQHxsTGhoR",
+    "variants": [
+      {
+        "width": 48,
+        "src": "/_images/1d5685ccfd8e34ffd5e2-48.webp"
+      },
+      {
+        "width": 96,
+        "src": "/_images/1d5685ccfd8e34ffd5e2-96.webp"
+      },
+      {
+        "width": 192,
+        "src": "/_images/1d5685ccfd8e34ffd5e2-192.webp"
+      },
+      {
+        "width": 384,
+        "src": "/_images/1d5685ccfd8e34ffd5e2-384.webp"
+      },
+      {
+        "width": 768,
+        "src": "/_images/1d5685ccfd8e34ffd5e2-768.webp"
+      },
+      {
+        "width": 1280,
+        "src": "/_images/1d5685ccfd8e34ffd5e2-1280.webp"
+      },
+      {
+        "width": 1600,
+        "src": "/_images/1d5685ccfd8e34ffd5e2-1600.webp"
+      }
+    ]
+  },
   "/logo-rounded.svg": {
     "width": 200,
     "height": 200
