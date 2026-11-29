@@ -474,6 +474,7 @@
   "providers.proxies.meta.title": "Купить прокси - SoulFire",
   "providers.proxies.oxylabs.summary": "Более 175 млн домашних IP в более чем 195 странах, успешность 99,95% и среднее время ответа 0,6 с.",
   "providers.proxies.plainproxies.summary": "Немецкий поставщик с более чем 25 млн IP в более чем 195 странах. Серверные прокси от 1 Гбит/с и безлимитные домашние варианты с ротацией без ограничения частоты.",
+  "providers.proxies.proxy-seller.blackFridayDiscount": "Чёрная пятница: скидка 55% на домашние прокси от 10 ГБ и 25% на прокси IPv4/IPv6/ISP от 10 IP. Один раз на аккаунт, до 1 декабря",
   "providers.proxies.proxy-seller.couponDiscount": "Скидка 15% на IPv4/IPv6/ISP, 39% на домашние и 10% на мобильные прокси",
   "providers.proxies.proxy-seller.summary": "Серверные, ISP-, домашние и мобильные прокси. Выделенные серверные IP в более чем 40 странах от $0.98/IP, с безлимитным трафиком и возвратом в течение 72 часов.",
   "providers.proxies.proxyProviderForSoulfire": "{provider} - поставщик прокси для SoulFire",

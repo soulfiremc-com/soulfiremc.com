@@ -25,7 +25,7 @@ import {
   Star,
 } from "lucide-react";
 import { memo, Suspense, useEffect, useState } from "react";
-import { CouponCode } from "@/components/coupon-code";
+import { CouponCode, LimitedCouponCode } from "@/components/coupon-code";
 import {
   ProxyProviderBadge,
   ProxyProviderLogo,
@@ -144,6 +144,9 @@ const ProviderCard = memo(function ProviderCard({
           </div>
         )}
         <p className="text-muted-foreground">{t(provider.summary)}</p>
+        {provider.limitedCoupon ? (
+          <LimitedCouponCode coupon={provider.limitedCoupon} />
+        ) : null}
         {provider.couponCode && (
           <CouponCode
             code={provider.couponCode}

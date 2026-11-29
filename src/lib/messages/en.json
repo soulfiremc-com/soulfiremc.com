@@ -475,6 +475,7 @@
   "providers.proxies.meta.title": "Get Proxies - SoulFire",
   "providers.proxies.oxylabs.summary": "175M+ residential IPs across 195+ countries, with a 99.95% success rate and 0.6s average response time.",
   "providers.proxies.plainproxies.summary": "German provider with 25M+ IPs across 195+ countries. 1Gbps+ datacenter proxies and unlimited residential options with rate-limit free rotation.",
+  "providers.proxies.proxy-seller.blackFridayDiscount": "Black Friday: 55% off residential proxies from 10 GB and 25% off IPv4/IPv6/ISP proxies from 10 IPs. Once per account, until December 1",
   "providers.proxies.proxy-seller.couponDiscount": "15% off IPv4/IPv6/ISP, 39% off residential, and 10% off mobile proxies",
   "providers.proxies.proxy-seller.summary": "Datacenter, ISP, residential, and mobile proxies. Dedicated datacenter IPs in 40+ countries from $0.98/IP, with unlimited bandwidth and a 72-hour refund policy.",
   "providers.proxies.proxyProviderForSoulfire": "{provider} - Proxy Provider for SoulFire",

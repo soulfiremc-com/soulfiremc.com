@@ -474,6 +474,7 @@
   "providers.proxies.meta.title": "Kup proxy - SoulFire",
   "providers.proxies.oxylabs.summary": "Ponad 175 mln domowych adresów IP w ponad 195 krajach, ze skutecznością 99,95% i średnim czasem odpowiedzi 0,6 s.",
   "providers.proxies.plainproxies.summary": "Niemiecki dostawca z ponad 25 mln adresów IP w ponad 195 krajach. Proxy serwerowe powyżej 1 Gb/s i nielimitowane opcje domowe z rotacją bez ograniczeń częstotliwości.",
+  "providers.proxies.proxy-seller.blackFridayDiscount": "Black Friday: 55% zniżki na domowe proxy od 10 GB i 25% na proxy IPv4/IPv6/ISP od 10 adresów IP. Raz na konto, do 1 grudnia",
   "providers.proxies.proxy-seller.couponDiscount": "15% zniżki na IPv4/IPv6/ISP, 39% na domowe i 10% na mobilne proxy",
   "providers.proxies.proxy-seller.summary": "Proxy serwerowe, ISP, domowe i mobilne. Dedykowane serwerowe adresy IP w ponad 40 krajach od $0.98/IP, bez limitu transferu i z możliwością zwrotu w ciągu 72 godzin.",
   "providers.proxies.proxyProviderForSoulfire": "{provider} - dostawca proxy dla SoulFire",

@@ -474,6 +474,7 @@
   "providers.proxies.meta.title": "Proxys kaufen - SoulFire",
   "providers.proxies.oxylabs.summary": "Über 175 Mio. Residential-IPs in über 195 Ländern, mit 99,95 % Erfolgsquote und durchschnittlich 0,6 s Antwortzeit.",
   "providers.proxies.plainproxies.summary": "Deutscher Anbieter mit über 25 Mio. IPs in über 195 Ländern. Rechenzentrums-Proxys mit über 1 Gbit/s und unbegrenzte Residential-Optionen mit Rotation ohne Ratenlimit.",
+  "providers.proxies.proxy-seller.blackFridayDiscount": "Black Friday: 55 % Rabatt auf Residential-Proxys ab 10 GB und 25 % auf IPv4/IPv6/ISP-Proxys ab 10 IPs. Einmal pro Konto, bis 1. Dezember",
   "providers.proxies.proxy-seller.couponDiscount": "15 % Rabatt auf IPv4/IPv6/ISP-, 39 % auf Residential- und 10 % auf Mobilfunk-Proxys",
   "providers.proxies.proxy-seller.summary": "Rechenzentrums-, ISP-, Residential- und Mobilfunk-Proxys. Dedizierte Rechenzentrums-IPs in über 40 Ländern ab $0.98/IP, mit unbegrenzter Bandbreite und 72 Stunden Rückerstattungsfrist.",
   "providers.proxies.proxyProviderForSoulfire": "{provider} - Proxy-Anbieter für SoulFire",

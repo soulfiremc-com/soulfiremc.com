@@ -1,5 +1,7 @@
 import type { MessageKey } from "@/lib/messages";
 import { useT } from "@/lib/i18n-react";
+import { isLimitedCouponActive, type LimitedCoupon } from "@/lib/proxies-data";
+import { useHydrated } from "@tanstack/react-router";
 import { useCopyButton } from "fumadocs-ui/utils/use-copy-button";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,9 +9,12 @@ import { Button } from "@/components/ui/button";
 export function CouponCode({
   code,
   discount,
+  label,
 }: {
   code: string;
   discount?: MessageKey;
+  /** Replaces the "Use code for" label with a complete offer description. */
+  label?: MessageKey;
 }) {
   const t = useT();
   const [copied, handleCopy] = useCopyButton(() =>
@@ -20,9 +25,11 @@ export function CouponCode({
     <div className="flex items-center gap-2 rounded-lg bg-offer/10 p-3">
       <div className="flex-1">
         <p className="text-xs text-muted-foreground">
-          {discount
-            ? t("offers.useCodeFor", { discount: t(discount) })
-            : t("offers.couponCode")}
+          {label
+            ? t(label)
+            : discount
+              ? t("offers.useCodeFor", { discount: t(discount) })
+              : t("offers.couponCode")}
         </p>
         <p className="font-mono font-semibold text-offer">{code}</p>
       </div>
@@ -41,6 +48,16 @@ export function CouponCode({
       </span>
     </div>
   );
+}
+
+/**
+ * A campaign code that disappears once it expires. Prerendered HTML cannot
+ * know the visit time, so the expiry check runs after hydration.
+ */
+export function LimitedCouponCode({ coupon }: { coupon: LimitedCoupon }) {
+  const hydrated = useHydrated();
+  if (hydrated && !isLimitedCouponActive(coupon)) return null;
+  return <CouponCode code={coupon.code} label={coupon.discount} />;
 }
 
 /** A discount that applies when the visitor registers through the provider link. */

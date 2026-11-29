@@ -13,7 +13,7 @@ import {
 import { ArrowLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { Suspense } from "react";
 import type { BreadcrumbList, Product, WebPage, WithContext } from "schema-dts";
-import { CouponCode } from "@/components/coupon-code";
+import { CouponCode, LimitedCouponCode } from "@/components/coupon-code";
 import { ItemReviewsSection } from "@/components/item-reviews-section";
 import { JsonLd } from "@/components/json-ld";
 import { PaymentMethods } from "@/components/payment-methods";
@@ -146,6 +146,9 @@ function ProxyProviderPageContent({
             <p className="text-lg text-muted-foreground">
               {t(provider.summary)}
             </p>
+            {provider.limitedCoupon ? (
+              <LimitedCouponCode coupon={provider.limitedCoupon} />
+            ) : null}
             {provider.couponCode ? (
               <CouponCode
                 code={provider.couponCode}

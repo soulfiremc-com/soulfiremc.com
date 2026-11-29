@@ -46,9 +46,24 @@ export type Provider = {
   badges: Badge[];
   couponCode?: string;
   couponDiscount?: MessageKey;
+  /** A short campaign code shown next to the regular coupon until `endsAt`. */
+  limitedCoupon?: LimitedCoupon;
   paymentMethods?: string[];
   socialLinks?: SocialLink[];
 };
+
+export type LimitedCoupon = {
+  code: string;
+  discount: MessageKey;
+  endsAt: string;
+};
+
+export function isLimitedCouponActive(
+  coupon: LimitedCoupon,
+  now = Date.now(),
+): boolean {
+  return now < Date.parse(coupon.endsAt);
+}
 
 export const BADGE_CONFIG: Record<
   Badge,
@@ -172,6 +187,12 @@ export const PROVIDERS: Provider[] = [
     ],
     couponCode: "SOULFIREMC",
     couponDiscount: "providers.proxies.proxy-seller.couponDiscount",
+    limitedCoupon: {
+      code: "HTIT55",
+      discount: "providers.proxies.proxy-seller.blackFridayDiscount",
+      // Proxy-Seller lists the code as valid through December 1, inclusive.
+      endsAt: "2026-12-02T00:00:00Z",
+    },
     paymentMethods: ["PayPal", "Visa", "Mastercard", "Crypto"],
     socialLinks: [
       {
