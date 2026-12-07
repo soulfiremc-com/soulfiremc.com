@@ -638,7 +638,8 @@
     "effecttsgo/schema-sync-in-effect": "error",
     "effecttsgo/scope-in-layer-effect": "error",
     "effecttsgo/try-catch-in-effect-gen": "error",
-    "effecttsgo/unknown-in-effect-catch": "error"
+    "effecttsgo/unknown-in-effect-catch": "error",
+    "effecttsgo/promise-race-in-effect": "error"
   },
   "overrides": [
     {
