@@ -13,7 +13,7 @@ const turnstileResponseSchema = Schema.Struct({
   success: Schema.Boolean,
   action: Schema.optionalKey(Schema.String),
   hostname: Schema.optionalKey(Schema.String),
-  "error-codes": Schema.optionalKey(Schema.Array(Schema.String)),
+  "error-codes": Schema.String.pipe(Schema.Array, Schema.optionalKey),
 });
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
@@ -21,7 +21,7 @@ export class TurnstileVerificationError extends Schema.TaggedError<
   TurnstileVerificationError,
   { readonly brand: unique symbol }
 >()("TurnstileVerificationError", {
-  errorCodes: Schema.mutable(Schema.Array(Schema.String)),
+  errorCodes: Schema.String.pipe(Schema.Array, Schema.mutable),
 }) {}
 
 export function getTurnstileRemoteIp(headers: Headers): string | null {

@@ -338,18 +338,21 @@ await test("public failures preserve messages while excluding provider credentia
     reason: "transport",
     cause: new Error("private API key"),
   });
-  await assert.rejects(runWebsiteEffect(Effect.fail(internal)), (error) => {
-    assert.ok(error instanceof Error);
-    assert.equal(error.message, "Failed to send email");
-    assert.equal(
-      JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(
-        "private API key",
-      ),
-      false,
-    );
-    assert.equal(structuredClone(error).cause, undefined);
-    return true;
-  });
+  await assert.rejects(
+    internal.pipe(Effect.fail, runWebsiteEffect),
+    (error) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.message, "Failed to send email");
+      assert.equal(
+        JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(
+          "private API key",
+        ),
+        false,
+      );
+      assert.equal(structuredClone(error).cause, undefined);
+      return true;
+    },
+  );
   assert.ok(internal.cause instanceof Error);
 });
 
@@ -363,16 +366,12 @@ await test("defects and typed failures without a message reach callers as a gene
     { message: "Request failed" },
   );
   await assert.rejects(
-    runWebsiteEffect(
-      Effect.fail(
-        ExternalRequestError.make({
-          url: "https://example.com",
-          reason: "status",
-          status: 500,
-          retryable: false,
-        }),
-      ),
-    ),
+    ExternalRequestError.make({
+      url: "https://example.com",
+      reason: "status",
+      status: 500,
+      retryable: false,
+    }).pipe(Effect.fail, runWebsiteEffect),
     { message: "Request failed" },
   );
 });
@@ -383,10 +382,9 @@ await test("typed failures log as warnings and defects log as errors", async (t)
     logged.push(args.map(String).join(" "));
   });
   await assert.rejects(
-    runWebsiteEffect(
-      Effect.fail(
-        EmailDeliveryError.make({ reason: "rejected", cause: "invalid" }),
-      ),
+    EmailDeliveryError.make({ reason: "rejected", cause: "invalid" }).pipe(
+      Effect.fail,
+      runWebsiteEffect,
     ),
   );
   await assert.rejects(runWebsiteEffect(Effect.die(new Error("bug"))));

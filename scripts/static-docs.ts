@@ -165,7 +165,10 @@ export function staticDocsMetadata(): Plugin {
                         // Slugs are string arrays, so no object-key sorting is needed.
                         // oxlint-disable-next-line effecttsgo/schema-sync-in-effect -- The build task maps exceptions from this promise to StaticDocsError.
                         const hash = Schema.encodeSync(
-                          Schema.fromJsonString(Schema.Array(Schema.String)),
+                          Schema.String.pipe(
+                            Schema.Array,
+                            Schema.fromJsonString,
+                          ),
                         )(data)
                           .replaceAll(/[/\\?%*:|"<>]/gu, "-")
                           .replaceAll(/\s+/gu, "_");

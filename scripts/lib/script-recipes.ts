@@ -12,30 +12,24 @@ export const recipeSchema = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1)),
   description: Schema.String,
   paused: Schema.Literal(true),
-  nodes: Schema.mutable(
-    Schema.Array(
-      Schema.Struct({
-        id: Schema.String.check(Schema.isMinLength(1)),
-        type: Schema.String.check(Schema.isMinLength(1)),
-        position: Schema.Struct({
-          x: Schema.Finite.check(Schema.isFinite()),
-          y: Schema.Finite.check(Schema.isFinite()),
-        }),
-        data: Schema.Record(Schema.String, Schema.Unknown),
-      }),
-    ),
-  ).check(Schema.isMinLength(1)),
-  edges: Schema.mutable(
-    Schema.Array(
-      Schema.Struct({
-        id: Schema.String.check(Schema.isMinLength(1)),
-        source: Schema.String,
-        target: Schema.String,
-        sourceHandle: Schema.String,
-        targetHandle: Schema.String,
-      }),
-    ),
-  ),
+  nodes: Schema.Struct({
+    id: Schema.String.check(Schema.isMinLength(1)),
+    type: Schema.String.check(Schema.isMinLength(1)),
+    position: Schema.Struct({
+      x: Schema.Finite.check(Schema.isFinite()),
+      y: Schema.Finite.check(Schema.isFinite()),
+    }),
+    data: Schema.Record(Schema.String, Schema.Unknown),
+  })
+    .pipe(Schema.Array, Schema.mutable)
+    .check(Schema.isMinLength(1)),
+  edges: Schema.Struct({
+    id: Schema.String.check(Schema.isMinLength(1)),
+    source: Schema.String,
+    target: Schema.String,
+    sourceHandle: Schema.String,
+    targetHandle: Schema.String,
+  }).pipe(Schema.Array, Schema.mutable),
 });
 
 /** Validate the structural contract of small, acyclic documentation recipes. */

@@ -86,9 +86,9 @@ await test("timeouts and interruption clean up pending challenges", async () => 
     /timed out/u,
   );
   const fiber = Effect.runFork(challenge.execute(widget));
-  await Effect.runPromise(Fiber.interrupt(fiber));
+  await fiber.pipe(Fiber.interrupt, Effect.runPromise);
   assert.equal(
-    Exit.isFailure(await Effect.runPromise(Fiber.await(fiber))),
+    Exit.isFailure(await fiber.pipe(Fiber.await, Effect.runPromise)),
     true,
   );
   const next = Effect.runPromise(challenge.execute(widget));

@@ -8,7 +8,7 @@ const DocsMeta = Schema.Struct({
   description: Schema.optional(Schema.String),
   icon: Schema.optional(Schema.String),
   root: Schema.optional(Schema.Union([Schema.Boolean, Schema.String])),
-  pages: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
+  pages: Schema.String.pipe(Schema.Array, Schema.mutable, Schema.optional),
   pagesIndex: Schema.optional(Schema.String),
   defaultOpen: Schema.optional(Schema.Boolean),
   collapsible: Schema.optional(Schema.Boolean),

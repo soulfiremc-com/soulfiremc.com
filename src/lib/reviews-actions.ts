@@ -45,9 +45,8 @@ const itemTypeSchema = Schema.Literals(["account", "proxy", "resource"]);
 
 const getReviewsInputSchema = Schema.Struct({
   itemType: itemTypeSchema,
-  slugs: Schema.mutable(
-    Schema.Array(Schema.String.check(Schema.isMinLength(1))),
-  )
+  slugs: Schema.String.check(Schema.isMinLength(1))
+    .pipe(Schema.Array, Schema.mutable)
     .check(Schema.isMinLength(1))
     .check(Schema.isMaxLength(100)),
   includeWrittenReviews: Schema.Boolean.pipe(

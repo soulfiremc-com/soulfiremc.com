@@ -57,7 +57,7 @@ import { getMDXComponents } from "@/mdx-components";
 const loadAPIPage = () => import("@/components/api-page");
 const APIPage = lazy(async () => ({ default: (await loadAPIPage()).APIPage }));
 
-const docsSlugsInputSchema = Schema.mutable(Schema.Array(Schema.String));
+const docsSlugsInputSchema = Schema.String.pipe(Schema.Array, Schema.mutable);
 
 type BaseDocsLoaderData = {
   locale: Locale;

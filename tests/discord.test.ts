@@ -178,7 +178,7 @@ await test("interrupted Discord lookups release waiters and allow the next reque
     const code = crypto.randomUUID();
     const leader = Effect.runFork(fetchDiscordInviteEffect(code));
     const waiter = Effect.runPromiseExit(fetchDiscordInviteEffect(code));
-    await Effect.runPromise(Fiber.interrupt(leader));
+    await leader.pipe(Fiber.interrupt, Effect.runPromise);
     assert.equal(Exit.isFailure(await waiter), true);
     assert.equal(signal?.aborted, true);
     assert.equal(fetch.mock.callCount(), 1);

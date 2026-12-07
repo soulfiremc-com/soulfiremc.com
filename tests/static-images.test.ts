@@ -34,13 +34,10 @@ const decodeManifest = Schema.decodeUnknownSync(
         width: Schema.Finite,
         height: Schema.Finite,
         background: Schema.optional(Schema.String),
-        variants: Schema.optional(
-          Schema.mutable(
-            Schema.Array(
-              Schema.Struct({ width: Schema.Finite, src: Schema.String }),
-            ),
-          ),
-        ),
+        variants: Schema.Struct({
+          width: Schema.Finite,
+          src: Schema.String,
+        }).pipe(Schema.Array, Schema.mutable, Schema.optional),
       }),
     ),
   ),

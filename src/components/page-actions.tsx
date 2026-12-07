@@ -49,7 +49,10 @@ export function LLMCopyButton({
 
   const copy = async () => {
     const cached = cache.get(markdownUrl);
-    if (cached) return navigator.clipboard.writeText(cached);
+    if (cached) {
+      await navigator.clipboard.writeText(cached);
+      return;
+    }
 
     const content = fetchMarkdown(markdownUrl);
     try {

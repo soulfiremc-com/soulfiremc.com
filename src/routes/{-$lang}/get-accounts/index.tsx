@@ -165,7 +165,9 @@ const accountsSearchSchema = Schema.Struct({
   category: Schema.optional(Schema.Literals(FILTER_CATEGORIES)).pipe(
     Schema.catchDecoding(() => Effect.succeedSome(undefined)),
   ),
-  badges: Schema.mutable(Schema.Array(Schema.Literals(FILTER_BADGES))).pipe(
+  badges: Schema.Literals(FILTER_BADGES).pipe(
+    Schema.Array,
+    Schema.mutable,
     Schema.catchDecoding(() => Effect.succeedSome([])),
     Schema.withDecodingDefaultType(Effect.succeed([])),
   ),

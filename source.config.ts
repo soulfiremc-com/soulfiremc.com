@@ -54,7 +54,7 @@ export const blog = defineCollections({
       ...frontmatterFields,
       author: Schema.String,
       date: Schema.optional(Schema.Union([calendarDate, Schema.Date])),
-      tags: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
+      tags: Schema.String.pipe(Schema.Array, Schema.mutable, Schema.optional),
       cover: Schema.optional(Schema.String),
     }),
   ),

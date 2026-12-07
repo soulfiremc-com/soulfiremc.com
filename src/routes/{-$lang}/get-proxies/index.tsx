@@ -72,7 +72,9 @@ import { isOneOf } from "@/lib/is-one-of";
 const SORT_OPTIONS = ["default", "best-rated"] as const;
 
 const proxiesSearchSchema = Schema.Struct({
-  badges: Schema.mutable(Schema.Array(Schema.Literals(BADGES))).pipe(
+  badges: Schema.Literals(BADGES).pipe(
+    Schema.Array,
+    Schema.mutable,
     Schema.catchDecoding(() => Effect.succeedSome([])),
     Schema.withDecodingDefaultType(Effect.succeed([])),
   ),

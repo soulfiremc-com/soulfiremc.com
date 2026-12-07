@@ -15,11 +15,9 @@ const decodePayload = Schema.decodeUnknownSync(
         components: Schema.Array(
           Schema.Struct({
             content: Schema.optional(Schema.String),
-            components: Schema.optional(
-              Schema.Array(
-                Schema.Struct({ url: Schema.optional(Schema.String) }),
-              ),
-            ),
+            components: Schema.Struct({
+              url: Schema.optional(Schema.String),
+            }).pipe(Schema.Array, Schema.optional),
           }),
         ),
       }),

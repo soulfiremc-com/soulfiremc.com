@@ -4,7 +4,7 @@ const GENERIC_MESSAGE = "Request failed";
 
 /** Typed failures own public messages. Defects can carry SQL or provider text. */
 function publicMessage(cause: Cause.Cause<unknown>): string {
-  const failure = Option.getOrUndefined(Cause.findErrorOption(cause));
+  const failure = cause.pipe(Cause.findErrorOption, Option.getOrUndefined);
   return failure instanceof Error && failure.message
     ? failure.message
     : GENERIC_MESSAGE;

@@ -589,9 +589,9 @@ function createSessions(database: D1Database) {
 test("review sessions carry write bookmarks without GET responses overwriting them", () => {
   const bookmark = crypto.randomUUID();
   const constraints: (string | undefined)[] = [];
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-class-instance-assignment -- test double implements only the members this test uses
   const session = { getBookmark: () => bookmark } as D1DatabaseSession;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-class-instance-assignment -- test double implements only the members this test uses
   const database = {
     withSession: (constraint?: string) => {
       constraints.push(constraint);
