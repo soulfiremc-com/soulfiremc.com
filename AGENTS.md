@@ -29,7 +29,7 @@ After making changes, run `bun run check` and fix all errors.
 
 - For shadcn/ui work, use the `shadcn` skill and component documentation.
 - Compose existing shadcn/ui components before writing custom primitives. Use `Field`, `InputGroup`, and `Item` where appropriate.
-- Fix application consumers before changing `components/ui`. Change a shared primitive only for a demonstrated component defect.
+- Edit `components/ui` freely. Turn a repeated pattern into a variant or prop instead of a call-site restyle. Change an existing default only on purpose, and check its other consumers.
 
 ## UI lint policy
 

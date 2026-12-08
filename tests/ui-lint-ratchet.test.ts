@@ -7,7 +7,7 @@ import { test } from "node:test";
 // matching number here. See AGENTS.md, UI lint policy.
 const baseline = {
   overrideFiles: 1,
-  contractClasses: 36,
+  contractClasses: 33,
   contractCategories: 0,
   arbitraryValueAllows: 0,
   rawColorAllows: 1,

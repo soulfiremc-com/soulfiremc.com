@@ -269,8 +269,9 @@ const ProviderCard = memo(function ProviderCard({
 
   return (
     <Card
+      variant="interactive"
       className={cn(
-        "relative overflow-hidden transition-all duration-300 hover:shadow-lg",
+        "relative overflow-hidden",
         /* oxlint-disable shadcn/require-static-classes -- Provider themes are a finite class map. */
         theme && ["ring-2", theme.ring, theme.bg, theme.cardShadow],
         /* oxlint-enable shadcn/require-static-classes */

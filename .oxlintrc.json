@@ -229,13 +229,10 @@
             "allow": [
               "layout",
               "border-primary",
-              "duration-300",
               "gap-4",
               "gap-5",
-              "hover:shadow-lg",
               "p-6",
-              "ring-2",
-              "transition-all"
+              "ring-2"
             ]
           },
           {

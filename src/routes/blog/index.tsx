@@ -80,7 +80,8 @@ function BlogIndexPage() {
           {posts.map((post) => (
             <Card
               key={post.url}
-              className="group relative flex flex-col overflow-hidden transition-all hover:shadow-lg"
+              variant="interactive"
+              className="group relative flex flex-col overflow-hidden"
             >
               {post.cover ? (
                 <div className="aspect-video w-full overflow-hidden bg-muted">

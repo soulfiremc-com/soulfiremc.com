@@ -45,7 +45,7 @@ Use the existing Oxlint and Oxfmt configuration. Run `bun run check` after every
 Use `bun run typecheck` and `bun run test` for application changes.
 Run `bun run build` for changes that affect the production build.
 For UI changes, verify keyboard access, mobile layouts, and leaf loading states.
-Try consumer changes before modifying components in `src/components/ui/`.
+Edit `src/components/ui/` freely. Turn a repeated pattern into a variant or prop instead of a call-site restyle.
 
 ## Documentation writing workflow
 

@@ -114,7 +114,7 @@ const ProviderCard = memo(function ProviderCard({
 }) {
   const t = useT();
   return (
-    <Card className="relative overflow-hidden transition-all duration-300 hover:shadow-lg">
+    <Card variant="interactive" className="relative overflow-hidden">
       <CardContent className="flex flex-col gap-3">
         {/* The logo sits beside the name, so narrow screens give the rest of
           the card the full width. */}
