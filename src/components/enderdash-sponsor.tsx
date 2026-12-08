@@ -42,7 +42,7 @@ export function EnderDashSponsor({
         <a
           href={href}
           rel="sponsored"
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-zinc-950 p-1.5"
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-enderdash-ink p-1.5"
         >
           <Image
             src="/sponsors/enderdash-logo.png"

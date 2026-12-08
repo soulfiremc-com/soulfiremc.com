@@ -9,8 +9,8 @@ const baseline = {
   overrideFiles: 1,
   contractClasses: 36,
   contractCategories: 0,
-  arbitraryValueAllows: 3,
-  rawColorAllows: 25,
+  arbitraryValueAllows: 0,
+  rawColorAllows: 1,
   disableComments: 17,
 };
 
