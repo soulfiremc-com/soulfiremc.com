@@ -404,6 +404,11 @@
     "effecttsgo/service-not-as-class": "error",
     "effecttsgo/type-union-to-schema-union": "error",
     "effecttsgo/unnecessary-arrow-block": "error",
+    "effecttsgo/instance-of-schema": "error",
+    "effecttsgo/new-promise": "error",
+    "effecttsgo/prefer-effect-number": "error",
+    "effecttsgo/prefer-effect-record": "error",
+    "effecttsgo/schema-sync": "error",
 
     // Restriction rules promoted to errors.
     "eslint/no-implicit-globals": "error",
@@ -700,6 +705,21 @@
       "rules": {
         // Each test runs its own Effect program, so providing layers there is an entry point.
         "effecttsgo/strict-effect-provide": "off"
+      }
+    },
+    {
+      // Tests and their helpers build fixtures and await callbacks directly, outside an Effect program.
+      "files": ["tests/**", "**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/schema-sync": "off"
+      }
+    },
+    {
+      // Scripts and tool config run as plain synchronous Node programs, not Effect code.
+      "files": ["scripts/**/*.ts", "*.config.ts"],
+      "rules": {
+        "effecttsgo/schema-sync": "off"
       }
     }
   ],

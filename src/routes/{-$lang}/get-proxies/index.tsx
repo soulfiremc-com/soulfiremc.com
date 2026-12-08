@@ -185,6 +185,7 @@ function MainContent() {
   const { summaries, summaryStatus } = useReviews("proxy", proxyReviewSlugs);
   const search = usePrerenderedSearch(
     Route.useSearch(),
+    // oxlint-disable-next-line effecttsgo/schema-sync -- React render needs the default search values synchronously.
     Schema.decodeSync(proxiesSearchSchema)({}),
   );
   const { sort } = search;
