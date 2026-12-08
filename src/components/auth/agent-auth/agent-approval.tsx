@@ -54,10 +54,12 @@ export function AgentApproval({ className }: AgentApprovalProps) {
     const query = new URLSearchParams(window.location.search);
     const agentId = query.get("agent_id");
     if (!agentId) return undefined;
+    const approvalId = query.get("approval_id");
+    const userCode = query.get("code") ?? query.get("user_code");
     return {
       agentId,
-      approvalId: query.get("approval_id") ?? undefined,
-      userCode: query.get("code") ?? query.get("user_code") ?? undefined,
+      ...(approvalId === null ? {} : { approvalId }),
+      ...(userCode === null ? {} : { userCode }),
     };
   }, []);
   const approval = useAgentApproval(authClient, plugin.adapter, request);

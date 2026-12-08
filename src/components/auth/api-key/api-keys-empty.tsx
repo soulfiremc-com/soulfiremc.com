@@ -16,7 +16,7 @@ import { apiKeyPlugin } from "@/lib/auth/api-key-plugin";
 
 export type ApiKeysEmptyProps = {
   onCreatePress: () => void;
-  hideCreate?: boolean;
+  hideCreate?: boolean | undefined;
 };
 
 export function ApiKeysEmpty({ onCreatePress, hideCreate }: ApiKeysEmptyProps) {

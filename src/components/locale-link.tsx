@@ -7,6 +7,7 @@ export function LocaleLink({
   prefetch = true,
   onClick,
   children,
+  target,
   ...props
 }: React.ComponentProps<"a"> & { prefetch?: boolean }) {
   const locale = useLocale();
@@ -15,7 +16,7 @@ export function LocaleLink({
   // not the current URL, and drops their fragment. Let the browser handle them.
   if (!to.startsWith("/") || to.startsWith("//"))
     return (
-      <a href={to} onClick={onClick} {...props}>
+      <a href={to} onClick={onClick} target={target} {...props}>
         {children}
       </a>
     );
@@ -35,6 +36,7 @@ export function LocaleLink({
         event.preventDefault();
         scrollToTop();
       }}
+      {...(target === undefined ? {} : { target })}
       {...props}
     >
       {children}

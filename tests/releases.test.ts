@@ -41,11 +41,12 @@ await test("malformed release data fails without retrying", async (t) => {
 });
 
 await test("release requests preserve permanent HTTP errors and bound transient retries", async (t) => {
-  for (const [status, expectedCalls] of [
+  const cases: [status: number, expectedCalls: number][] = [
     [404, 1],
     [429, 1],
     [503, 3],
-  ]) {
+  ];
+  for (const [status, expectedCalls] of cases) {
     const fetch = t.mock.method(globalThis, "fetch", () =>
       Promise.resolve(new Response(null, { status })),
     );

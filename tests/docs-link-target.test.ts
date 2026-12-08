@@ -38,6 +38,5 @@ void test("docs links with a fragment target the page, not a path with #", () =>
 void test("docs links without a fragment keep the localized path", () => {
   assert.deepEqual(docsLinkTarget("/docs/server/docker", "en"), {
     to: "/docs/server/docker",
-    hash: undefined,
   });
 });

@@ -3,16 +3,16 @@ import type { ComponentProps } from "react";
 import type { ContentImageSource } from "@/components/content-image";
 import { Image } from "@/components/image";
 
-type MdxImageProps = Omit<ComponentProps<typeof ImageZoom>, "src"> & {
-  src?: ContentImageSource;
+/** MDX renders this in place of `<img>`, so it takes the same props. */
+type MdxImageProps = Omit<ComponentProps<"img">, "src"> & {
+  src?: ContentImageSource | undefined;
 };
 
 export function MdxImage({
   src,
   width,
   height,
-  zoomInProps,
-  rmiz,
+  sizes,
   ...props
 }: MdxImageProps) {
   const source =
@@ -21,7 +21,7 @@ export function MdxImage({
   if (!url) return null;
 
   return (
-    <ImageZoom src={url} zoomInProps={zoomInProps} rmiz={rmiz} {...props}>
+    <ImageZoom src={url} {...(sizes === undefined ? {} : { sizes })} {...props}>
       <Image
         {...props}
         src={url}

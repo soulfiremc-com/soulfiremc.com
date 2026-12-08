@@ -7,22 +7,27 @@ function isExternalUrl(value: string) {
 export function AuthLink({
   href,
   children,
+  target,
   ...props
 }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
   if (!href) {
-    return <a {...props}>{children}</a>;
+    return (
+      <a target={target} {...props}>
+        {children}
+      </a>
+    );
   }
 
   if (isExternalUrl(href)) {
     return (
-      <a href={href} {...props}>
+      <a href={href} target={target} {...props}>
         {children}
       </a>
     );
   }
 
   return (
-    <Link to={href} {...props}>
+    <Link to={href} {...(target === undefined ? {} : { target })} {...props}>
       {children}
     </Link>
   );

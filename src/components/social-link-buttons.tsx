@@ -68,10 +68,7 @@ function MicrosoftTeamsIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-const PLATFORM_ICONS: Record<
-  SocialPlatform,
-  React.ComponentType<SVGProps<SVGSVGElement>>
-> = {
+const PLATFORM_ICONS: Record<SocialPlatform, React.ComponentType> = {
   whatsapp: SiWhatsapp,
   teams: MicrosoftTeamsIcon,
   email: Mail,
@@ -106,7 +103,7 @@ export function SocialLinkButtons({
   className,
 }: {
   links?: SocialLink[];
-  className?: string;
+  className?: string | undefined;
 }) {
   const t = useT();
   if (!links?.length) {

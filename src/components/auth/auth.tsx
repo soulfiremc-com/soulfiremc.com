@@ -63,13 +63,7 @@ const AUTH_VIEWS: Partial<Record<AuthView, ComponentType<AuthProps>>> = {
  * @param view - Explicit auth view to render (e.g., `"signIn"`, `"signUp"`)
  * @returns The React element for the resolved authentication view
  */
-export function Auth({
-  className,
-  path,
-  socialLayout,
-  socialPosition,
-  view,
-}: AuthProps) {
+export function Auth({ path, view, ...viewProps }: AuthProps) {
   const { basePaths, emailAndPassword, plugins, viewPaths, navigate } =
     useAuth();
 
@@ -127,11 +121,7 @@ export function Auth({
     if (!PluginView) continue;
 
     return (
-      <PluginView
-        className={className}
-        socialLayout={socialLayout}
-        socialPosition={socialPosition}
-      />
+      <PluginView {...viewProps} />
     );
   }
 
@@ -145,11 +135,7 @@ export function Auth({
 
     if (Fallback) {
       return (
-        <Fallback
-          className={className}
-          socialLayout={socialLayout}
-          socialPosition={socialPosition}
-        />
+        <Fallback {...viewProps} />
       );
     }
   }
@@ -163,10 +149,6 @@ export function Auth({
   }
 
   return (
-    <AuthView
-      className={className}
-      socialLayout={socialLayout}
-      socialPosition={socialPosition}
-    />
+    <AuthView {...viewProps} />
   );
 }

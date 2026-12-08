@@ -51,7 +51,7 @@ const EMPTY_API_KEYS: ListedApiKey[] = [];
 const INITIAL_API_KEY_SORTING: SortingState = [{ id: "createdAt", desc: true }];
 
 export type ApiKeysProps = {
-  className?: string;
+  className?: string | undefined;
   /** Scope the list and create payload to an organization. */
   organizationId?: string;
   /** Force the loading skeleton and disable the list query. */

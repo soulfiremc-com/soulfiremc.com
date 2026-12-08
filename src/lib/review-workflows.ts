@@ -23,7 +23,11 @@ const REVIEWS_PAGE_SIZE = 8;
  */
 export const NEW_ACCOUNT_HOLD_MS = 24 * 60 * 60 * 1000;
 
-type ReviewUser = { id: string; role?: string | null; createdAt: Date };
+type ReviewUser = {
+  id: string;
+  role?: string | null | undefined;
+  createdAt: Date;
+};
 export type ExistingReview = {
   id: string;
   body: string | null;
@@ -148,7 +152,7 @@ export type SubmitReviewInput = {
 export type GetReviewsResult = {
   summaries: Record<string, ReviewSummary>;
   userReviews: Record<string, UserReviewRecord>;
-  writtenReviews?: PaginatedPublicReviewRecords;
+  writtenReviews?: PaginatedPublicReviewRecords | undefined;
   /** Set when storage failed and the result holds empty fallback data. */
   unavailable?: true;
 };

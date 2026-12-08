@@ -16,7 +16,7 @@ import { organizationPlugin } from "@/lib/auth/organization-plugin";
 
 export type OrganizationInvitationsEmptyProps = {
   isInvitePending?: boolean;
-  onInvitePress?: () => void;
+  onInvitePress?: (() => void) | undefined;
 };
 
 /**

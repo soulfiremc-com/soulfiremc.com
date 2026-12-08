@@ -12,7 +12,7 @@ export function CouponCode({
   label,
 }: {
   code: string;
-  discount?: MessageKey;
+  discount?: MessageKey | undefined;
   /** Replaces the "Use code for" label with a complete offer description. */
   label?: MessageKey;
 }) {

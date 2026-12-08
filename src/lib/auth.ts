@@ -1,7 +1,7 @@
 import { waitUntil } from "cloudflare:workers";
 import { dash, sentinel } from "@better-auth/infra";
 import { passkey } from "@better-auth/passkey";
-import type { BetterAuthOptions } from "better-auth";
+import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth/minimal";
 import {
@@ -139,6 +139,13 @@ async function generateUniqueUsername() {
   return `user_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
 }
 
+// @ts-expect-error -- better-auth-harmony 1.3.2 types its hooks with
+// better-call 1.3.2, while @better-auth/core uses better-call 1.4.4. Their
+// middleware contexts differ only in whether `request` may be `undefined`,
+// which exactOptionalPropertyTypes rejects. The annotation keeps the error
+// here, so betterAuth() still infers the other plugins' types.
+const emailHarmonyPlugin: BetterAuthPlugin = emailHarmony();
+
 export const auth = betterAuth({
   appName: "SoulFire",
   baseURL: "https://soulfiremc.com",
@@ -261,7 +268,7 @@ export const auth = betterAuth({
   plugins: [
     bearer(),
     oauthPopup(),
-    emailHarmony(),
+    emailHarmonyPlugin,
     twoFactor({
       issuer: "SoulFire",
       otpOptions: {

@@ -11,10 +11,10 @@ import { cn } from "@/lib/utils";
 export type OrganizationLogoSize = "sm" | "md" | "lg";
 
 export type OrganizationLogoProps = {
-  className?: string;
+  className?: string | undefined;
   fallback?: ReactNode;
   isPending?: boolean;
-  organization?: Partial<Organization> | null;
+  organization?: Partial<Organization> | null | undefined;
   size?: OrganizationLogoSize;
 };
 

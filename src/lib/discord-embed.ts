@@ -22,7 +22,7 @@ export type DiscordEmbedOptions = {
   label?: string;
   description?: string;
   url: string;
-  thumbnail?: string;
+  thumbnail?: string | undefined;
   images?: readonly string[];
   links?: readonly { label: string; url: string }[];
   color?: number;

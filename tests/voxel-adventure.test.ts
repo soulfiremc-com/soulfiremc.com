@@ -41,7 +41,7 @@ function clearGround(state: SimulationState, x: number, z: number) {
   tile.resource = null;
   tile.quantity = 0;
   tile.structure = null;
-  tile.hazard = undefined;
+  delete tile.hazard;
   tile.fire = 0;
   return tile;
 }

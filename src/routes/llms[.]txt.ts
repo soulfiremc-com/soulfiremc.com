@@ -8,7 +8,11 @@ const textHeaders = { "Content-Type": "text/plain; charset=utf-8" };
 
 type Section = { heading: string; urls: string[] };
 type DocsPage = {
-  data: { title?: string; description?: string; type?: string };
+  data: {
+    title?: string | undefined;
+    description?: string | undefined;
+    type?: string | undefined;
+  };
   slugs: string[];
   url: string;
 };

@@ -9,7 +9,7 @@ type AstNode = {
   children?: AstNode[];
 };
 
-type DocTestBlock = { lang?: string; meta: string; value: string };
+type DocTestBlock = { lang?: string | undefined; meta: string; value: string };
 
 /** Returns the code blocks marked `doc-test` in MDX source, in page order. */
 export function docTestBlocks(mdx: string) {

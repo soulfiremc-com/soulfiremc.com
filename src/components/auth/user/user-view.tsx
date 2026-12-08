@@ -10,7 +10,7 @@ import { UserAvatar } from "./user-avatar";
 
 export type UserViewProps = {
   className?: string;
-  isPending?: boolean;
+  isPending?: boolean | undefined;
   /**
    * When true, the subtitle line (email when name/username is shown) is hidden.
    * @default false
@@ -20,7 +20,7 @@ export type UserViewProps = {
   user?: Partial<User> & {
     username?: string | null;
     displayUsername?: string | null;
-  };
+  } | undefined;
 };
 
 /**

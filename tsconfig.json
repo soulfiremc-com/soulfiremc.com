@@ -31,10 +31,7 @@
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
-    // exactOptionalPropertyTypes still fails on the copied Better Auth UI
-    // registry and framework adapters for TanStack, Fumadocs, Base UI, and
-    // other dependencies. Keep it off until those optional props can be
-    // passed with the shape their libraries require.
+    "exactOptionalPropertyTypes": true,
     "paths": {
       "fumadocs-mdx:collections/*": ["./.source/*"],
       "@/*": ["./src/*"]

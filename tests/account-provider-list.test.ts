@@ -16,12 +16,12 @@ const promoted = defined(
       provider.slug === "localts" && provider.category === "nfa-accounts",
   ),
 );
+const { promotedUntil: _promotedUntil, ...unpromoted } = promoted;
 const free: Provider = {
-  ...promoted,
+  ...unpromoted,
   slug: "free",
   name: "Free",
   priceValue: 0,
-  promotedUntil: undefined,
   badges: ["free"],
 };
 const paid: Provider = {

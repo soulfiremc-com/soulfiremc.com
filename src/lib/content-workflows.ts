@@ -3,10 +3,10 @@ import { replaceSdkReleaseTokens } from "./sdk-release";
 
 export type DocumentationPage = {
   readonly data: {
-    readonly description?: string;
-    readonly getText?: (mode: "processed") => Promise<string>;
-    readonly title?: string;
-    readonly type?: string;
+    readonly description?: string | undefined;
+    readonly getText?: ((mode: "processed") => Promise<string>) | undefined;
+    readonly title?: string | undefined;
+    readonly type?: string | undefined;
   };
   readonly slugs: string[];
   readonly url: string;

@@ -6,7 +6,7 @@ import openApiDocument from "../../../public/sf-openapi.json" with { type: "json
 
 export type OpenApiPageLike = {
   data: {
-    description?: string;
+    description?: string | undefined;
     getOpenAPIPageProps: () => OpenAPIPageProps_Spec;
     title: string;
     type?: string;
@@ -82,7 +82,7 @@ export const openapi = createOpenAPI({
 });
 
 export function isOpenApiPage(page: {
-  data: { type?: string };
+  data: { type?: string | undefined };
   slugs: string[];
   url: string;
 }): page is OpenApiPageLike {

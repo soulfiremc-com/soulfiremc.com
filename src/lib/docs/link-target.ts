@@ -9,7 +9,7 @@ export function docsLinkTarget(href: string, locale: Locale) {
   const localized = localizeHref(href, locale);
   const hashIndex = localized.indexOf("#");
   return hashIndex === -1
-    ? { to: localized, hash: undefined }
+    ? { to: localized }
     : {
         to: localized.slice(0, hashIndex),
         hash: localized.slice(hashIndex + 1),

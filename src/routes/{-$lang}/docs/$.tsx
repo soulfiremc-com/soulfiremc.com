@@ -63,7 +63,7 @@ type BaseDocsLoaderData = {
   locale: Locale;
   contentLocale: Locale;
   languages: Locale[];
-  description?: string;
+  description?: string | undefined;
   imageUrl: string;
   pageTree: SerializedPageTree;
   title: string;
@@ -336,7 +336,7 @@ function DocsPageHeader({
   githubUrl,
 }: {
   title: string;
-  description?: string;
+  description?: string | undefined;
   contentLocale: Locale;
   markdownUrl: string;
   githubUrl?: string;
@@ -356,7 +356,7 @@ function DocsPageHeader({
         <LLMCopyButton markdownUrl={markdownUrl} />
         <ViewOptionsPopover
           markdownUrl={markdownUrl}
-          githubUrl={githubUrl}
+          {...(githubUrl === undefined ? {} : { githubUrl })}
           // Point AI chats at the Markdown copy. It is shorter to read, and a
           // fixed URL keeps the server and browser links the same.
           pageUrl={new URL(markdownUrl, "https://soulfiremc.com").href}
@@ -397,15 +397,22 @@ function LastUpdated({ date }: { date: Date | string | number }) {
  * other site pages. Defined once so React keeps the same link components
  * across renders.
  */
-function DocsLink({ href, ...props }: ComponentProps<"a">) {
+function DocsLink({ href, target, ...props }: ComponentProps<"a">) {
   const locale = useLocale();
   if (href?.split("#")[0]?.startsWith("/docs")) {
-    return <Link {...docsLinkTarget(href, locale)} {...props} />;
+    return (
+      <Link
+        {...docsLinkTarget(href, locale)}
+        {...(target === undefined ? {} : { target })}
+        {...props}
+      />
+    );
   }
   return (
     // oxlint-disable-next-line jsx-a11y/anchor-has-content -- the link text arrives through the spread props
     <a
       href={href === undefined ? href : localizeHref(href, locale)}
+      target={target}
       {...props}
     />
   );

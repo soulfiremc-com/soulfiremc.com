@@ -29,7 +29,7 @@ export function reviewsQueryKey({
   slugs: string[];
   includeWrittenReviews: boolean;
   reviewsPage: number;
-  viewerId?: string;
+  viewerId?: string | undefined;
 }) {
   return [
     "reviews",

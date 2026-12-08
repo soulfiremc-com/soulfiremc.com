@@ -56,7 +56,7 @@ export function getPageMeta({
   imageAlt?: string;
   imageUrl?: string;
   ogType?: "article" | "website";
-  publishedTime?: string;
+  publishedTime?: string | undefined;
   locale?: Locale;
 }) {
   const localizedPath = localizePath(path, locale);
@@ -227,7 +227,7 @@ export function createBlogPostingStructuredData({
   description: string;
   imageUrl: string;
   author: string;
-  datePublished?: string;
+  datePublished?: string | undefined;
   keywords?: readonly string[];
 }) {
   const url = absoluteUrl(path);

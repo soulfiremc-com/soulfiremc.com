@@ -205,7 +205,7 @@ function ProviderBadge({
   classNameOverride,
 }: {
   badge: Badge;
-  classNameOverride?: string;
+  classNameOverride?: string | undefined;
 }) {
   const t = useT();
   const config = BADGE_CONFIG[badge];

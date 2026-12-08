@@ -147,7 +147,9 @@ async function createSearchAPI(locale: Locale) {
 
         return {
           breadcrumbs: breadcrumbs.get(page.url) ?? [],
-          description: page.data.description,
+          ...(page.data.description === undefined
+            ? {}
+            : { description: page.data.description }),
           id: page.url,
           structuredData: withSdkRelease(
             withoutNavigationSections(structuredData),

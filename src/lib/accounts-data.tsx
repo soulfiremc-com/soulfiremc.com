@@ -99,7 +99,7 @@ export type Provider = {
   badges: Badge[];
   category: Category;
   price: string;
-  priceValue?: number;
+  priceValue?: number | undefined;
   couponCode?: string;
   couponDiscount?: MessageKey;
   linkDiscountMessage?: MessageKey;
@@ -939,22 +939,12 @@ export const PROVIDERS: Provider[] = (
   ["nfa-accounts", "mfa-accounts"] as const
 ).flatMap((category) =>
   SHOPS.flatMap((shop) => {
-    const listing = shop.listings[category];
+    const { listings, ...shopFields } = shop;
+    const listing = listings[category];
     if (!listing) return [];
     return [
       {
-        slug: shop.slug,
-        name: shop.name,
-        logo: shop.logo,
-        theme: shop.theme,
-        url: shop.url,
-        websiteUrl: shop.websiteUrl,
-        discordUrl: shop.discordUrl,
-        trustpilotUrl: shop.trustpilotUrl,
-        socialLinks: shop.socialLinks,
-        paymentMethods: shop.paymentMethods,
-        startDate: shop.startDate,
-        promotedUntil: shop.promotedUntil,
+        ...shopFields,
         category,
         ...listing,
       },

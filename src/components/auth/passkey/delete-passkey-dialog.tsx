@@ -23,7 +23,7 @@ import { passkeyPlugin } from "@/lib/auth/passkey-plugin";
 
 export type ListedPasskey = {
   id: string;
-  name?: string | null;
+  name?: string | null | undefined;
   createdAt: Date;
 };
 

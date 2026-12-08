@@ -135,7 +135,11 @@ const paymentLabelKeys: Partial<Record<string, MessageKey>> = {
   rewarblegiftcardcard: "common.rewarbleGiftCardCard",
 };
 
-export function PaymentMethods({ methods }: { methods?: string[] }) {
+export function PaymentMethods({
+  methods,
+}: {
+  methods?: string[] | undefined;
+}) {
   const t = useT();
   if (!methods?.length) {
     return null;

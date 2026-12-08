@@ -29,8 +29,8 @@ type Platform =
  * hydration. A preferred OS or CPU, such as from a link, overrides detection.
  */
 function useDownloadPlatform(preferred: {
-  os?: ClientDownloadOs;
-  cpu?: ClientDownloadArch;
+  os?: ClientDownloadOs | undefined;
+  cpu?: ClientDownloadArch | undefined;
 }): Platform {
   const [platform, setPlatform] = useState<Platform>({ status: "pending" });
 
@@ -78,7 +78,10 @@ export function useClientDownloads({
 }: {
   links: DownloadLinkMap;
   source: DownloadSource;
-  preferred?: { os?: ClientDownloadOs; cpu?: ClientDownloadArch };
+  preferred?: {
+    os?: ClientDownloadOs | undefined;
+    cpu?: ClientDownloadArch | undefined;
+  };
 }) {
   const platform = useDownloadPlatform(preferred);
   const [started, setStarted] = useState<StartedDownload | null>(null);

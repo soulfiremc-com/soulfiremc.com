@@ -15,7 +15,7 @@ export type ReviewTarget = {
   itemType: ItemType;
   slug: string;
   name: string;
-  logo?: string;
+  logo?: string | undefined;
 };
 
 /**

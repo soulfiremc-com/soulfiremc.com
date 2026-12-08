@@ -78,8 +78,16 @@ export function ErrorToaster() {
     };
 
     return () => {
-      queryCache.config.onError = previousQueryOnError;
-      mutationCache.config.onError = previousMutationOnError;
+      if (previousQueryOnError) {
+        queryCache.config.onError = previousQueryOnError;
+      } else {
+        delete queryCache.config.onError;
+      }
+      if (previousMutationOnError) {
+        mutationCache.config.onError = previousMutationOnError;
+      } else {
+        delete mutationCache.config.onError;
+      }
     };
   }, [queryClient, getErrorMessage]);
 

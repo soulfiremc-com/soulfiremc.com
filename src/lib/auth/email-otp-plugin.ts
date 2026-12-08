@@ -20,7 +20,8 @@ const VerifyEmailOtp = lazyAuthUi("VerifyEmailOtp");
  * a code that never arrives.
  */
 function SignInEmailOtpButton({ view }: { view?: AuthView }) {
-  return view === "signUp" ? null : createElement(EmailOtpButton, { view });
+  if (view === "signUp") return null;
+  return createElement(EmailOtpButton, view === undefined ? {} : { view });
 }
 
 export const emailOtpPlugin = createAuthPlugin(

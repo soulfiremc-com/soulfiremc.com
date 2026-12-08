@@ -25,7 +25,7 @@ import { multiSessionPlugin } from "@/lib/auth/multi-session-plugin";
 import { cn } from "@/lib/utils";
 
 export type ManageAccountProps = {
-  deviceSession?: ListDeviceSession | null;
+  deviceSession?: ListDeviceSession | null | undefined;
   isPending?: boolean;
 };
 

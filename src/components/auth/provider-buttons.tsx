@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { ProviderButton } from "./provider-button";
 
 export type ProviderButtonsProps = {
-  socialLayout?: SocialLayout;
+  socialLayout?: SocialLayout | undefined;
   view?: AuthView;
 };
 

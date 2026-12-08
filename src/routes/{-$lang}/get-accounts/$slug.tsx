@@ -291,7 +291,7 @@ function ProviderBadge({
   classNameOverride,
 }: {
   badge: Badge;
-  classNameOverride?: string;
+  classNameOverride?: string | undefined;
 }) {
   const t = useT();
   const config = BADGE_CONFIG[badge];
@@ -317,7 +317,7 @@ function ProviderBadge({
   );
 }
 
-function ShopLogo({ src, name }: { src?: string; name: string }) {
+function ShopLogo({ src, name }: { src?: string | undefined; name: string }) {
   const t = useT();
   if (src) {
     return (
@@ -343,8 +343,8 @@ function SocialLinks({
   className,
   links,
 }: {
-  className?: string;
-  links?: SocialLink[];
+  className?: string | undefined;
+  links?: SocialLink[] | undefined;
 }) {
   if (!links?.length) {
     return null;

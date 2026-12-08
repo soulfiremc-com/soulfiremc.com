@@ -68,7 +68,7 @@ export type EmailColors = {
  */
 interface EmailStylesProps {
   /** Custom color scheme for light and dark modes */
-  colors?: EmailColors;
+  colors?: EmailColors | undefined;
   /** Whether to enable dark mode support */
   darkMode?: boolean;
 }

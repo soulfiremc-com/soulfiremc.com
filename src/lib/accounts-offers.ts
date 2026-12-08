@@ -25,7 +25,7 @@ const liveStockSchema = Schema.Struct({
   "mfa-accounts": Schema.optional(Schema.Finite),
 });
 
-type LiveStockByCategory = Partial<Record<Category, number>>;
+type LiveStockByCategory = Partial<Record<Category, number | undefined>>;
 
 export type LiveShopData = {
   stockByCategory?: LiveStockByCategory;

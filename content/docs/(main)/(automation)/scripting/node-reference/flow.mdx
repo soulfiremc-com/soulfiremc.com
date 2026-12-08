@@ -3,7 +3,7 @@ title: Flow Control
 description: Inputs, outputs, and defaults of the 11 built-in nodes in the Flow Control category.
 ---
 
-Generated from the [pinned SoulFire source](https://github.com/soulfiremc-com/SoulFire/tree/eb2b29fb0a4190d759135270a63344d53fdcf819). Regenerate these pages with `bun run generate-node-reference`.
+Generated from the [pinned SoulFire source](https://github.com/soulfiremc-com/SoulFire/tree/cc79952a21e8b956b55d0e7d5f8e349c097aea7d). Regenerate these pages with `bun run generate-node-reference`.
 
 ## Branch
 
@@ -29,7 +29,7 @@ Also called: if, condition, switch, split.
 | `branch` (Branch) | `string` | Which branch was taken |
 | `condition` (Condition) | `boolean` | The evaluated condition |
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/BranchNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/BranchNode.java)
 
 ## Cooldown
 
@@ -56,7 +56,7 @@ Also called: Debounce, debounce, rate limit, throttle.
 | `allowed` (Allowed) | `boolean` | Whether execution was allowed |
 | `remainingMs` (Remaining (ms)) | `number` | Milliseconds until next allowed execution |
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/DebounceNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/DebounceNode.java)
 
 ## For Each
 
@@ -84,7 +84,7 @@ Also called: foreach, loop, iterate, list, array.
 | `isComplete` (Complete) | `boolean` | Whether iteration is done |
 | `size` (Size) | `number` | Total items count |
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/ForEachNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/ForEachNode.java)
 
 ## For Each Bot
 
@@ -112,7 +112,7 @@ Also called: foreach, bot, iterate, loop.
 | `count` (Count) | `number` | Total number of bots |
 | `isComplete` (Complete) | `boolean` | Whether iteration is done |
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/ForEachBotNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/ForEachBotNode.java)
 
 ## Gate
 
@@ -139,7 +139,7 @@ Also called: filter, pass, block, conditional.
 | `passed` (Passed) | `boolean` | Whether execution was allowed |
 | `value` (Value) | `any` | The passed-through value |
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/GateNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/GateNode.java)
 
 ## Loop
 
@@ -166,7 +166,7 @@ Also called: repeat, for, iterate, count.
 | `isComplete` (Complete) | `boolean` | Whether loop is done |
 | `count` (Count) | `number` | Total iteration count |
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/LoopNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/LoopNode.java)
 
 ## Rate Limit
 
@@ -196,7 +196,7 @@ Also called: rate, limit, throttle, bucket, spam, cooldown.
 | `tokensRemaining` (Tokens Remaining) | `number` | Tokens left in bucket |
 | `retryAfterMs` (Retry After (ms)) | `number` | Milliseconds until tokens available |
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/RateLimitNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/RateLimitNode.java)
 
 ## Repeat Until
 
@@ -223,7 +223,7 @@ Also called: loop, repeat, until, while, condition, do-while.
 | `index` (Index) | `number` | Current iteration index |
 | `conditionMet` (Condition Met) | `boolean` | Whether the condition was met (false if limit reached) |
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/RepeatUntilNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/RepeatUntilNode.java)
 
 ## Result
 
@@ -244,7 +244,7 @@ Also called: check, condition, loop, terminal.
 
 None.
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/ResultNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/ResultNode.java)
 
 ## Sequence
 
@@ -275,7 +275,7 @@ Also called: order, steps, then.
 | `exec_7` (Then 7) | `exec` | Eighth branch |
 | `branchCount` (Branch Count) | `number` | Number of branches |
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/SequenceNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/SequenceNode.java)
 
 ## Switch
 
@@ -310,4 +310,4 @@ Also called: case, branch, select.
 | `caseIndex` (Case Index) | `number` | Index of matched case (-1 for default) |
 | `matched` (Matched) | `boolean` | Whether any case matched |
 
-[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/eb2b29fb0a4190d759135270a63344d53fdcf819/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/SwitchNode.java)
+[Implementation](https://github.com/soulfiremc-com/SoulFire/blob/cc79952a21e8b956b55d0e7d5f8e349c097aea7d/mod/src/main/java/com/soulfiremc/server/script/nodes/flow/SwitchNode.java)

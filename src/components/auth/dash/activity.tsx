@@ -256,12 +256,15 @@ function ActivityFeed({
     [localization.eventLabels],
   );
   const offset = pagination.pageIndex * pagination.pageSize;
-  const params = {
-    eventType: eventType === "all" ? undefined : eventType,
-    identifier: debouncedIdentifier || undefined,
+  const filters = {
+    ...(eventType === "all" ? {} : { eventType }),
+    ...(debouncedIdentifier ? { identifier: debouncedIdentifier } : {}),
     limit: pagination.pageSize,
     offset,
-    organizationId,
+  };
+  const params = {
+    ...filters,
+    ...(organizationId === undefined ? {} : { organizationId }),
   };
   const userQuery = useDashAuditLogs(authClient as DashAuthClient, {
     enabled: ready && access === "user",
@@ -278,12 +281,7 @@ function ActivityFeed({
     userId,
     {
       enabled: ready && access === "admin-user",
-      params: {
-        eventType: params.eventType,
-        identifier: params.identifier,
-        limit: pagination.pageSize,
-        offset,
-      },
+      params: filters,
       // Keep the current page and its pagination mounted while the next loads.
       placeholderData: keepPreviousData,
     },

@@ -175,7 +175,7 @@ export const getWrittenReviews = Effect.fn("Reviews.getWrittenReviews")(
     options?: {
       page?: number;
       pageSize?: number;
-      excludeUserId?: string;
+      excludeUserId?: string | undefined;
     },
   ) {
     const { reviews: reviewDb } = yield* ReviewDatabase;

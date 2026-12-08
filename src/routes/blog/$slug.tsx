@@ -37,8 +37,8 @@ const blogPostLoader = createServerFn({ method: "GET" })
 
 const clientLoader = browserCollections.blog.createClientLoader<{
   relatedPosts: {
-    date?: string;
-    description?: string;
+    date?: string | undefined;
+    description?: string | undefined;
     readingTime: number;
     slug: string;
     title: string;

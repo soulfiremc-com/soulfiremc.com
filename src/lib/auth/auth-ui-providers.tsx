@@ -24,6 +24,12 @@ import {
 } from "@/lib/auth-ui-config";
 import { useLocale } from "@/lib/i18n-react";
 
+/** next-themes reports an unknown theme as `undefined`; leave it out instead. */
+function useAuthTheme() {
+  const { theme, setTheme, themes } = useTheme();
+  return { ...(theme === undefined ? {} : { theme }), setTheme, themes };
+}
+
 const authUiPlugins = [
   usernamePlugin({ isUsernameAvailable: true }),
   emailOtpPlugin({
@@ -38,7 +44,7 @@ const authUiPlugins = [
   deleteUserPlugin({ sendDeleteAccountVerification: true }),
   adminPlugin(),
   dashPlugin({ organization: false }),
-  themePlugin({ useTheme }),
+  themePlugin({ useTheme: useAuthTheme }),
   lastLoginMethodPlugin(),
 ];
 

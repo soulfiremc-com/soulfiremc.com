@@ -19,6 +19,8 @@ function asClientPlugin(plugin: unknown): BetterAuthClientPlugin {
   return plugin as BetterAuthClientPlugin;
 }
 
+const identifyUrl = import.meta.env.VITE_BETTER_AUTH_IDENTIFY_URL;
+
 const clientOptions = {
   plugins: [
     oauthPopupClient(),
@@ -31,9 +33,7 @@ const clientOptions = {
     lastLoginMethodClient(),
     asClientPlugin(dashClient()),
     asClientPlugin(
-      sentinelClient({
-        identifyUrl: import.meta.env.VITE_BETTER_AUTH_IDENTIFY_URL,
-      }),
+      sentinelClient(identifyUrl === undefined ? {} : { identifyUrl }),
     ),
   ],
 };

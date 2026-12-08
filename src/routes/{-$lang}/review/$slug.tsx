@@ -76,7 +76,7 @@ function ReviewPage() {
   );
 }
 
-function ItemLogo({ name, logo }: { name: string; logo?: string }) {
+function ItemLogo({ name, logo }: { name: string; logo?: string | undefined }) {
   const t = useT();
   return (
     <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-muted">

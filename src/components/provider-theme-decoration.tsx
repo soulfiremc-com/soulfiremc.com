@@ -8,7 +8,7 @@ export type ProviderThemeDecorationName =
 export function ProviderThemeDecoration({
   theme,
 }: {
-  theme?: ProviderThemeDecorationName;
+  theme?: ProviderThemeDecorationName | undefined;
 }) {
   if (!theme) {
     return null;

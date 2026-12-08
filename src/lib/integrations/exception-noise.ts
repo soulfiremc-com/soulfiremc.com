@@ -32,7 +32,10 @@ const HYDRATION_ERROR =
 type ExceptionFrame = { filename?: unknown };
 type Exception = {
   value?: unknown;
-  stacktrace?: { frames?: (ExceptionFrame | null | undefined)[] } | null;
+  stacktrace?:
+    | { frames?: (ExceptionFrame | null | undefined)[] }
+    | null
+    | undefined;
 };
 
 const EXTENSION_URL =

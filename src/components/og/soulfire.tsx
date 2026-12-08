@@ -15,10 +15,10 @@ export function BlogOgImage({
   logoSrc,
 }: {
   title: string;
-  description?: string | null;
+  description?: string | null | undefined;
   author?: string | null;
-  date?: string | null;
-  tags?: string[];
+  date?: string | null | undefined;
+  tags?: string[] | undefined;
   readTime?: string;
   logoSrc?: string;
 }) {
@@ -145,10 +145,10 @@ export function DocsOgImage({
   siteLabel = "soulfiremc.com/docs",
 }: {
   title: string;
-  description?: string | null;
+  description?: string | null | undefined;
   slugs?: string[];
   logoSrc?: string;
-  section?: string;
+  section?: string | undefined;
   siteLabel?: string;
 }) {
   const section =
