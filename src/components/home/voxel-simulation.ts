@@ -169,7 +169,7 @@ function createRandom(seed: number) {
     // oxlint-disable-next-line unicorn/prefer-math-trunc -- mulberry32 needs the int32 wraparound of | 0, which Math.trunc does not do
     state = (state + 0x6d_2b_79_f5) | 0;
     let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
@@ -178,7 +178,7 @@ function random(internal: Internal) {
   // oxlint-disable-next-line unicorn/prefer-math-trunc -- mulberry32 needs the int32 wraparound of | 0, which Math.trunc does not do
   internal.rng = (internal.rng + 0x6d_2b_79_f5) | 0;
   let t = Math.imul(internal.rng ^ (internal.rng >>> 15), 1 | internal.rng);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
   return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
 }
 
