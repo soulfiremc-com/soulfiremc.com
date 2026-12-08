@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import type { Translations } from "fumadocs-ui/i18n";
 import type { Locale } from "../i18n";
 import { translate, type MessageKey } from ".";
@@ -70,8 +71,8 @@ const messageKeys = {
 } satisfies Partial<Record<keyof Translations, MessageKey>>;
 
 export function fumadocsMessages(locale: Locale): Partial<Translations> {
-  return Object.fromEntries(
-    Object.entries(messageKeys).map(([externalKey, key]) => [
+  return EffectRecord.fromEntries(
+    EffectRecord.toEntries(messageKeys).map(([externalKey, key]) => [
       externalKey,
       translate(locale, key),
     ]),

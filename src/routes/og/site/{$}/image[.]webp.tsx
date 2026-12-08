@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { isLocale, localizePath } from "@/lib/i18n";
 import { type MessageKey, translate } from "@/lib/messages";
 import { DocsOgImage } from "@/components/og/soulfire";
@@ -68,7 +69,7 @@ export const Route = createFileRoute("/og/site/{$}/image.webp")({
         }
 
         const image =
-          page && Object.hasOwn(sitePageImages, page)
+          page && EffectRecord.has(sitePageImages, page)
             ? sitePageImages[page]
             : undefined;
         if (!image) return new Response(null, { status: 404 });

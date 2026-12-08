@@ -1,3 +1,4 @@
+import { Number as EffectNumber } from "effect";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -114,17 +115,24 @@ void test("the island has walkable flat camps, ledges, water gaps and bounded re
     const innerWater = state.tiles.filter(
       (tile) => tile.material === "water" && Math.hypot(tile.x, tile.z) < 6,
     );
-    assert.ok(innerWater.length >= 3 && innerWater.length <= 10);
+    assert.ok(
+      EffectNumber.between(innerWater.length, { minimum: 3, maximum: 10 }),
+    );
     const wood = state.tiles.filter((tile) => tile.resource === "wood");
     const stone = state.tiles.filter((tile) => tile.resource === "stone");
-    assert.ok(wood.length >= 4 && wood.length <= 12);
-    assert.ok(stone.length >= 2 && stone.length <= 8);
+    assert.ok(EffectNumber.between(wood.length, { minimum: 4, maximum: 12 }));
+    assert.ok(EffectNumber.between(stone.length, { minimum: 2, maximum: 8 }));
     for (const [index, team] of state.teams.entries()) {
       const home = getTile(state, ...team.home);
       assert.ok(home && isWalkable(home));
       // Camps mirror each other, and their place differs between worlds.
       assert.equal(Math.sign(team.home[0]), index === 0 ? -1 : 1);
-      assert.ok(Math.abs(team.home[0]) >= 4 && Math.abs(team.home[0]) <= 5);
+      assert.ok(
+        EffectNumber.between(Math.abs(team.home[0]), {
+          minimum: 4,
+          maximum: 5,
+        }),
+      );
       assert.ok(Math.abs(team.home[1]) <= 2);
       const other = state.teams[index === 0 ? 1 : 0];
       assert.equal(team.home[0], -other.home[0]);
@@ -149,7 +157,9 @@ void test("bots move smoothly on walkable tiles and resources are fully accounte
           assert.ok(isWalkable(tile), `${bot.id} on ${tile.id}`);
         assert.ok(bot.wood >= 0 && bot.stone >= 0);
         assert.ok(bot.wood + bot.stone <= CARRY_CAPACITY);
-        assert.ok(bot.health >= 0 && bot.health <= MAX_HEALTH);
+        assert.ok(
+          EffectNumber.between(bot.health, { minimum: 0, maximum: MAX_HEALTH }),
+        );
         assert.ok(Math.abs(Math.hypot(...bot.facing) - 1) < 1e-6);
         if (bot.health <= 0) assert.equal(bot.task, "dead");
       }
@@ -543,7 +553,7 @@ function checkChildren(
     assert.equal(parent.team, child.team);
     for (const trait of ["aggression", "building", "caution"] as const) {
       const value = child.genome[trait];
-      assert.ok(value >= 0 && value <= 1);
+      assert.ok(EffectNumber.between(value, { minimum: 0, maximum: 1 }));
       assert.ok(Math.abs(value - parent.genome[trait]) <= 0.18 + 1e-9);
       if (value !== parent.genome[trait]) mutated++;
     }
@@ -628,7 +638,12 @@ void test("events stay bounded, age and keep unique ids", () => {
   run(state, 90, (_, after) => {
     assert.ok(after.events.length <= MAX_EVENTS);
     for (const event of after.events) {
-      assert.ok(event.age >= 0 && event.age <= EVENT_LIFETIME);
+      assert.ok(
+        EffectNumber.between(event.age, {
+          minimum: 0,
+          maximum: EVENT_LIFETIME,
+        }),
+      );
     }
     const ids = after.events.map((event) => event.id);
     assert.equal(new Set(ids).size, ids.length);

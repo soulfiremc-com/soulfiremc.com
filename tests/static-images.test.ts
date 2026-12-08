@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { defined } from "./support/defined";
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Record as EffectRecord } from "effect";
 import sharp from "sharp";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -130,7 +130,7 @@ void test("generate static variants, keep animation frames, reserve oriented dim
         .pages,
       2,
     );
-    for (const metadata of Object.values(manifest)) {
+    for (const metadata of EffectRecord.values(manifest)) {
       for (const variant of metadata.variants ?? []) {
         const actual = await sharp(
           join(publicDirectory, variant.src),
@@ -194,7 +194,7 @@ void test("generate static variants, keep animation frames, reserve oriented dim
 
 void test("render static placeholders and responsive URLs while preserving remote and opt-out sources", () => {
   const images: StaticImageManifest = imageMetadata;
-  const entry = Object.entries(images).find(
+  const entry = EffectRecord.toEntries(images).find(
     ([, image]) => image.background && image.variants?.length,
   );
   assert.ok(entry, "an opaque static asset has generated metadata");

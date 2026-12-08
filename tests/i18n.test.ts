@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { getRenderedPageSitemap } from "../src/lib/sitemap";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -273,10 +274,10 @@ void test("translation catalogs use stable keys and preserve English interpolati
   );
   for (const catalog of catalogs) {
     assert.deepEqual(
-      Object.keys(catalog).toSorted(),
-      Object.keys(defined(catalogs[0])).toSorted(),
+      EffectRecord.keys(catalog).toSorted(),
+      EffectRecord.keys(defined(catalogs[0])).toSorted(),
     );
-    for (const [key, value] of Object.entries(catalog)) {
+    for (const [key, value] of EffectRecord.toEntries(catalog)) {
       assert.ok(isMessageKey(key), key);
       assert.match(key, /^[a-z][a-zA-Z0-9-]*(\.[a-zA-Z0-9-]+)+$/u);
       assert.ok(value.trim());
@@ -291,7 +292,7 @@ void test("translation catalogs use stable keys and preserve English interpolati
   const untranslated = /^(common\.brand|social\.[a-z]+)$/u;
   for (const [index, catalog] of catalogs.entries()) {
     assert.deepEqual(
-      Object.keys(en).filter(
+      EffectRecord.keys(en).filter(
         (key) => !(key in catalog) && !untranslated.test(key),
       ),
       [],

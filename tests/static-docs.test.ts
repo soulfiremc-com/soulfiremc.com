@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { splitLocalePath } from "../src/lib/i18n";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -16,7 +17,10 @@ function collectUrls(value: unknown): string[] {
   if (!value || typeof value !== "object") return [];
   const own =
     "url" in value && typeof value.url === "string" ? [value.url] : [];
-  return [...own, ...Object.values(value).flatMap((item) => collectUrls(item))];
+  return [
+    ...own,
+    ...EffectRecord.values(value).flatMap((item) => collectUrls(item)),
+  ];
 }
 
 void test(

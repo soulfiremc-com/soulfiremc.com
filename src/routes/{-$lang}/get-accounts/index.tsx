@@ -9,7 +9,7 @@ import { TranslatedMessage } from "@/components/translated-message";
 import { ProviderFaq } from "@/components/provider-faq";
 import { ListYourShopCredenza } from "@/components/list-your-shop-credenza";
 import { createProviderFaqJsonLd } from "@/lib/provider-faq-data";
-import { Schema, Effect } from "effect";
+import { Schema, Effect, Number as EffectNumber } from "effect";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
@@ -428,7 +428,7 @@ const ProviderCard = memo(function ProviderCard({
 
 const promotionDeadlines = PROVIDERS.flatMap(({ promotedUntil }) =>
   promotedUntil === undefined ? [] : [Date.parse(promotedUntil)],
-).toSorted((a, b) => a - b);
+).toSorted(EffectNumber.Order);
 
 function getPromotionTime() {
   const now = Date.now();
@@ -470,6 +470,7 @@ function MainContent() {
   const { summaries, summaryStatus } = useReviews("account", slugs);
   const { category, badges, sort } = usePrerenderedSearch(
     Route.useSearch(),
+    // oxlint-disable-next-line effecttsgo/schema-sync -- React render needs the default search values synchronously.
     Schema.decodeSync(accountsSearchSchema)({}),
   );
   const navigate = Route.useNavigate();

@@ -1,3 +1,4 @@
+import { Number as EffectNumber } from "effect";
 import {
   createActorGeometry,
   createTerrainGeometry,
@@ -61,7 +62,7 @@ export function createStillScene(seed: number) {
     const points = corners
       .map(
         ([x, y, z]) =>
-          `${Math.round((300 + (x - z) * 19.5) * 10) / 10},${Math.round((270 + (x + z) * 10.7 - y * 23) * 10) / 10}`,
+          `${EffectNumber.round(300 + (x - z) * 19.5, 1)},${EffectNumber.round(270 + (x + z) * 10.7 - y * 23, 1)}`,
       )
       .join(" ");
     faces.push({

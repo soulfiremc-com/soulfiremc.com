@@ -3,7 +3,13 @@ import { fileURLToPath } from "node:url";
 import { join, relative } from "node:path";
 import { blurhashToDataUri } from "@unpic/placeholder";
 import { encode } from "blurhash";
-import { Schema, Effect } from "effect";
+import {
+  Schema,
+  Effect,
+  Array as EffectArray,
+  Number as EffectNumber,
+  Record as EffectRecord,
+} from "effect";
 import sharp from "sharp";
 import type { StaticImageManifest } from "../../src/lib/static-images";
 import {
@@ -27,7 +33,9 @@ class StaticImageError extends Schema.TaggedError<
 
 // Keep encoding bounded even on build machines with many CPU cores.
 sharp.concurrency(1);
-const widths = [48, 96, 192, 384, 768, 1280, 1920];
+const widths: EffectArray.NonEmptyReadonlyArray<number> = [
+  48, 96, 192, 384, 768, 1280, 1920,
+];
 const outputName = "_images";
 
 export function generateStaticImages({
@@ -117,7 +125,10 @@ export function generateStaticImages({
           const sizes = [
             ...new Set([
               ...widths.filter((size) => size < width),
-              Math.min(width, Math.max(...widths)),
+              EffectNumber.min(
+                width,
+                EffectArray.max(widths, EffectNumber.Order),
+              ),
             ]),
           ];
           metadata.variants = yield* Effect.forEach(
@@ -147,7 +158,7 @@ export function generateStaticImages({
         }),
       { concurrency: 2 },
     );
-    const manifest = Object.fromEntries(entries);
+    const manifest = EffectRecord.fromEntries(entries);
     const manifestJson = yield* Schema.encodeEffect(
       Schema.fromJsonString(Schema.Unknown, { space: 2 }),
     )(manifest).pipe(

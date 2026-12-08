@@ -1,4 +1,10 @@
-import { Effect, Schema } from "effect";
+import {
+  Effect,
+  Schema,
+  Array as EffectArray,
+  Number as EffectNumber,
+  Record as EffectRecord,
+} from "effect";
 import { requestJson, type RequestOptions } from "@/lib/backend-http";
 import { getCachedValue } from "@/lib/edge-cache";
 import { runWebsiteEffect } from "@/lib/effect-runtime";
@@ -167,20 +173,20 @@ export function getShopAggregateOffer(
   liveData?: LiveShopData,
 ): AggregateOffer | undefined {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- listing keys are categories by the shop data type
-  const listingEntries = Object.entries(shop.listings) as [
-    Category,
-    NonNullable<Shop["listings"][Category]>,
-  ][];
+  const listingEntries = EffectRecord.toEntries<
+    string,
+    Shop["listings"][Category]
+  >(shop.listings) as [Category, NonNullable<Shop["listings"][Category]>][];
   const listings = listingEntries.flatMap(([category, listing]) =>
     listing.priceValue === undefined
       ? []
       : [{ category, price: listing.priceValue }],
   );
-  if (listings.length === 0) {
+  const prices = listings.map((listing) => listing.price);
+  if (!EffectArray.isReadonlyArrayNonEmpty(prices)) {
     return undefined;
   }
 
-  const prices = listings.map((listing) => listing.price);
   const totalStock = listings.reduce((total, { category }) => {
     const value = liveData?.stockByCategory?.[category];
     return typeof value === "number" ? total + value : total;
@@ -192,8 +198,8 @@ export function getShopAggregateOffer(
   return {
     "@type": "AggregateOffer",
     priceCurrency: "USD",
-    lowPrice: Math.min(...prices).toFixed(2),
-    highPrice: Math.max(...prices).toFixed(2),
+    lowPrice: EffectArray.min(prices, EffectNumber.Order).toFixed(2),
+    highPrice: EffectArray.max(prices, EffectNumber.Order).toFixed(2),
     offerCount: listings.length,
     ...(totalStock > OUT_OF_STOCK_THRESHOLD
       ? { availability: "https://schema.org/InStock" as const }
@@ -246,7 +252,7 @@ function flattenNumericValues(
   }
 
   if (isRecord(payload)) {
-    for (const [key, value] of Object.entries(payload)) {
+    for (const [key, value] of EffectRecord.toEntries(payload)) {
       const path = prefix ? `${prefix}.${key}` : key;
       if (typeof value === "number" && Number.isFinite(value)) {
         output.set(path.toLowerCase(), value);

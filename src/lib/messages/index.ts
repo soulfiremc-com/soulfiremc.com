@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import en from "./en.json";
 import de from "./de.json";
@@ -55,7 +56,7 @@ async function importCatalog(locale: LazyLocale) {
 }
 
 export function isMessageKey(value: string): value is MessageKey {
-  return Object.hasOwn(en, value);
+  return EffectRecord.has<string, unknown>(en, value);
 }
 
 /** Resolve keyed catalog values while preserving raw external text. */

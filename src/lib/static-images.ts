@@ -1,3 +1,5 @@
+import { Record as EffectRecord } from "effect";
+
 export type StaticImageMetadata = {
   width: number;
   height: number;
@@ -36,7 +38,7 @@ export function getStaticImage(manifest: StaticImageManifest, src: string) {
   if (
     !src.startsWith("/") ||
     src.startsWith("//") ||
-    !Object.hasOwn(manifest, src)
+    !EffectRecord.has(manifest, src)
   ) {
     return undefined;
   }

@@ -1,3 +1,4 @@
+import { Number as EffectNumber } from "effect";
 import type {
   AdventureState,
   SimulationBot,
@@ -585,8 +586,16 @@ export function stepAdventure(
   const world = state.adventure;
   if (!world.enabled) return;
   const phase = state.elapsed / state.roundDuration;
-  const dusk = Math.min(1, Math.max(0, (phase - world.mood.dusk) / 0.14));
-  const dawn = 1 - Math.min(1, Math.max(0, (phase - world.mood.dawn) / 0.14));
+  const dusk = EffectNumber.clamp((phase - world.mood.dusk) / 0.14, {
+    minimum: 0,
+    maximum: 1,
+  });
+  const dawn =
+    1 -
+    EffectNumber.clamp((phase - world.mood.dawn) / 0.14, {
+      minimum: 0,
+      maximum: 1,
+    });
   world.storm = Math.max(0, world.storm - dt);
   world.night = Math.max(dusk * dawn, world.storm > 0 ? 0.65 : 0);
   for (const tile of state.tiles)

@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { Settings } from "@/components/auth/settings/settings";
 import { SiteShell } from "@/components/site-shell";
@@ -6,7 +7,7 @@ import { authPageTitle } from "@/lib/auth-ui-titles";
 import { ensureRouteSession } from "@/lib/route-session";
 
 const validAccountPathSegments = new Set(
-  Object.values(AUTH_UI_VIEW_PATHS.settings),
+  EffectRecord.values<string, string | undefined>(AUTH_UI_VIEW_PATHS.settings),
 );
 
 export const Route = createFileRoute("/account/$path")({

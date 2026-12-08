@@ -1,3 +1,4 @@
+import { Number as EffectNumber } from "effect";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { defined } from "./support/defined";
@@ -36,7 +37,7 @@ void test("meshes keep blended materials after the opaque vertices", () => {
   const total = terrain.vertices.length / VERTEX_STRIDE;
   assert.equal(terrain.vertices.length % (VERTEX_STRIDE * 6), 0);
   assert.deepEqual(
-    [...kinds(terrain, 0, terrain.opaque)].toSorted((a, b) => a - b),
+    [...kinds(terrain, 0, terrain.opaque)].toSorted(EffectNumber.Order),
     [KIND.solid, KIND.lava],
   );
   assert.deepEqual([...kinds(terrain, terrain.opaque, total)], [KIND.water]);

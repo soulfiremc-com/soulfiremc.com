@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { readFile, writeFile } from "node:fs/promises";
 import { createHighlighter } from "shiki";
 import { codeColorReplacements, codeThemes } from "../src/lib/code-theme";
@@ -8,12 +9,12 @@ const outputUrl = new URL(
   import.meta.url,
 );
 const highlighter = await createHighlighter({
-  themes: Object.values(codeThemes),
+  themes: EffectRecord.values(codeThemes),
   langs: ["typescript", "python"],
 });
 
-const html = Object.fromEntries(
-  Object.entries(sdkCodeExamples).map(([language, code]) => [
+const html = EffectRecord.fromEntries(
+  EffectRecord.toEntries(sdkCodeExamples).map(([language, code]) => [
     language,
     highlighter.codeToHtml(code, {
       lang: language,

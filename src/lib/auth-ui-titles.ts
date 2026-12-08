@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import type { Locale } from "@/lib/i18n";
 import { type MessageKey, translate } from "@/lib/messages";
 
@@ -19,7 +20,7 @@ const pageTitleKeys: Record<string, MessageKey> = {
 /** Browser tab title for an auth or account settings view. */
 export function authPageTitle(path: string, locale: Locale) {
   const key =
-    (Object.hasOwn(pageTitleKeys, path) ? pageTitleKeys[path] : undefined) ??
+    (EffectRecord.has(pageTitleKeys, path) ? pageTitleKeys[path] : undefined) ??
     "authUi.auth.account";
   return `${translate(locale, key)} - ${translate(locale, "common.brand")}`;
 }

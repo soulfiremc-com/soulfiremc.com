@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { referencedSchemas } from "../src/lib/docs/openapi-contract";
@@ -15,7 +16,7 @@ test("API text includes transitive recursive schemas exactly once", () => {
   };
   const contract = { requestBody: { $ref: "#/components/schemas/Tree" } };
   const result = referencedSchemas(contract, schemas);
-  assert.deepEqual(Object.keys(result).toSorted(), ["Tree", "Value"]);
+  assert.deepEqual(EffectRecord.keys(result).toSorted(), ["Tree", "Value"]);
   assert.equal(result["Tree"], schemas.Tree);
   assert.equal(result["Value"], schemas.Value);
 });

@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { isLocale, localizePath } from "@/lib/i18n";
 import { translate } from "@/lib/messages";
 import { DocsOgImage } from "@/components/og/soulfire";
@@ -7,7 +8,7 @@ import {
   getEmbeddedLogo,
 } from "@/lib/og-image";
 import { createFileRoute } from "@tanstack/react-router";
-import { getShopBySlug } from "@/lib/accounts-data";
+import { type Category, type Shop, getShopBySlug } from "@/lib/accounts-data";
 import { stripOgSuffix } from "@/lib/og";
 
 export const Route = createFileRoute("/og/accounts/{$}/image.webp")({
@@ -25,8 +26,15 @@ export const Route = createFileRoute("/og/accounts/{$}/image.webp")({
         return createOgImageResponse(
           <DocsOgImage
             title={shop.name}
-            description={Object.values(shop.listings)
-              .map((listing) => translate(locale, listing.summary))
+            description={EffectRecord.values<
+              string,
+              Shop["listings"][Category]
+            >(shop.listings)
+              .flatMap((listing) =>
+                listing === undefined
+                  ? []
+                  : [translate(locale, listing.summary)],
+              )
               .join(" ")}
             slugs={[]}
             section={translate(locale, "common.getAccounts")}

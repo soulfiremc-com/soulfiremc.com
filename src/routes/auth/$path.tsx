@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { viewPaths } from "@better-auth-ui/core";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Auth } from "@/components/auth/auth";
@@ -14,7 +15,7 @@ import { authPageTitle } from "@/lib/auth-ui-titles";
 import { ensureRouteSession } from "@/lib/route-session";
 
 const validAuthPathSegments = new Set([
-  ...Object.values<string>({ ...viewPaths.auth }),
+  ...EffectRecord.values<string, string | undefined>({ ...viewPaths.auth }),
   emailOtpPlugin().viewPaths.auth.emailOtp,
   twoFactorPlugin().viewPaths.auth.twoFactor,
 ]);

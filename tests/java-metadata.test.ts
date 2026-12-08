@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { defined } from "./support/defined";
@@ -36,7 +37,10 @@ test("port defaults distinguish JSON empty strings from an absent metadata defau
     {},
   );
   assert.equal(explicit.defaultValue, "");
-  assert.equal(Object.hasOwn(absent, "defaultValue"), false);
+  assert.equal(
+    EffectRecord.has<string, unknown>(absent, "defaultValue"),
+    false,
+  );
   assert.equal(absent.required, false);
   assert.equal(
     parsePort(

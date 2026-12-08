@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Number as EffectNumber, Record as EffectRecord } from "effect";
 import { reviewQuery, ReviewDatabase } from "@/lib/review-database";
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getAvatarUrl } from "@/lib/avatar";
@@ -117,7 +117,7 @@ export const getUserReviews = Effect.fn("Reviews.getUserReviews")(function* (
     );
   }
 
-  const result: Record<string, UserReviewRecord> = Object.fromEntries(
+  const result: Record<string, UserReviewRecord> = EffectRecord.fromEntries(
     rows.map((row) => [
       row.itemSlug,
       {
@@ -257,7 +257,8 @@ export const getRatingCounts = Effect.fn("Reviews.getRatingCounts")(function* (
   );
   const counts: RatingCounts = emptyRatingCounts();
   for (const row of rows) {
-    if (row.rating >= 1 && row.rating <= 5) counts[row.rating - 1] = row.count;
+    if (EffectNumber.between(row.rating, { minimum: 1, maximum: 5 }))
+      counts[row.rating - 1] = row.count;
   }
   return counts;
 });
@@ -302,7 +303,10 @@ export const getPaginatedWrittenReviews = Effect.fn(
     { concurrency: 3 },
   );
   const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
-  const page = Math.min(requestedPage, Math.max(1, totalPages));
+  const page = EffectNumber.clamp(requestedPage, {
+    minimum: 1,
+    maximum: Math.max(1, totalPages),
+  });
   // A page past the end, after reviews were removed, shows the last page.
   const entries =
     page === requestedPage

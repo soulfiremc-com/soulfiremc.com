@@ -1,4 +1,4 @@
-import { Clock, Context, Schema, Effect } from "effect";
+import { Clock, Context, Schema, Effect, Record as EffectRecord } from "effect";
 import {
   emptyRatingCounts,
   emptyReviewSummary,
@@ -192,7 +192,7 @@ function emptyReviews(
   input: GetReviewsInput,
 ): GetReviewsResult {
   return {
-    summaries: Object.fromEntries(
+    summaries: EffectRecord.fromEntries(
       slugs.map((slug) => [slug, emptyReviewSummary()]),
     ),
     userReviews: {},

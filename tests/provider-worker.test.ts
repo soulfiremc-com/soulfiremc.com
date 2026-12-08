@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -49,8 +50,8 @@ void test(
             compatibilityDate: config.compatibilityDate,
             compatibilityFlags: config.compatibilityFlags,
             d1Databases: { DB: "provider-regression" },
-            bindings: Object.fromEntries(
-              Object.entries(config.env)
+            bindings: EffectRecord.fromEntries(
+              EffectRecord.toEntries(config.env)
                 .filter(([, value]) => value.type === "text")
                 .map(([key, value]) => [key, value.value ?? ""]),
             ),
@@ -143,7 +144,7 @@ void test(
               /<(script|style)\b[^>]*>[\s\S]*?<\/\1>/giu,
               "",
             );
-            for (const key of Object.keys(en)) {
+            for (const key of EffectRecord.keys(en)) {
               assert.ok(
                 !document.includes(key),
                 `${localizedPath}: unresolved visible message ${key}`,
@@ -160,7 +161,7 @@ void test(
               });
               for (const value of values) {
                 assert.ok(
-                  !Object.keys(en).some((key) => value.includes(key)),
+                  !EffectRecord.keys(en).some((key) => value.includes(key)),
                   `${localizedPath}: unresolved structured message ${value}`,
                 );
               }

@@ -9,7 +9,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth/minimal";
 import { jwt, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
-import { Effect } from "effect";
+import { Effect, Record as EffectRecord } from "effect";
 import { Miniflare } from "miniflare";
 import { db, dbSchema, reviewDb, runWithD1Database } from "../src/lib/db";
 import { user, verification } from "../src/lib/db/auth-schema";
@@ -448,12 +448,12 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
           const summaries = await runQuery(
             getReviewSummaries("account", slugs),
           );
-          assert.equal(Object.keys(summaries).length, 100);
+          assert.equal(EffectRecord.keys(summaries).length, 100);
           const last = defined(summaries[defined(slugs[99])]);
           assert.equal(last.reviewCount, 1);
           assert.equal(last.averageRating, 5);
           assert.equal(
-            Object.keys(
+            EffectRecord.keys(
               await runQuery(getUserReviews(userId, "account", slugs)),
             ).length,
             100,

@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { createElement } from "react";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -43,14 +44,14 @@ void test("all provider descriptions, offer details, badges and FAQs have transl
     }
   }
   for (const badge of [
-    ...Object.values(accountBadges),
-    ...Object.values(proxyBadges),
-    ...Object.values(CATEGORY_CONFIG),
+    ...EffectRecord.values(accountBadges),
+    ...EffectRecord.values(proxyBadges),
+    ...EffectRecord.values(CATEGORY_CONFIG),
   ]) {
     messages.add(badge.label);
     messages.add(badge.description);
   }
-  for (const items of Object.values(providerFaqs))
+  for (const items of EffectRecord.values(providerFaqs))
     for (const item of items) {
       messages.add(item.question);
       messages.add(item.answer);

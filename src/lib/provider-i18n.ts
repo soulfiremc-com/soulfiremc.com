@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { hrefPath, isProviderPath, localizePath, type Locale } from "./i18n";
 import { resolveMessage } from "./messages";
 
@@ -52,8 +53,8 @@ export function localizeProviderData<T>(data: T, locale: Locale): T {
   function visit(value: unknown, key = ""): unknown {
     if (Array.isArray(value)) return value.map((item) => visit(item));
     if (value && typeof value === "object")
-      return Object.fromEntries(
-        Object.entries(value).map(([childKey, child]) => [
+      return EffectRecord.fromEntries(
+        EffectRecord.toEntries(value).map(([childKey, child]) => [
           childKey,
           visit(child, childKey),
         ]),

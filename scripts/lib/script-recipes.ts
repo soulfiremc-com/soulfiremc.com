@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Record as EffectRecord } from "effect";
 import type { NodePort } from "./java-metadata";
 
 export type CatalogNode = {
@@ -81,7 +81,7 @@ export function validateRecipe(value: unknown, catalog: CatalogNode[]) {
   for (const node of recipe.nodes) {
     const definition = metadata.get(node.id);
     if (!definition) throw new Error(`Unknown node: ${node.id}`);
-    for (const [key, dataValue] of Object.entries(node.data)) {
+    for (const [key, dataValue] of EffectRecord.toEntries(node.data)) {
       const input = definition.inputs.find((port) => port.id === key);
       if (!input || input.type === "exec")
         throw new Error(`Unknown inline input ${node.id}:${key}`);
@@ -95,7 +95,8 @@ export function validateRecipe(value: unknown, catalog: CatalogNode[]) {
     for (const input of definition.inputs) {
       const connected = connections.has(`${node.id}:${input.id}`);
       const configured =
-        Object.hasOwn(node.data, input.id) || input.defaultValue !== undefined;
+        EffectRecord.has(node.data, input.id) ||
+        input.defaultValue !== undefined;
       if (input.required && !connected && !configured)
         throw new Error(`Missing required input ${node.id}:${input.id}`);
       if (input.type === "exec" && !definition.trigger && !connected)

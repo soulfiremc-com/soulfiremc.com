@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import latinExtendedFont from "@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2?inline";
 import cyrillicFont from "@fontsource-variable/geist/files/geist-cyrillic-wght-normal.woff2?inline";
 import type { ReactElement } from "react";
@@ -46,7 +47,7 @@ const embeddedLogos = import.meta.glob<string>(
 );
 
 const logosByPublicPath = new Map<string, string>(
-  Object.entries(embeddedLogos).map(([modulePath, dataUri]) => {
+  EffectRecord.toEntries(embeddedLogos).map(([modulePath, dataUri]) => {
     const publicPath = modulePath.replace(/^.*\/src\/assets/u, "");
     return [publicPath, dataUri];
   }),

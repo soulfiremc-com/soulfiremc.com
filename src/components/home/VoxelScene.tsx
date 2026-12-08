@@ -1,3 +1,4 @@
+import { Number as EffectNumber } from "effect";
 import {
   Bomb,
   CloudLightning,
@@ -126,8 +127,14 @@ export function VoxelScene() {
   useEffect(() => {
     function movePointer(event: PointerEvent) {
       rendererRef.current?.setPointer(
-        Math.max(-1, Math.min(1, (event.clientX / window.innerWidth) * 2 - 1)),
-        Math.max(-1, Math.min(1, (event.clientY / window.innerHeight) * 2 - 1)),
+        EffectNumber.clamp((event.clientX / window.innerWidth) * 2 - 1, {
+          minimum: -1,
+          maximum: 1,
+        }),
+        EffectNumber.clamp((event.clientY / window.innerHeight) * 2 - 1, {
+          minimum: -1,
+          maximum: 1,
+        }),
       );
     }
     function resetPointer() {

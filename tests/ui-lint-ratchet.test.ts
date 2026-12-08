@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -28,7 +29,7 @@ const root = join(import.meta.dirname, "..");
 
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value))
+    ? EffectRecord.fromEntries(EffectRecord.toEntries(value))
     : {};
 }
 
@@ -116,7 +117,7 @@ function measure() {
   const overrideFiles = list(config["overrides"])
     .map((override) => record(override))
     .filter((override) =>
-      Object.entries(record(override["rules"])).some(
+      EffectRecord.toEntries(record(override["rules"])).some(
         ([name, level]) => name.startsWith("shadcn/") && level === "off",
       ),
     )
@@ -138,8 +139,10 @@ function measure() {
 
 test("shadcn lint exceptions do not grow", () => {
   const actual = measure();
-  const problems = Object.entries(baseline).flatMap(([key, limit]) => {
-    const value = Object.entries(actual).find(([name]) => name === key)?.[1];
+  const problems = EffectRecord.toEntries(baseline).flatMap(([key, limit]) => {
+    const value = EffectRecord.toEntries(actual).find(
+      ([name]) => name === key,
+    )?.[1];
     if (value === undefined) return [`${key} has no measurement.`];
     if (value > limit) {
       return [

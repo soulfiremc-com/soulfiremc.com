@@ -1,5 +1,7 @@
 "use client";
 
+import { Number as EffectNumber } from "effect";
+
 import { useT, useLocale } from "@/lib/i18n-react";
 
 import { Star } from "lucide-react";
@@ -23,7 +25,7 @@ export function ReviewStars({
 }) {
   const t = useT();
   const locale = useLocale();
-  const rating = Math.max(0, Math.min(5, value));
+  const rating = EffectNumber.clamp(value, { minimum: 0, maximum: 5 });
   const label = t("reviews.outOf5Stars", {
     rating: value.toLocaleString(locale, {
       minimumFractionDigits: 1,
@@ -42,7 +44,10 @@ export function ReviewStars({
       {generateN(5).map((i) => {
         // Clip each star on its own so the gaps between stars do not shift
         // the partial fill.
-        const fill = Math.max(0, Math.min(1, rating - i + 1));
+        const fill = EffectNumber.clamp(rating - i + 1, {
+          minimum: 0,
+          maximum: 1,
+        });
         return (
           <span key={i} className="relative">
             <Star

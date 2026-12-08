@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import type { CaptureResult } from "posthog-js";
 
 // Password reset links carry a one-time `token`, and OAuth redirects carry a
@@ -22,8 +23,11 @@ function redactValue(value: unknown): unknown {
   if (value && typeof value === "object") {
     const prototype: unknown = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) return value;
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, redactValue(item)]),
+    return EffectRecord.fromEntries(
+      EffectRecord.toEntries(value).map(([key, item]) => [
+        key,
+        redactValue(item),
+      ]),
     );
   }
   return value;

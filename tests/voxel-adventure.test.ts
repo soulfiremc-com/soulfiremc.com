@@ -1,3 +1,4 @@
+import { Number as EffectNumber } from "effect";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { defined } from "./support/defined";
@@ -314,8 +315,10 @@ void test("rounds differ in pace, blast size, opening charges and camp position"
     const state = createSimulation(seed);
     const { mood, charges, nextStorm } = state.adventure;
     assert.deepEqual(createSimulation(seed).adventure, state.adventure);
-    assert.ok(mood.blast >= 0.7 && mood.blast <= 1.4);
-    assert.ok(mood.waveGap >= 0.5 && mood.waveGap <= 1.6);
+    assert.ok(EffectNumber.between(mood.blast, { minimum: 0.7, maximum: 1.4 }));
+    assert.ok(
+      EffectNumber.between(mood.waveGap, { minimum: 0.5, maximum: 1.6 }),
+    );
     assert.ok(mood.dusk < mood.dawn);
     assert.ok(charges.length <= 3);
     for (const placed of charges) {

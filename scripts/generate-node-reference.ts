@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { readFileSync, readdirSync, rmSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { sdkRepository, sdkRevision, sdkSource } from "./sdk-source";
@@ -26,7 +27,7 @@ if (registered.length === 0 || new Set(registered).size !== registered.length)
 const files = readdirSync(nodesDir, { recursive: true }).filter(
   (file): file is string => typeof file === "string" && file.endsWith(".java"),
 );
-const constants = Object.fromEntries(
+const constants = EffectRecord.fromEntries(
   [
     ...readFileSync(join(scriptDir, "StandardPorts.java"), "utf8").matchAll(
       /String (\w+) = ("[^"]+")/gu,
@@ -207,7 +208,7 @@ const folderTitles = {
   ".pl": "Dokumentacja węzłów",
   ".ru": "Справочник узлов",
 };
-for (const [suffix, title] of Object.entries(folderTitles)) {
+for (const [suffix, title] of EffectRecord.toEntries(folderTitles)) {
   docsOutput(
     join(outputDir, `meta${suffix}.json`),
     `${JSON.stringify({ title, defaultOpen: false, pages: metaPages }, null, 2)}\n`,

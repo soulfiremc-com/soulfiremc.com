@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 /** Keep local schema references readable without expanding recursive schemas forever. */
 export function referencedSchemas(
   contract: unknown,
@@ -25,14 +26,14 @@ export function referencedSchemas(
       const name = decodeURIComponent(reference.slice(21))
         .replaceAll("~1", "/")
         .replaceAll("~0", "~");
-      if (!Object.hasOwn(result, name)) {
-        if (!Object.hasOwn(schemas, name))
+      if (!EffectRecord.has(result, name)) {
+        if (!EffectRecord.has(schemas, name))
           throw new Error(`Missing OpenAPI schema: ${name}`);
         result[name] = schemas[name];
         visit(schemas[name]);
       }
     }
-    for (const item of Object.values(object)) visit(item);
+    for (const item of EffectRecord.values(object)) visit(item);
   }
   visit(contract);
   return result;

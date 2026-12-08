@@ -1,3 +1,4 @@
+import { Array as EffectArray, Number as EffectNumber } from "effect";
 import {
   createAdventure,
   decorateAdventure,
@@ -183,7 +184,7 @@ function random(internal: Internal) {
 }
 
 function clamp01(value: number) {
-  return Math.min(1, Math.max(0, value));
+  return EffectNumber.clamp(value, { minimum: 0, maximum: 1 });
 }
 
 function tileIndex(x: number, z: number) {
@@ -728,13 +729,15 @@ function threatsTo(
 function fleeStep(
   state: SimulationState,
   bot: SimulationBot,
-  threats: readonly Threat[],
+  threats: EffectArray.NonEmptyReadonlyArray<Threat>,
 ) {
   const margin = (x: number, z: number) =>
-    Math.min(
-      ...threats.map(
+    EffectArray.min(
+      EffectArray.map(
+        threats,
         (threat) => Math.hypot(threat.x - x, threat.z - z) - threat.radius,
       ),
+      EffectNumber.Order,
     );
   const here = state.tiles[indexOf(bot.x, bot.z)];
   let best = -1;
@@ -1289,7 +1292,7 @@ function updateBot(
       brain.timer += dt;
       if (brain.path.length === 0) {
         const threats = threatsTo(state, bot, genome, brain.nerve > 0, true);
-        if (threats.length === 0) {
+        if (!EffectArray.isReadonlyArrayNonEmpty(threats)) {
           decide(state, internal, bot);
           return;
         }

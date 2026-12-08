@@ -1,3 +1,5 @@
+import { Number as EffectNumber } from "effect";
+
 /**
  * Reads a number from a text field value and clamps it to a range. Empty or
  * partial input such as "" or "0." falls back instead of being rewritten,
@@ -10,5 +12,5 @@ export function parseCalculatorNumber(
   // oxlint-disable-next-line unicorn/prefer-number-coercion -- Number("") is 0, but empty or partial input must use the fallback
   const parsed = Number.parseFloat(value);
   if (!Number.isFinite(parsed)) return fallback;
-  return Math.min(max, Math.max(min, parsed));
+  return EffectNumber.clamp(parsed, { minimum: min, maximum: max });
 }

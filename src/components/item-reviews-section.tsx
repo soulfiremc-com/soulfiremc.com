@@ -1,5 +1,7 @@
 "use client";
 
+import { Number as EffectNumber } from "effect";
+
 import { useT, useLocale } from "@/lib/i18n-react";
 
 import { useCopyButton } from "fumadocs-ui/utils/use-copy-button";
@@ -147,7 +149,7 @@ function ReviewPageButton({
 function RatingBreakdown({ counts }: { counts: RatingCounts }) {
   const t = useT();
   const locale = useLocale();
-  const total = counts.reduce((sum, count) => sum + count, 0);
+  const total = EffectNumber.sumAll(counts);
   return (
     <ul className="flex flex-col gap-1.5">
       {[5, 4, 3, 2, 1].map((stars) => {

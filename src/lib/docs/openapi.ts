@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { referencedSchemas } from "./openapi-contract";
 import { createOpenAPI } from "fumadocs-openapi/server";
 import type { OpenAPIPageProps_Spec } from "fumadocs-openapi/ui";
@@ -228,14 +229,14 @@ function formatSectionContent({
     );
   }
 
-  const contentTypes = Object.keys(requestBody?.content ?? {});
+  const contentTypes = EffectRecord.keys(requestBody?.content ?? {});
   if (contentTypes.length > 0) {
     lines.push(
       `Request body: ${contentTypes.join(", ")}${requestBody?.required ? " (required)" : ""}`,
     );
   }
 
-  const responseEntries = Object.entries(responses ?? {});
+  const responseEntries = EffectRecord.toEntries(responses ?? {});
   if (responseEntries.length > 0) {
     lines.push(
       `Responses: ${responseEntries

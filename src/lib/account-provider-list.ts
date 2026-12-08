@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import {
   compareProviderPrices,
   isProviderPromoted,
@@ -61,15 +62,13 @@ export function countAccountFilterOptions(
   badges: FilterableBadge[],
 ): AccountFilterCounts {
   return {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries loses the key type of the counted categories and badges
-    categories: Object.fromEntries(
+    categories: EffectRecord.fromEntries(
       categories.map((option) => [
         option,
         filterAccountProviders(providers, option, badges).length,
       ]),
     ) as Record<Category, number>,
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries loses the key type of the counted categories and badges
-    badges: Object.fromEntries(
+    badges: EffectRecord.fromEntries(
       filterBadges.map((badge) => [
         badge,
         filterAccountProviders(providers, category, [

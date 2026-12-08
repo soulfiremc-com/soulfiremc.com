@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { defined } from "./support/defined";
-import { Deferred, Effect, Fiber } from "effect";
+import { Deferred, Effect, Fiber, Record as EffectRecord } from "effect";
 import { createElement } from "react";
 import { render } from "react-email";
 import { SHOPS } from "../src/lib/accounts-data";
@@ -58,7 +58,7 @@ await test("provider aggregation bounds concurrency and preserves each provider'
       assert.equal(maximum, 4);
       yield* Deferred.succeed(release, undefined);
       const results = yield* Fiber.join(fiber);
-      assert.equal(Object.keys(results).length, SHOPS.length);
+      assert.equal(EffectRecord.keys(results).length, SHOPS.length);
       for (const shop of SHOPS)
         assert.equal(
           defined(results[shop.slug]).stockByCategory?.["mfa-accounts"],

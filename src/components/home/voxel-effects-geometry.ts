@@ -1,3 +1,4 @@
+import { Number as EffectNumber } from "effect";
 import { mobKey, restPose, type Pose } from "./voxel-animation";
 import {
   Geometry,
@@ -31,7 +32,10 @@ function glowCube(
 }
 
 function soft(opacity: number) {
-  return { kind: KIND.soft, param: Math.max(0, Math.min(1, opacity)) };
+  return {
+    kind: KIND.soft,
+    param: EffectNumber.clamp(opacity, { minimum: 0, maximum: 1 }),
+  };
 }
 
 function mobGeometry(
@@ -156,7 +160,10 @@ function wildlife(
   heightAt: (x: number, z: number) => number,
 ) {
   const night = state.adventure.night;
-  const dark = Math.min(1, Math.max(0, (night - 0.3) / 0.3));
+  const dark = EffectNumber.clamp((night - 0.3) / 0.3, {
+    minimum: 0,
+    maximum: 1,
+  });
   const day = state.adventure.storm > 0 ? 0 : 1 - Math.min(1, night / 0.3);
   for (let index = 0; index < 12; index++) {
     const angle = tileNoise(index, 1, 11) * Math.PI * 2;

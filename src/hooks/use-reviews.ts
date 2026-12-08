@@ -1,5 +1,7 @@
 "use client";
 
+import { Record as EffectRecord } from "effect";
+
 import {
   useMutation,
   useMutationState,
@@ -42,7 +44,7 @@ function withEmptySummaries(
   slugs: string[],
   summaries?: Record<string, ReviewSummary>,
 ) {
-  return Object.fromEntries(
+  return EffectRecord.fromEntries(
     slugs.map((slug) => [slug, summaries?.[slug] ?? emptyReviewSummary()]),
   );
 }
@@ -127,7 +129,7 @@ export function useReviews(
     select: selectReviewMutationSlug,
   });
   const pendingBySlug = useMemo<Record<string, boolean>>(
-    () => Object.fromEntries(pendingSlugs.map((slug) => [slug, true])),
+    () => EffectRecord.fromEntries(pendingSlugs.map((slug) => [slug, true])),
     [pendingSlugs],
   );
 
