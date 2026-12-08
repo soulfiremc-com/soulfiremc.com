@@ -124,7 +124,7 @@ export function reviewMutationOptions({
             Effect.succeed({ error: "verification" } as const),
           ),
           // Keep the original transport failure at the React Query boundary.
-          Effect.mapError((error) => error.cause),
+          Effect.catch((error) => Effect.die(error.cause)),
         ),
       ),
     onSuccess: (result) =>
@@ -136,7 +136,7 @@ export function reviewMutationOptions({
               }),
             )
           : Effect.void
-        ).pipe(Effect.mapError((error) => error.cause)),
+        ).pipe(Effect.catch((error) => Effect.die(error.cause))),
       ),
   });
 }
