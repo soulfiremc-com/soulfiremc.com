@@ -31,6 +31,17 @@ After making changes, run `bun run check` and fix all errors.
 - Compose existing shadcn/ui components before writing custom primitives. Use `Field`, `InputGroup`, and `Item` where appropriate.
 - Fix application consumers before changing `components/ui`. Change a shared primitive only for a demonstrated component defect.
 
+## UI lint policy
+
+`@shadcn/lint` enforces these rules through `.oxlintrc.json`. `tests/ui-lint-ratchet.test.ts` stops its exception lists from growing.
+
+- Prefer component variants and props over `className` restyles. When several call sites restyle a component the same way, add a variant in `src/components/ui`.
+- `shadcn/no-restyle` contracts allow `layout` plus specific classes. Do not allow whole categories such as `spacing`, `color`, `typography`, or `shape`.
+- Do not use arbitrary variants (`[&_svg]:...`) or the important modifier (`!`) on components. They fight the primitive's own styles.
+- Use theme tokens instead of raw palette colors or arbitrary values. Add a token to `src/style.css` when a value repeats.
+- Every lint exception needs a reason comment, including `oxlint-disable` lines and per-file overrides.
+- When you remove an exception, lower the matching number in the ratchet test.
+
 ## Design skills
 
 - For visual design work, use `frontend-design`.

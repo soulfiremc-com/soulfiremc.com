@@ -9,6 +9,13 @@ const toggleVariants = cva(
       variant: {
         default: "bg-transparent",
         outline: "border border-input bg-transparent hover:bg-muted",
+        // Round filter chip. Pressed chips switch to the primary color.
+        chip: "bg-muted text-muted-foreground hover:bg-muted/80 data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:ring-2 data-pressed:ring-primary data-pressed:ring-offset-2 data-pressed:ring-offset-background",
+        // Round filter chip. Callers pass the pressed tint as className.
+        "chip-tinted":
+          "bg-muted text-muted-foreground not-data-pressed:hover:bg-muted/80 data-pressed:ring-2 data-pressed:ring-current data-pressed:ring-offset-2 data-pressed:ring-offset-background",
+        // Round rating button. Pressed icons fill in.
+        rating: "rounded-full bg-transparent data-pressed:[&_svg]:fill-current",
       },
       size: {
         default:
@@ -17,6 +24,12 @@ const toggleVariants = cva(
         lg: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
       },
     },
+    compoundVariants: [
+      {
+        variant: ["chip", "chip-tinted"],
+        className: "rounded-full px-3 py-1.5 text-xs",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",

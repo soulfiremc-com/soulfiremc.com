@@ -126,7 +126,7 @@ function FeedbackForm({ url }: { url: string }) {
           <ToggleGroupItem
             value="good"
             disabled={previous !== null}
-            className="rounded-full data-pressed:[&_svg]:fill-current"
+            variant="rating"
           >
             <ThumbsUp data-icon="inline-start" />
             {t("common.good")}
@@ -134,7 +134,7 @@ function FeedbackForm({ url }: { url: string }) {
           <ToggleGroupItem
             value="bad"
             disabled={previous !== null}
-            className="rounded-full data-pressed:[&_svg]:fill-current"
+            variant="rating"
           >
             <ThumbsDown data-icon="inline-start" />
             {t("common.bad")}

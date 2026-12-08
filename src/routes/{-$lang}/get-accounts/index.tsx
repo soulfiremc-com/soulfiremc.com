@@ -623,7 +623,7 @@ function MainContent() {
                 value={cat}
                 size="sm"
                 disabled={count === 0 && !isActive}
-                className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/80 data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:ring-2 data-pressed:ring-primary data-pressed:ring-offset-2 data-pressed:ring-offset-background"
+                variant="chip"
               >
                 {t(config.label)}
                 <FilterOptionCount count={count} />
@@ -664,15 +664,12 @@ function MainContent() {
                 value={badge}
                 size="sm"
                 disabled={count === 0 && !isActive}
-                className={cn(
-                  "rounded-full px-3 py-1.5 text-xs",
+                variant="chip-tinted"
+                className={
                   isActive
-                    ? cn(
-                        config.className /* oxlint-disable-line shadcn/require-static-classes -- Classes come from a finite provider or badge theme map. */,
-                        "ring-2 ring-current ring-offset-2 ring-offset-background",
-                      )
-                    : "bg-muted text-muted-foreground hover:bg-muted/80",
-                )}
+                    ? config.className /* oxlint-disable-line shadcn/require-static-classes -- Classes come from a finite provider or badge theme map. */
+                    : undefined
+                }
               >
                 {t(config.label)}
                 <FilterOptionCount count={count} />
@@ -707,7 +704,7 @@ function MainContent() {
                 key={option}
                 value={option}
                 size="sm"
-                className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/80 data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:ring-2 data-pressed:ring-primary data-pressed:ring-offset-2 data-pressed:ring-offset-background"
+                variant="chip"
               >
                 {config.icon}
                 {t(config.label)}
