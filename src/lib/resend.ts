@@ -78,7 +78,7 @@ async function submitToResend(
     );
     return { error: null };
   } catch (error) {
-    if (error instanceof ExternalRequestError && error.reason === "status") {
+    if (Schema.is(ExternalRequestError)(error) && error.reason === "status") {
       return { error };
     }
     throw error;

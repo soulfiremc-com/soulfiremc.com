@@ -41,7 +41,7 @@ function request(
   const method = init?.method?.toUpperCase() ?? "GET";
   const canRetry = method === "GET" || method === "HEAD";
   const failure = (cause: unknown) =>
-    cause instanceof ExternalRequestError
+    Schema.is(ExternalRequestError)(cause)
       ? cause
       : ExternalRequestError.make({
           url,
@@ -144,7 +144,7 @@ export function requestJson<A>(
   return request(url, true, options).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(schema))),
     Effect.mapError((cause) =>
-      cause instanceof ExternalRequestError
+      Schema.is(ExternalRequestError)(cause)
         ? cause
         : ExternalRequestError.make({
             url,

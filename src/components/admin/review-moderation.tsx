@@ -187,7 +187,7 @@ export function ReviewModeration() {
       }
     },
     onError: (error) => {
-      if (error instanceof ModerationStaleError) {
+      if (Schema.is(ModerationStaleError)(error)) {
         toast.error(t("admin.reviews.stale.title"), {
           description: t("admin.reviews.stale.description"),
         });
@@ -199,7 +199,7 @@ export function ReviewModeration() {
       // Request and validation errors are not useful to show as raw text.
       toast.error(t("admin.reviews.moderateFailed"), {
         description: t(
-          error instanceof ModerationAccessError
+          Schema.is(ModerationAccessError)(error)
             ? "admin.reviews.noAdminAccess"
             : "reviews.errors.connectionDescription",
         ),
