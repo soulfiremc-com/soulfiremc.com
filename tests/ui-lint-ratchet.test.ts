@@ -7,14 +7,21 @@ import { test } from "node:test";
 // matching number here. See AGENTS.md, UI lint policy.
 const baseline = {
   overrideFiles: 1,
-  contractClasses: 73,
-  contractCategories: 8,
+  contractClasses: 36,
+  contractCategories: 0,
   arbitraryValueAllows: 3,
   rawColorAllows: 25,
   disableComments: 17,
 };
 
-const categories = new Set(["spacing", "typography", "color", "shape"]);
+const categories = new Set([
+  "color",
+  "typography",
+  "spacing",
+  "shape",
+  "effects",
+  "motion",
+]);
 const root = join(import.meta.dirname, "..");
 
 function record(value: unknown): Record<string, unknown> {

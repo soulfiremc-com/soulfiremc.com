@@ -207,8 +207,8 @@ function ProxyProviderPageContent({
           </Link>
         }
         nativeButton={false}
-        variant="ghost"
-        className="self-start text-muted-foreground"
+        variant="muted"
+        className="self-start"
       />
     </main>
   );

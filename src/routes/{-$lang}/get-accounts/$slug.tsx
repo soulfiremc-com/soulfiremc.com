@@ -98,10 +98,7 @@ function DiscordMemberBadge({
 
   if (!info?.approximate_member_count) {
     return (
-      <UiBadge
-        variant="outline"
-        className="border-transparent bg-discord/10 text-discord"
-      >
+      <UiBadge variant="discord">
         <Users />
         {t("providers.accounts.unknown")}
       </UiBadge>
@@ -112,11 +109,11 @@ function DiscordMemberBadge({
     <ProviderInfoPopover
       trigger={
         <UiBadge
-          variant="outline"
+          variant="discord"
           aria-label={t("providers.accounts.members", {
             count: info.approximate_member_count.toLocaleString(locale),
           })}
-          className="cursor-help border-transparent bg-discord/10 text-discord"
+          className="cursor-help"
         >
           <Users />
           {new Intl.NumberFormat(locale, {
@@ -302,9 +299,9 @@ function ProviderBadge({
     <ProviderInfoPopover
       trigger={
         <UiBadge
-          variant="outline"
+          variant="soft"
           className={cn(
-            "cursor-help border-transparent",
+            "cursor-help",
             /* oxlint-disable shadcn/require-static-classes -- Classes come from a finite provider or badge theme map. */
             classNameOverride ?? config.className,
             /* oxlint-enable shadcn/require-static-classes */
@@ -763,8 +760,8 @@ function AccountDetailPage() {
             </Link>
           }
           nativeButton={false}
-          variant="ghost"
-          className="self-start text-muted-foreground"
+          variant="muted"
+          className="self-start"
         />
       </main>
     </SiteShell>

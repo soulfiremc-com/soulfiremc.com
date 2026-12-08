@@ -32,13 +32,7 @@ export function ReviewSummaryBadge({
 
   if (status === "unavailable") {
     return (
-      <Badge
-        variant="outline"
-        className={cn(
-          "h-auto gap-2 border-dashed px-3 py-1.5 text-sm text-muted-foreground",
-          className,
-        )}
-      >
+      <Badge variant="dashed" size="lg" className={className}>
         <TriangleAlert className="size-3.5" />
         {t("reviews.ratingsUnavailable")}
       </Badge>
@@ -47,13 +41,7 @@ export function ReviewSummaryBadge({
 
   if (summary.reviewCount === 0 || summary.averageRating === null) {
     return (
-      <Badge
-        variant="outline"
-        className={cn(
-          "h-auto gap-2 border-dashed px-3 py-1.5 text-sm text-muted-foreground",
-          className,
-        )}
-      >
+      <Badge variant="dashed" size="lg" className={className}>
         <MessageSquareText className="size-3.5" />
         {t("reviews.noRatingsYet")}
       </Badge>
@@ -79,10 +67,8 @@ export function ReviewSummaryBadge({
         ) : undefined
       }
       variant="outline"
-      className={cn(
-        "h-auto gap-2 bg-background/80 px-3 py-1.5 text-sm shadow-sm",
-        className,
-      )}
+      size="lg"
+      className={cn("bg-background/80 shadow-sm", className)}
     >
       <ReviewStars value={summary.averageRating} size="md" />
       <span className="font-semibold tabular-nums">{averageRating}</span>

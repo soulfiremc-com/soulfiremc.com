@@ -61,9 +61,9 @@ export function ProxyProviderBadge({ badge }: { badge: Badge }) {
     <ProviderInfoPopover
       trigger={
         <UiBadge
-          variant="outline"
+          variant="soft"
           className={cn(
-            "cursor-help border-transparent",
+            "cursor-help",
             config.className /* oxlint-disable-line shadcn/require-static-classes -- Classes come from a finite provider or badge theme map. */,
           )}
         >

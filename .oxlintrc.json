@@ -242,57 +242,17 @@
             "allow": ["layout", "text-muted-foreground"]
           },
           {
-            "pattern": "^AnimatedShinyText$",
-            "allow": ["layout", "font-semibold", "text-sm"]
-          },
-          {
             "pattern": "^Badge$",
-            "allow": [
-              "layout",
-              "bg-background/80",
-              "bg-discord/10",
-              "bg-primary/10",
-              "border-dashed",
-              "border-transparent",
-              "gap-2",
-              "px-3",
-              "py-1.5",
-              "shadow-sm",
-              "text-discord",
-              "text-discord/50",
-              "text-muted-foreground",
-              "text-primary",
-              "text-sm"
-            ]
+            "allow": ["layout", "bg-background/80", "shadow-sm", "text-sm"]
           },
           {
             "pattern": "^Button$",
             "allow": [
               "layout",
-              "backdrop-blur-sm",
-              "bg-background/80",
-              "bg-black/65",
-              "bg-white",
-              "border",
-              "border-2",
-              "border-white/10",
-              "font-semibold",
-              "gap-2",
-              "hover:bg-black/80",
               "hover:bg-offer/10",
-              "hover:bg-zinc-200",
               "hover:text-foreground",
-              "hover:text-white",
               "px-2",
-              "px-8",
-              "rounded-full",
-              "shadow-none",
-              "sm:text-sm",
-              "text-lg",
-              "text-muted-foreground",
-              "text-white",
-              "text-xs",
-              "text-zinc-950"
+              "text-xs"
             ]
           },
           {
@@ -304,83 +264,34 @@
               "gap-4",
               "gap-5",
               "hover:shadow-lg",
-              "p-5",
               "p-6",
-              "px-6",
-              "py-5",
               "ring-2",
-              "shadow-lg",
               "transition-all"
             ]
           },
           {
             "pattern": "^CardContent$",
-            "allow": ["layout", "spacing"]
+            "allow": ["layout", "gap-3", "gap-4", "gap-5"]
           },
-          {
-            "pattern": "^CardDescription$",
-            "allow": ["layout", "typography"]
-          },
-          {
-            "pattern": "^CardFooter$",
-            "allow": ["layout", "spacing"]
-          },
-          {
-            "pattern": "^CardHeader$",
-            "allow": ["layout", "spacing"]
-          },
+          { "pattern": "^CardFooter$", "allow": ["layout", "gap-2", "gap-3"] },
+          { "pattern": "^CardHeader$", "allow": ["layout", "gap-3"] },
           {
             "pattern": "^CardTitle$",
-            "allow": ["layout", "spacing", "typography", "motion", "color"]
-          },
-          {
-            "pattern": "^CredenzaTitle$",
-            "allow": ["layout", "gap-2"]
-          },
-          {
-            "pattern": "^DialogContent$",
             "allow": [
               "layout",
-              "bg-black/90",
-              "border-white/10",
-              "gap-0",
-              "p-2",
-              "shadow-2xl",
-              "sm:p-4"
+              "gap-2",
+              "group-hover:text-primary",
+              "sm:text-2xl",
+              "text-base",
+              "text-xl",
+              "transition-colors",
+              "truncate"
             ]
           },
-          {
-            "pattern": "^Empty$",
-            "allow": ["layout", "border"]
-          },
-          {
-            "pattern": "^HoverCardContent$",
-            "allow": ["layout", "typography"]
-          },
-          {
-            "pattern": "^Input$",
-            "allow": ["layout", "bg-fd-background"]
-          },
-          {
-            "pattern": "^NativeSelect$",
-            "allow": ["layout", "bg-fd-background"]
-          },
-          {
-            "pattern": "^PaginationNext$",
-            "allow": ["layout", "opacity-50"]
-          },
-          {
-            "pattern": "^PaginationPrevious$",
-            "allow": ["layout", "opacity-50"]
-          },
-          {
-            "pattern": "^RetroGrid$",
-            "allow": ["layout", "opacity-30"]
-          },
-          {
-            "pattern": "^Skeleton$",
-            "allow": ["layout", "rounded-full", "rounded-lg", "rounded-xl"]
-          },
+          { "pattern": "^CredenzaTitle$", "allow": ["layout", "gap-2"] },
+          { "pattern": "^Empty$", "allow": ["layout", "border"] },
+          { "pattern": "^Input$", "allow": ["layout", "bg-fd-background"] },
+          { "pattern": "^Skeleton$", "allow": ["layout", "rounded-full"] },
           {
             "pattern": "^Textarea$",
             "allow": [
@@ -389,10 +300,6 @@
               "placeholder:text-fd-muted-foreground",
               "text-fd-secondary-foreground"
             ]
-          },
-          {
-            "pattern": "^ToggleGroupItem$",
-            "allow": ["layout"]
           }
         ]
       }

@@ -310,10 +310,10 @@ function MainContent() {
           {hasActiveFilters && (
             <Button
               type="button"
-              variant="ghost"
+              variant="muted"
               size="sm"
               onClick={clearFilters}
-              className="ml-auto h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="ml-auto h-7 px-2 text-xs hover:text-foreground"
             >
               {t("providers.accounts.clear")}
             </Button>

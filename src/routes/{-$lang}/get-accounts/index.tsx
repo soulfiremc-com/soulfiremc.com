@@ -97,10 +97,7 @@ import { isOneOf } from "@/lib/is-one-of";
 function UnknownDiscordMemberBadge() {
   const t = useT();
   return (
-    <UiBadge
-      variant="outline"
-      className="border-transparent bg-discord/10 text-discord"
-    >
+    <UiBadge variant="discord">
       <Users />
       {t("providers.accounts.unknown")}
     </UiBadge>
@@ -123,11 +120,11 @@ function DiscordMemberBadge({ providerSlug }: { providerSlug: string }) {
     <ProviderInfoPopover
       trigger={
         <UiBadge
-          variant="outline"
+          variant="discord"
           aria-label={t("providers.accounts.members", {
             count: info.approximate_member_count.toLocaleString(locale),
           })}
-          className="cursor-help border-transparent bg-discord/10 text-discord"
+          className="cursor-help"
         >
           <Users />
           {new Intl.NumberFormat(locale, {
@@ -216,9 +213,9 @@ function ProviderBadge({
     <ProviderInfoPopover
       trigger={
         <UiBadge
-          variant="outline"
+          variant="soft"
           className={cn(
-            "cursor-help border-transparent",
+            "cursor-help",
             /* oxlint-disable shadcn/require-static-classes -- Classes come from a finite provider or badge theme map. */
             classNameOverride ?? config.className,
             /* oxlint-enable shadcn/require-static-classes */
@@ -316,9 +313,9 @@ const ProviderCard = memo(function ProviderCard({
                 <ProviderInfoPopover
                   trigger={
                     <UiBadge
-                      variant="outline"
+                      variant="soft"
                       className={cn(
-                        "cursor-help border-transparent bg-primary/10 text-sm text-primary",
+                        "cursor-help text-sm",
                         theme?.price /* oxlint-disable-line shadcn/require-static-classes -- Classes come from a finite provider or badge theme map. */,
                       )}
                     >
@@ -339,9 +336,9 @@ const ProviderCard = memo(function ProviderCard({
                 </ProviderInfoPopover>
               ) : (
                 <UiBadge
-                  variant="outline"
+                  variant="soft"
                   className={cn(
-                    "border-transparent bg-primary/10 text-sm text-primary",
+                    "text-sm",
                     theme?.price /* oxlint-disable-line shadcn/require-static-classes -- Classes come from a finite provider or badge theme map. */,
                   )}
                 >
@@ -584,10 +581,10 @@ function MainContent() {
           {hasActiveFilters && (
             <Button
               type="button"
-              variant="ghost"
+              variant="muted"
               size="sm"
               onClick={clearFilters}
-              className="ml-auto h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="ml-auto h-7 px-2 text-xs hover:text-foreground"
             >
               {t("providers.accounts.clear")}
             </Button>

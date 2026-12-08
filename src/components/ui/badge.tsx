@@ -18,10 +18,20 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // Tinted label. Callers may pass another tint as className.
+        soft: "bg-primary/10 text-primary",
+        discord: "bg-discord/10 text-discord",
+        // Placeholder for a missing value, such as no ratings yet.
+        dashed: "border-dashed border-border text-muted-foreground",
+      },
+      size: {
+        default: "",
+        lg: "h-auto gap-2 px-3 py-1.5 text-sm",
       },
     },
     defaultVariants: {
       variant: "default",
+      size: "default",
     },
   },
 );
@@ -29,6 +39,7 @@ const badgeVariants = cva(
 function Badge({
   className,
   variant = "default",
+  size = "default",
   render,
   ...props
 }: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
@@ -36,7 +47,7 @@ function Badge({
     defaultTagName: "span",
     props: mergeProps<"span">(
       {
-        className: cn(badgeVariants({ variant }), className),
+        className: cn(badgeVariants({ variant, size }), className),
       },
       props,
     ),

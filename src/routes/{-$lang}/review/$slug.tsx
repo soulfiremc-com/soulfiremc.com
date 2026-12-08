@@ -133,7 +133,7 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
     },
   });
 
-  const listingLink = (label: string, variant: "default" | "ghost") => (
+  const listingLink = (label: string, variant: "default" | "muted") => (
     <Button
       render={
         <Link
@@ -151,9 +151,7 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
       }
       nativeButton={false}
       variant={variant}
-      className={
-        variant === "ghost" ? "self-start text-muted-foreground" : undefined
-      }
+      className={variant === "muted" ? "self-start" : undefined}
     />
   );
 
@@ -286,7 +284,7 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
       {body}
       {saved
         ? null
-        : listingLink(t("reviews.page.viewListing", { name }), "ghost")}
+        : listingLink(t("reviews.page.viewListing", { name }), "muted")}
       <SignInRequiredCredenza
         open={showSignInPrompt}
         onOpenChange={setShowSignInPrompt}

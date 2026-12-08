@@ -35,10 +35,10 @@ export function CouponCode({
       </div>
       <Button
         type="button"
-        variant="ghost"
+        variant="muted"
         size="icon"
         onClick={handleCopy}
-        className="text-muted-foreground hover:bg-offer/10"
+        className="hover:bg-offer/10"
         aria-label={t("offers.copyCouponCode")}
       >
         {copied ? <Check className="text-success" /> : <Copy />}
