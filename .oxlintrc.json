@@ -433,8 +433,6 @@
     "typescript/strict-boolean-expressions": "off",
     "unicorn/no-useless-undefined": "off",
     "typescript/consistent-type-definitions": ["error", "type"],
-    "effecttsgo/missing-pipeable-signature": "off",
-    "effecttsgo/strict-boolean-expressions": "off",
 
     // Style rules promoted to errors.
     "eslint/default-param-last": "error",
@@ -613,9 +611,6 @@
     "better-tailwindcss/no-conflicting-classes": "error",
     "better-tailwindcss/no-deprecated-classes": "error",
     "better-tailwindcss/no-duplicate-classes": "error",
-    "jsx-a11y/alt-text": "error",
-    "jsx-a11y/anchor-has-content": "error",
-    "jsx-a11y/prefer-tag-over-role": "error",
     "react-hooks/exhaustive-deps": "error",
     "shadcn/no-inline-styles": "error",
     "shadcn/require-static-classes": "error",
