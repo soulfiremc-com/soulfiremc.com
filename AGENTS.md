@@ -41,6 +41,7 @@ After making changes, run `bun run check` and fix all errors.
 - Use theme tokens instead of raw palette colors or arbitrary values. Add a token to `src/style.css` when a value repeats.
 - Every lint exception needs a reason comment, including `oxlint-disable` lines and per-file overrides.
 - When you remove an exception, lower the matching number in the ratchet test.
+- The ratchet test also counts arbitrary values and raw palette colors inside CSS `@apply`, which the lint rules cannot see.
 
 ## Design skills
 

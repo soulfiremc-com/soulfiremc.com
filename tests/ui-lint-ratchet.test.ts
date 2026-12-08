@@ -12,6 +12,8 @@ const baseline = {
   arbitraryValueAllows: 0,
   rawColorAllows: 1,
   disableComments: 17,
+  applyArbitraryValues: 0,
+  applyRawColors: 0,
 };
 
 const categories = new Set([
@@ -65,6 +67,45 @@ function countDisableComments(directory: string): number {
   return count;
 }
 
+// The shadcn rules cannot see classes inside CSS `@apply`, so count those here.
+const palette =
+  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+const rawColor = new RegExp(
+  `^-?[a-z-]+-(?:(?:${palette})-\\d+|black|white|\\[(?:#|rgba?\\(|hsla?\\(|oklch\\(|oklab\\(|color\\()[^\\]]*\\])(?:/\\S+)?$`,
+  "u",
+);
+
+// Drops variants such as `hover:` and the important modifier.
+function utility(token: string): string {
+  let depth = 0;
+  let start = 0;
+  for (const [index, char] of Array.from(token).entries()) {
+    if (char === "[" || char === "(") depth += 1;
+    else if (char === "]" || char === ")") depth -= 1;
+    else if (char === ":" && depth === 0) start = index + 1;
+  }
+  return token.slice(start).replaceAll(/^!|!$/gu, "");
+}
+
+function measureApply(css: string) {
+  const classes = Array.from(css.matchAll(/@apply\s+([^;}]+)/gu))
+    .flatMap((match) => (match[1] ?? "").trim().split(/\s+/u))
+    .filter((token) => token !== "!important");
+  return {
+    applyArbitraryValues: classes.filter((token) => token.includes("[")).length,
+    applyRawColors: classes.filter((token) => rawColor.test(utility(token)))
+      .length,
+  };
+}
+
+function readCss(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return readCss(path);
+    return entry.name.endsWith(".css") ? [readFileSync(path, "utf8")] : [];
+  });
+}
+
 function measure() {
   const config = readConfig();
   const rules = record(config["rules"]);
@@ -91,6 +132,7 @@ function measure() {
     rawColorAllows: strings(ruleOptions(rules, "shadcn/no-raw-colors")["allow"])
       .length,
     disableComments: countDisableComments(join(root, "src")),
+    ...measureApply(readCss(join(root, "src")).join("\n")),
   };
 }
 
@@ -127,4 +169,14 @@ test("no-restyle denies arbitrary variants and important everywhere", () => {
   for (const contract of list(options["contracts"])) {
     assert.equal(record(contract)["deny"], undefined);
   }
+});
+
+test("@apply counts arbitrary values and raw palette colors", () => {
+  assert.deepEqual(
+    measureApply(`
+      .ok { @apply bg-background text-foreground outline-ring/50; }
+      .bad { @apply p-[3px] text-gray-500 hover:bg-red-500/40 bg-[#fff] text-white!; }
+    `),
+    { applyArbitraryValues: 2, applyRawColors: 4 },
+  );
 });
