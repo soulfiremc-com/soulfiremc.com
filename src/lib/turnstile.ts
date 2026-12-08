@@ -5,6 +5,9 @@ import { requestJson } from "@/lib/backend-http";
 const TURNSTILE_SITEVERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
+// oxlint-disable-next-line effecttsgo/unstable-api-usage -- Effect v4 builds secure random sources through this module.
+const webCryptoRandom = SecureRandom.make(SecureRandom.randomBytesUnsafe);
+
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 export const REVIEW_TURNSTILE_ACTION = "review";
@@ -135,5 +138,5 @@ export const validateTurnstileTokenEffect = Effect.fn("validateTurnstileToken")(
     return undefined;
   },
   // oxlint-disable-next-line effecttsgo/unstable-api-usage -- Supply the Web Crypto implementation for secure UUIDs.
-  Effect.provide(SecureRandom.layerWebCrypto),
+  Effect.provideService(SecureRandom.SecureRandom, webCryptoRandom),
 );

@@ -76,7 +76,6 @@
       { "drizzleObjectName": ["db", "reviewDb", "reviewsDb"] }
     ],
     "effecttsgo/any-unknown-in-error-context": "off",
-    "effecttsgo/strict-effect-provide": "off",
     "effecttsgo/unsafe-effect-type-assertion": "error",
     "eslint/eqeqeq": [
       "error",
@@ -671,7 +670,8 @@
     "unicorn/prefer-modern-dom-apis": "error",
     "unicorn/prefer-modern-math-apis": "error",
     "unicorn/prefer-number-properties": "error",
-    "unicorn/relative-url-style": "error"
+    "unicorn/relative-url-style": "error",
+    "effecttsgo/strict-effect-provide": "error"
   },
   "overrides": [
     {
@@ -820,6 +820,13 @@
       "files": ["src/lib/auth.ts"],
       "rules": {
         "effecttsgo/global-random": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        // Each test runs its own Effect program, so providing layers there is an entry point.
+        "effecttsgo/strict-effect-provide": "off"
       }
     }
   ],
