@@ -302,6 +302,10 @@
     "typescript/strict-boolean-expressions": "off",
     "unicorn/no-useless-undefined": "off",
     "typescript/consistent-type-definitions": ["error", "type"],
+    "typescript/dot-notation": [
+      "error",
+      { "allowIndexSignaturePropertyAccess": true }
+    ],
 
     // Style rules promoted to errors.
     "eslint/default-param-last": "error",
