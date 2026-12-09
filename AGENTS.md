@@ -107,3 +107,10 @@ The shared HTTP helper owns headers, response readers, deadlines, and late-respo
 Do not acquire a network wait through an interruption-masked resource acquisition.
 Email callbacks compose `authNotificationEffects` with `WebsiteMailer`. Finish each submitted email call before returning from cancellation.
 Never add automatic retries to email, writes, or authorization-code exchange.
+
+## Analytics consent
+
+- Ask for consent only for tracking that stores an identifier in the visitor's browser, such as a cookie, local storage, or session storage.
+- Load cookieless analytics, such as Ahrefs Web Analytics and Cloudflare Web Analytics, on every page for every visitor. Do not put them behind the consent banner or leave them off some pages.
+- Keep tracking that stores an identifier, such as PostHog with persistence, behind consent. When the visitor declines, stop it and delete what it stored.
+- Keep the privacy policy, cookie policy, and consent banner text in line with this rule.
