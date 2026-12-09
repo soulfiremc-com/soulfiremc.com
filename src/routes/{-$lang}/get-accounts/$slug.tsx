@@ -717,7 +717,7 @@ function AccountDetailPage() {
                     {resolveMessage(locale, provider.price)}
                   </span>
                   {provider.priceDetails ? (
-                    <span className="text-sm text-muted-foreground underline-offset-4 group-hover/price:text-foreground group-hover/price:underline">
+                    <span className="text-sm text-muted-foreground transition-colors group-hover/price:text-foreground">
                       {t(provider.priceDetails)}
                     </span>
                   ) : null}
