@@ -16,7 +16,7 @@ function PrivacyPolicy() {
     <main className="mx-auto prose w-full max-w-3xl px-4 py-12">
       <h1>Privacy Policy</h1>
       <p>
-        <strong>Last updated:</strong> November 23, 2026
+        <strong>Last updated:</strong> December 9, 2026
       </p>
 
       <p>
@@ -109,6 +109,12 @@ function PrivacyPolicy() {
           <strong>Device and usage information</strong> &mdash; collected via
           analytics cookies (see our{" "}
           <Link to="/cookie-policy">Cookie Policy</Link>)
+        </li>
+        <li>
+          <strong>Partner link clicks</strong> &mdash; when you click a link to
+          a shop, proxy provider, or sponsor, we add one to a daily total for
+          that link and its place on the page. We store only the total, with no
+          IP address, browser details, cookies, or visitor ID.
         </li>
       </ul>
 

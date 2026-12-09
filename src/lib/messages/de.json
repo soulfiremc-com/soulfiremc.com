@@ -1053,5 +1053,13 @@
   "reviews.page.thanksTitle": "Danke für deine Bewertung",
   "reviews.page.viewListing": "{name} auf SoulFire ansehen",
   "reviews.page.seeAllReviews": "Alle Bewertungen ansehen",
-  "reviews.page.signInHint": "Schreib zuerst deine Bewertung. Beim Absenden meldest du dich an."
+  "reviews.page.signInHint": "Schreib zuerst deine Bewertung. Beim Absenden meldest du dich an.",
+  "admin.outboundClicks.tab": "Partnerklicks",
+  "admin.outboundClicks.title": "Klicks auf Partnerlinks",
+  "admin.outboundClicks.description": "Klicks auf Shop-, Proxy- und Sponsorlinks in den letzten 30 Tagen. Die Website speichert nur Tagessummen, ohne Besucherdaten.",
+  "admin.outboundClicks.empty": "In den letzten 30 Tagen wurden keine Klicks auf Partnerlinks gezählt.",
+  "admin.outboundClicks.loadFailed": "Klicks auf Partnerlinks konnten nicht geladen werden",
+  "admin.outboundClicks.partner": "Partner",
+  "admin.outboundClicks.placement": "Platzierung",
+  "admin.outboundClicks.clicks": "Klicks"
 }

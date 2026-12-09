@@ -1062,5 +1062,13 @@
   "reviews.page.thanksTitle": "Thanks for your review",
   "reviews.page.viewListing": "View {name} on SoulFire",
   "reviews.page.seeAllReviews": "See all reviews",
-  "reviews.page.signInHint": "Write your review first. You sign in when you submit it."
+  "reviews.page.signInHint": "Write your review first. You sign in when you submit it.",
+  "admin.outboundClicks.tab": "Partner clicks",
+  "admin.outboundClicks.title": "Partner link clicks",
+  "admin.outboundClicks.description": "Clicks on shop, proxy, and sponsor links in the last 30 days. The site stores only daily totals, with no visitor data.",
+  "admin.outboundClicks.empty": "No partner link clicks were counted in the last 30 days.",
+  "admin.outboundClicks.loadFailed": "Could not load partner link clicks",
+  "admin.outboundClicks.partner": "Partner",
+  "admin.outboundClicks.placement": "Placement",
+  "admin.outboundClicks.clicks": "Clicks"
 }

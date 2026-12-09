@@ -24,6 +24,7 @@ import { Route as AccountIndexRouteImport } from './routes/account/index'
 import { Route as AccountPathRouteImport } from './routes/account/$path'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminPathRouteImport } from './routes/admin/$path'
+import { Route as ApiOutboundClickRouteImport } from './routes/api/outbound-click'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
 import { Route as AuthPathRouteImport } from './routes/auth/$path'
@@ -130,6 +131,11 @@ const AdminPathRoute = AdminPathRouteImport.update({
   id: '/$path',
   path: '/$path',
   getParentRoute: () => AdminRoute,
+} as any)
+const ApiOutboundClickRoute = ApiOutboundClickRouteImport.update({
+  id: '/api/outbound-click',
+  path: '/api/outbound-click',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSearchRoute = ApiSearchRouteImport.update({
   id: '/api/search',
@@ -319,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/terms-of-service': typeof TermsOfServiceRoute
   '/account/$path': typeof AccountPathRoute
   '/admin/$path': typeof AdminPathRoute
+  '/api/outbound-click': typeof ApiOutboundClickRoute
   '/api/search': typeof ApiSearchRoute
   '/auth/$path': typeof AuthPathRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -365,6 +372,7 @@ export interface FileRoutesByTo {
   '/terms-of-service': typeof TermsOfServiceRoute
   '/account/$path': typeof AccountPathRoute
   '/admin/$path': typeof AdminPathRoute
+  '/api/outbound-click': typeof ApiOutboundClickRoute
   '/api/search': typeof ApiSearchRoute
   '/auth/$path': typeof AuthPathRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -414,6 +422,7 @@ export interface FileRoutesById {
   '/terms-of-service': typeof TermsOfServiceRoute
   '/account/$path': typeof AccountPathRoute
   '/admin/$path': typeof AdminPathRoute
+  '/api/outbound-click': typeof ApiOutboundClickRoute
   '/api/search': typeof ApiSearchRoute
   '/auth/$path': typeof AuthPathRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -464,6 +473,7 @@ export interface FileRouteTypes {
     | '/terms-of-service'
     | '/account/$path'
     | '/admin/$path'
+    | '/api/outbound-click'
     | '/api/search'
     | '/auth/$path'
     | '/blog/$slug'
@@ -510,6 +520,7 @@ export interface FileRouteTypes {
     | '/terms-of-service'
     | '/account/$path'
     | '/admin/$path'
+    | '/api/outbound-click'
     | '/api/search'
     | '/auth/$path'
     | '/blog/$slug'
@@ -558,6 +569,7 @@ export interface FileRouteTypes {
     | '/terms-of-service'
     | '/account/$path'
     | '/admin/$path'
+    | '/api/outbound-click'
     | '/api/search'
     | '/auth/$path'
     | '/blog/$slug'
@@ -606,6 +618,7 @@ export interface RootRouteChildren {
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   TermsOfServiceRoute: typeof TermsOfServiceRoute
   AccountPathRoute: typeof AccountPathRoute
+  ApiOutboundClickRoute: typeof ApiOutboundClickRoute
   ApiSearchRoute: typeof ApiSearchRoute
   AuthPathRoute: typeof AuthPathRoute
   BlogSlugRoute: typeof BlogSlugRoute
@@ -734,6 +747,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/$path'
       preLoaderRoute: typeof AdminPathRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/api/outbound-click': {
+      id: '/api/outbound-click'
+      path: '/api/outbound-click'
+      fullPath: '/api/outbound-click'
+      preLoaderRoute: typeof ApiOutboundClickRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/search': {
       id: '/api/search'
@@ -1021,6 +1041,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   TermsOfServiceRoute: TermsOfServiceRoute,
   AccountPathRoute: AccountPathRoute,
+  ApiOutboundClickRoute: ApiOutboundClickRoute,
   ApiSearchRoute: ApiSearchRoute,
   AuthPathRoute: AuthPathRoute,
   BlogSlugRoute: BlogSlugRoute,

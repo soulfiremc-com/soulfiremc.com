@@ -50,6 +50,8 @@ export type Provider = {
   limitedCoupon?: LimitedCoupon;
   paymentMethods?: string[];
   socialLinks?: SocialLink[];
+  /** The link pays SoulFire a commission, so it gets `rel="sponsored"`. */
+  affiliate?: boolean;
 };
 
 export type LimitedCoupon = {
@@ -177,6 +179,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/proxyseller.png",
     summary: "providers.proxies.proxy-seller.summary",
     url: "https://proxy-seller.com/?utm_source=soulfiremc&utm_medium=referral&utm_campaign=partner_promo&utm_term=soulfiremc&partner=GRJY71PA3XWPPP",
+    affiliate: true,
     badges: [
       "budget-friendly",
       "unlimited-bandwidth",
@@ -227,6 +230,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/thordata.png",
     summary: "providers.proxies.thordata.summary",
     url: "https://affiliate.thordata.com/soulfire?utm_source=get-proxies&utm_campaign=soulfire",
+    affiliate: true,
     badges: ["high-quality", "residential", "datacenter", "mobile", "isp"],
     couponCode: "THORDATA",
     couponDiscount: "offers.twentyPercentOff",
@@ -257,6 +261,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/webshare.svg",
     summary: "providers.proxies.webshare.summary",
     url: "https://www.webshare.io/?referral_code=36gneippfiwt&utm_source=get-proxies&utm_campaign=soulfire",
+    affiliate: true,
     badges: [
       "free-tier",
       "residential",
@@ -280,6 +285,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/proxyscrape.svg",
     summary: "providers.proxies.proxyscrape.summary",
     url: "https://proxyscrape.com/?ref=mge4mtc&utm_source=get-proxies&utm_campaign=soulfire",
+    affiliate: true,
     badges: [
       "bedrock-udp",
       "unlimited-bandwidth",
@@ -309,6 +315,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/plainproxies.png",
     summary: "providers.proxies.plainproxies.summary",
     url: "https://dashboard.plainproxies.com/?ref=wTOIS7dS&utm_source=get-proxies&utm_campaign=soulfire",
+    affiliate: true,
     badges: [
       "bedrock-udp",
       "unlimited-bandwidth",
@@ -334,6 +341,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/flameproxies.svg",
     summary: "providers.proxies.flameproxies.summary",
     url: "https://flameproxies.com/register?referral=42M1SH76&utm_source=get-proxies&utm_campaign=soulfire",
+    affiliate: true,
     badges: [
       "bedrock-udp",
       "free-tier",
@@ -356,6 +364,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/flashproxy.png",
     summary: "providers.proxies.flashproxy.summary",
     url: "https://flashproxy.com/auth/register?r=3iBXdeFq44ez75bmNsOr6P04l4x1&utm_source=get-proxies&utm_campaign=soulfire",
+    affiliate: true,
     badges: [
       "bedrock-udp",
       "budget-friendly",
@@ -378,6 +387,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/loopway.svg",
     summary: "providers.proxies.loopway.summary",
     url: "https://app.loopway.io/sign-up?ref=soulfire",
+    affiliate: true,
     badges: [
       "bedrock-udp",
       "free-tier",
@@ -407,6 +417,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/serpproxies.svg",
     summary: "providers.proxies.serpproxies.summary",
     url: "https://app.serpproxies.com/sign-up?ref=soulfire",
+    affiliate: true,
     badges: [
       "bedrock-udp",
       "free-tier",
@@ -477,6 +488,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/oxylabs.png",
     summary: "providers.proxies.oxylabs.summary",
     url: "https://oxylabs.go2cloud.org/aff_c?offer_id=7&aff_id=1896&url_id=144&utm_source=get-proxies&utm_campaign=soulfire",
+    affiliate: true,
     badges: [
       "bedrock-udp",
       "enterprise",
@@ -515,6 +527,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/decodo.svg",
     summary: "providers.proxies.decodo.summary",
     url: "https://visit.decodo.com/K0rr7e?utm_source=get-proxies&utm_campaign=soulfire",
+    affiliate: true,
     badges: [
       "bedrock-udp",
       "high-quality",
@@ -549,6 +562,7 @@ export const PROVIDERS: Provider[] = [
     logo: "/providers/iproyal.svg",
     summary: "providers.proxies.iproyal.summary",
     url: "https://iproyal.com/?r=soulfire&utm_source=get-proxies&utm_campaign=soulfire",
+    affiliate: true,
     badges: [
       "bedrock-udp",
       "budget-friendly",

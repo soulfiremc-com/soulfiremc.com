@@ -26,6 +26,7 @@ import {
 import { Suspense } from "react";
 import type { BreadcrumbList, Product, WebPage, WithContext } from "schema-dts";
 import { CouponCode, LinkDiscountNotice } from "@/components/coupon-code";
+import { partnerLinkProps } from "@/lib/outbound-links";
 import { Image } from "@/components/image";
 import { ProviderInfoPopover } from "@/components/provider-info-popover";
 import { ItemReviewsSection } from "@/components/item-reviews-section";
@@ -342,16 +343,26 @@ function ShopLogo({ src, name }: { src?: string | undefined; name: string }) {
 function SocialLinks({
   className,
   links,
+  partnerId,
 }: {
   className?: string | undefined;
   links?: SocialLink[] | undefined;
+  partnerId: string;
 }) {
   if (!links?.length) {
     return null;
   }
   return (
     <div className="flex flex-wrap gap-2">
-      <SocialLinkButtons links={links} className={className} />
+      <SocialLinkButtons
+        links={links}
+        className={className}
+        partnerLink={{
+          partnerId,
+          category: "account",
+          placement: "get_accounts.social",
+        }}
+      />
     </div>
   );
 }
@@ -439,6 +450,10 @@ function AccountDetailPage() {
   const singleListing =
     data.providers.length === 1 ? data.providers[0] : undefined;
   const showsStock = hasLiveStock(data.shop);
+  const shopLink = { partnerId: data.shop.slug, category: "account" } as const;
+  const shopIsAffiliate = data.providers.some((provider) =>
+    provider.badges.includes("affiliate"),
+  );
   const reviewsQuery = useHydratedQueryResult(
     useQuery(
       reviewsQueryOptions({
@@ -550,8 +565,11 @@ function AccountDetailPage() {
                   render={
                     <a
                       href={data.shop.url}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
+                      {...partnerLinkProps({
+                        ...shopLink,
+                        placement: "get_accounts.page_primary",
+                        isAffiliate: shopIsAffiliate,
+                      })}
                     >
                       {t("common.getAccounts")}
                       <ExternalLink data-icon="inline-end" />
@@ -569,8 +587,11 @@ function AccountDetailPage() {
                     render={
                       <a
                         href={data.shop.websiteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
+                        {...partnerLinkProps({
+                          ...shopLink,
+                          placement: "get_accounts.page_website",
+                          isAffiliate: false,
+                        })}
                       >
                         {t("providers.website")}
                         <Globe data-icon="inline-end" />
@@ -589,8 +610,11 @@ function AccountDetailPage() {
                     render={
                       <a
                         href={discordInviteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
+                        {...partnerLinkProps({
+                          ...shopLink,
+                          placement: "get_accounts.discord",
+                          isAffiliate: false,
+                        })}
                       >
                         Discord
                         <SiDiscord data-icon="inline-end" />
@@ -609,8 +633,11 @@ function AccountDetailPage() {
                     render={
                       <a
                         href={data.shop.trustpilotUrl}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
+                        {...partnerLinkProps({
+                          ...shopLink,
+                          placement: "get_accounts.trustpilot",
+                          isAffiliate: false,
+                        })}
                       >
                         Trustpilot
                         <SiTrustpilot data-icon="inline-end" />
@@ -626,6 +653,7 @@ function AccountDetailPage() {
                 ) : null}
                 <SocialLinks
                   links={data.shop.socialLinks}
+                  partnerId={data.shop.slug}
                   className={
                     theme?.secondaryButton /* oxlint-disable-line shadcn/require-static-classes -- Classes come from a finite provider or badge theme map. */
                   }
@@ -653,6 +681,14 @@ function AccountDetailPage() {
               provider.priceValue,
               liveShopDataQuery.data,
             );
+            const listingLink = {
+              ...shopLink,
+              isAffiliate: provider.badges.includes("affiliate"),
+              inStock:
+                liveOffer.availability === undefined
+                  ? undefined
+                  : liveOffer.availability === "https://schema.org/InStock",
+            };
 
             return (
               <Card key={provider.category} className="gap-4 p-6">
@@ -670,8 +706,10 @@ function AccountDetailPage() {
                     open the same shop page as the buy button. */}
                 <a
                   href={provider.url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
+                  {...partnerLinkProps({
+                    ...listingLink,
+                    placement: "get_accounts.listing_price",
+                  })}
                   tabIndex={-1}
                   className="group/price flex flex-col gap-4"
                 >
@@ -707,6 +745,10 @@ function AccountDetailPage() {
                   <LinkDiscountNotice
                     message={provider.linkDiscountMessage}
                     href={provider.url}
+                    partnerLink={{
+                      ...listingLink,
+                      placement: "get_accounts.listing_discount",
+                    }}
                   />
                 ) : null}
                 {/* Only shops with a stock feed have a known availability. */}
@@ -728,8 +770,10 @@ function AccountDetailPage() {
                   render={
                     <a
                       href={provider.url}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
+                      {...partnerLinkProps({
+                        ...listingLink,
+                        placement: "get_accounts.listing_buy",
+                      })}
                     >
                       {t("providers.accounts.buy", {
                         category: t(CATEGORY_CONFIG[provider.category].label),

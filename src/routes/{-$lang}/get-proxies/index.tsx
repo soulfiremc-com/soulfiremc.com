@@ -7,6 +7,7 @@ import { ProviderFaq } from "@/components/provider-faq";
 import { ListYourShopCredenza } from "@/components/list-your-shop-credenza";
 import { createProviderFaqJsonLd } from "@/lib/provider-faq-data";
 import { Schema, Effect } from "effect";
+import { usePartnerListViewed } from "@/hooks/use-partner-list-viewed";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
@@ -24,7 +25,7 @@ import {
   Filter,
   Star,
 } from "lucide-react";
-import { memo, Suspense, useEffect, useState } from "react";
+import { memo, Suspense, useEffect, useRef, useState } from "react";
 import { CouponCode, LimitedCouponCode } from "@/components/coupon-code";
 import {
   ProxyProviderBadge,
@@ -66,6 +67,7 @@ import {
 import { reviewsQueryOptions } from "@/lib/reviews-query";
 import { getCanonicalLinks, getPageMeta } from "@/lib/seo";
 import { JsonLdScript } from "@/components/json-ld";
+import { partnerLinkProps } from "@/lib/outbound-links";
 import { isOneOf } from "@/lib/is-one-of";
 
 const SORT_OPTIONS = ["default", "best-rated"] as const;
@@ -105,10 +107,13 @@ const SORT_CONFIG = {
 // Memoized so a filter change renders only the cards that it adds.
 const ProviderCard = memo(function ProviderCard({
   provider,
+  position,
   reviewSummary,
   reviewSummaryStatus,
 }: {
   provider: Provider;
+  /** The 1-based index among the listed cards. */
+  position: number;
   reviewSummary: ReviewSummary;
   reviewSummaryStatus: ReviewSummaryStatus;
 }) {
@@ -161,8 +166,13 @@ const ProviderCard = memo(function ProviderCard({
             render={
               <a
                 href={provider.url}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
+                {...partnerLinkProps({
+                  partnerId: provider.slug,
+                  category: "proxy",
+                  placement: "get_proxies.card",
+                  position,
+                  isAffiliate: provider.affiliate === true,
+                })}
               >
                 {t("common.getProxies")}
                 <ExternalLink data-icon="inline-end" />
@@ -170,10 +180,18 @@ const ProviderCard = memo(function ProviderCard({
             }
             nativeButton={false}
           />
-          <ReviewSummaryBadge
-            summary={reviewSummary}
-            status={reviewSummaryStatus}
-          />
+          {/* Visitors click the rating to read the reviews. */}
+          <Link
+            to="/{-$lang}/get-proxies/$slug"
+            params={{ slug: provider.slug }}
+            hash="reviews"
+            className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ReviewSummaryBadge
+              summary={reviewSummary}
+              status={reviewSummaryStatus}
+            />
+          </Link>
         </div>
       </CardContent>
     </Card>
@@ -231,6 +249,13 @@ function MainContent() {
               sort,
             ) || a.name.localeCompare(b.name),
         );
+
+  const resultsRef = useRef<HTMLDivElement>(null);
+  usePartnerListViewed(resultsRef, {
+    category: "proxy",
+    placement: "get_proxies.list",
+    partnerIds: filteredProviders.map((provider) => provider.slug),
+  });
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const hasActiveFilters = badges.length > 0 || sort !== "default";
@@ -413,7 +438,7 @@ function MainContent() {
         // oxlint-disable-next-line react/no-danger -- this inline script must run before hydration
         dangerouslySetInnerHTML={{ __html: hidePrerenderedResultsScript }}
       />
-      <div className="flex-1" data-provider-results>
+      <div ref={resultsRef} className="flex-1" data-provider-results>
         <output className="sr-only">
           {t("providers.accounts.resultCount", {
             count: filteredProviders.length,
@@ -433,10 +458,11 @@ function MainContent() {
           </Empty>
         ) : (
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            {filteredProviders.map((provider) => (
+            {filteredProviders.map((provider, index) => (
               <ProviderCard
                 key={provider.slug}
                 provider={provider}
+                position={index + 1}
                 reviewSummary={summaries[provider.slug] ?? emptyReviewSummary()}
                 reviewSummaryStatus={summaryStatus}
               />

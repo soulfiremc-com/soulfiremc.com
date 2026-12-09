@@ -1,7 +1,18 @@
+import type { AnalyticsEventCatalog, DownloadSource } from "./analytics-events";
 import type { ClientDownloadArch, ClientDownloadOs } from "./download-links";
 
-/** The page whose button started the download. */
-export type DownloadSource = "download_page" | "home_page";
+type DownloadEventName =
+  | "installer_download_clicked"
+  | "installer_store_opened"
+  | "installer_releases_opened";
+
+/** One installer event with the properties the catalog defines for it. */
+type ClientDownloadMeasurement = {
+  [Event in DownloadEventName]: {
+    event: Event;
+    properties: AnalyticsEventCatalog[Event];
+  };
+}[DownloadEventName];
 
 export function getClientDownloadMeasurement({
   os,
@@ -15,7 +26,7 @@ export function getClientDownloadMeasurement({
   href: string;
   source: DownloadSource;
   retry?: boolean;
-}) {
+}): ClientDownloadMeasurement | null {
   const url = new URL(href);
   const properties = {
     operating_system: os,

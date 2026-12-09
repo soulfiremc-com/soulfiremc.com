@@ -1,4 +1,5 @@
 import type { MessageKey } from "@/lib/messages";
+import { type PartnerLink, partnerLinkProps } from "@/lib/outbound-links";
 import { useT } from "@/lib/i18n-react";
 import { isLimitedCouponActive, type LimitedCoupon } from "@/lib/proxies-data";
 import { useHydrated } from "@tanstack/react-router";
@@ -64,16 +65,17 @@ export function LimitedCouponCode({ coupon }: { coupon: LimitedCoupon }) {
 export function LinkDiscountNotice({
   message,
   href,
+  partnerLink,
 }: {
   message: MessageKey;
   href: string;
+  partnerLink: PartnerLink;
 }) {
   const t = useT();
   return (
     <a
       href={href}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
+      {...partnerLinkProps(partnerLink)}
       className="flex items-center justify-between gap-2 rounded-lg bg-offer/10 p-3 text-sm font-medium text-offer transition-colors outline-none hover:bg-offer/15 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {t(message)}

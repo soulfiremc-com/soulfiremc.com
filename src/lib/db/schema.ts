@@ -153,3 +153,20 @@ export const reviewReplyRelations = relations(reviewReply, ({ one }) => ({
     references: [user.id],
   }),
 }));
+
+// Partner link clicks counted by the `ping` endpoint. Rows hold only daily
+// totals, with no visitor data, so counting does not need analytics consent.
+export const outboundClickCount = sqliteTable(
+  "outbound_click_count",
+  {
+    partnerId: text("partner_id").notNull(),
+    placement: text("placement").notNull(),
+    // The UTC day as YYYY-MM-DD.
+    day: text("day").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.partnerId, table.placement, table.day] }),
+    index("outbound_click_count_day_idx").on(table.day),
+  ],
+);

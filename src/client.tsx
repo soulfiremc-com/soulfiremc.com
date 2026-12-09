@@ -5,7 +5,10 @@ import {
   captureAnalyticsException,
   isPostHogConfigured,
 } from "@/lib/integrations/posthog";
+import { installOutboundClickTracking } from "@/lib/outbound-click-tracking";
 import { createRecoverableErrorHandler } from "@/lib/react-error-reporting";
+
+installOutboundClickTracking();
 
 globalThis.addEventListener("vite:preloadError", (event) => {
   event.preventDefault();

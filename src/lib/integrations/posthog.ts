@@ -1,4 +1,8 @@
 import type { PostHog, Properties } from "posthog-js";
+import type {
+  AnalyticsEventCatalog,
+  AnalyticsEventName,
+} from "@/lib/analytics-events";
 import {
   filterExceptionNoise,
   isMachineTranslated,
@@ -83,8 +87,14 @@ export async function applyAnalyticsConsent(
   return posthog;
 }
 
-/** Captures an event once consent is known. Pending consent drops it. */
-export function captureAnalyticsEvent(event: string, properties?: Properties) {
+/**
+ * Captures a catalog event once consent is known. Pending consent drops it.
+ * The catalog keeps event names and property shapes consistent.
+ */
+export function captureAnalyticsEvent<Event extends AnalyticsEventName>(
+  event: Event,
+  properties: AnalyticsEventCatalog[Event],
+) {
   if (readAnalyticsConsent() === "pending") return;
   void loadPostHog().then((posthog) => posthog?.capture(event, properties));
 }

@@ -29,6 +29,13 @@
       "when": 1795886744163,
       "tag": "0003_review-rating-status",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796818354479,
+      "tag": "0004_outbound-click-count",
+      "breakpoints": true
     }
   ]
 }

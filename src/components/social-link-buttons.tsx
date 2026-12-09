@@ -14,6 +14,7 @@ import {
 import { Mail } from "lucide-react";
 import type { SVGProps } from "react";
 import { Button } from "@/components/ui/button";
+import { type PartnerLink, partnerLinkProps } from "@/lib/outbound-links";
 
 export type SocialPlatform =
   | "whatsapp"
@@ -101,9 +102,12 @@ const PLATFORM_LABELS: Record<SocialPlatform, MessageKey> = {
 export function SocialLinkButtons({
   links,
   className,
+  partnerLink,
 }: {
   links?: SocialLink[];
   className?: string | undefined;
+  /** The shop or provider that owns these profiles. */
+  partnerLink: Omit<PartnerLink, "isAffiliate">;
 }) {
   const t = useT();
   if (!links?.length) {
@@ -121,8 +125,11 @@ export function SocialLinkButtons({
             render={
               <a
                 href={link.url}
-                target="_blank"
-                rel="noopener nofollow"
+                {...partnerLinkProps({
+                  ...partnerLink,
+                  isAffiliate: false,
+                  keepReferrer: true,
+                })}
                 aria-label={label}
                 title={label}
               >

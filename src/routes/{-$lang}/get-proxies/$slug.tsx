@@ -24,6 +24,7 @@ import {
 import { ReviewSummaryBadge } from "@/components/review-summary-badge";
 import { SiteShell } from "@/components/site-shell";
 import { SocialLinkButtons } from "@/components/social-link-buttons";
+import { partnerLinkProps } from "@/lib/outbound-links";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -161,8 +162,12 @@ function ProxyProviderPageContent({
                 render={
                   <a
                     href={provider.url}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow"
+                    {...partnerLinkProps({
+                      partnerId: provider.slug,
+                      category: "proxy",
+                      placement: "get_proxies.page_primary",
+                      isAffiliate: provider.affiliate === true,
+                    })}
                   >
                     {t("common.getProxies")}
                     <ExternalLink data-icon="inline-end" />
@@ -186,7 +191,14 @@ function ProxyProviderPageContent({
             </div>
             {provider.socialLinks?.length ? (
               <div className="flex flex-wrap gap-2">
-                <SocialLinkButtons links={provider.socialLinks} />
+                <SocialLinkButtons
+                  links={provider.socialLinks}
+                  partnerLink={{
+                    partnerId: provider.slug,
+                    category: "proxy",
+                    placement: "get_proxies.social",
+                  }}
+                />
               </div>
             ) : null}
           </div>

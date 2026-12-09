@@ -13,7 +13,7 @@ import {
   FLATHUB_URL,
   isReleaseAssetUrl,
 } from "@/lib/download-links";
-import type { DownloadSource } from "@/lib/download-measurement";
+import type { DownloadSource } from "@/lib/analytics-events";
 import {
   detectDownloadCpuFromHints,
   detectDownloadPlatform,

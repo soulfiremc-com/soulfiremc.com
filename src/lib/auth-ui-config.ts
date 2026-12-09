@@ -24,6 +24,8 @@ export const DEFAULT_AUTH_REDIRECT_PATH = `${AUTH_UI_BASE_PATHS.settings}/${AUTH
 
 export const ADMIN_REVIEW_PATH = "reviews";
 
+export const ADMIN_OUTBOUND_CLICKS_PATH = "partner-clicks";
+
 const REDIRECT_BASE = "https://redirect-check.invalid";
 
 /**

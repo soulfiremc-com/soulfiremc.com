@@ -2,6 +2,10 @@ import { ArrowUpRight } from "lucide-react";
 import { Image } from "@/components/image";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
+import {
+  type PartnerLinkPlacement,
+  partnerLinkProps,
+} from "@/lib/outbound-links";
 import { cn } from "@/lib/utils";
 
 type EnderDashSponsorPlacement = "homepage" | "docs-footer";
@@ -10,6 +14,11 @@ const sponsorCampaignByPlacement = {
   homepage: "homepage-sponsor",
   "docs-footer": "docs-sponsored-footer",
 } satisfies Record<EnderDashSponsorPlacement, string>;
+
+const sponsorLinkPlacements = {
+  homepage: "home.sponsor",
+  "docs-footer": "docs.footer_sponsor",
+} satisfies Record<EnderDashSponsorPlacement, PartnerLinkPlacement>;
 
 function getSponsorHref(placement: EnderDashSponsorPlacement) {
   const url = new URL("https://enderdash.com/");
@@ -29,6 +38,14 @@ export function EnderDashSponsor({
 }) {
   const t = useT();
   const href = getSponsorHref(placement);
+  const linkProps = partnerLinkProps({
+    partnerId: "enderdash",
+    category: "sponsor",
+    placement: sponsorLinkPlacements[placement],
+    isAffiliate: false,
+    sameTab: true,
+    keepReferrer: true,
+  });
 
   return (
     <aside
@@ -41,7 +58,7 @@ export function EnderDashSponsor({
       <div className="flex min-w-0 items-center gap-3">
         <a
           href={href}
-          rel="sponsored"
+          {...linkProps}
           className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-enderdash-ink p-1.5"
         >
           <Image
@@ -66,7 +83,7 @@ export function EnderDashSponsor({
       </div>
       <Button
         render={
-          <a href={href} rel="sponsored">
+          <a href={href} {...linkProps}>
             {t("sponsor.visit")}
             <ArrowUpRight />
           </a>

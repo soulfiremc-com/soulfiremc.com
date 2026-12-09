@@ -40,7 +40,7 @@ function CookiePolicy() {
     <main className="mx-auto prose w-full max-w-3xl px-4 py-12">
       <h1>Cookie Policy</h1>
       <p>
-        <strong>Last updated:</strong> November 23, 2026
+        <strong>Last updated:</strong> December 9, 2026
       </p>
 
       <p>
@@ -234,6 +234,13 @@ function CookiePolicy() {
         We still count page views, clicks, page performance, and errors
         anonymously. PostHog groups these events with a temporary hash that
         changes every day, and session replay stays off.
+      </p>
+      <p>
+        Separately, when you click a link to a shop, proxy provider, or sponsor,
+        your browser tells our server which link you clicked. We add one to a
+        daily total for that link. This count sets no cookies and stores no IP
+        address, browser details, or visitor ID, so it does not depend on your
+        analytics choice.
       </p>
       <LegalTable label="Analytics cookies">
         <TableHeader>

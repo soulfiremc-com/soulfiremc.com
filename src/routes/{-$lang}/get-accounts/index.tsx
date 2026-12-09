@@ -10,6 +10,7 @@ import { ProviderFaq } from "@/components/provider-faq";
 import { ListYourShopCredenza } from "@/components/list-your-shop-credenza";
 import { createProviderFaqJsonLd } from "@/lib/provider-faq-data";
 import { Schema, Effect, Number as EffectNumber } from "effect";
+import { usePartnerListViewed } from "@/hooks/use-partner-list-viewed";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
@@ -90,6 +91,7 @@ import {
 } from "@/lib/review-core";
 import { reviewsQueryOptions } from "@/lib/reviews-query";
 import { getCanonicalLinks, getPageMeta } from "@/lib/seo";
+import { partnerLinkProps } from "@/lib/outbound-links";
 import { cn } from "@/lib/utils";
 import { JsonLdScript } from "@/components/json-ld";
 import { isOneOf } from "@/lib/is-one-of";
@@ -255,16 +257,25 @@ function ProviderLogo({ provider }: { provider: Provider }) {
 // Memoized so a filter change renders only the cards that it adds.
 const ProviderCard = memo(function ProviderCard({
   provider,
+  position,
   reviewSummary,
   reviewSummaryStatus,
 }: {
   provider: Provider;
+  /** The 1-based index among all listed cards. */
+  position: number;
   reviewSummary: ReviewSummary;
   reviewSummaryStatus: ReviewSummaryStatus;
 }) {
   const t = useT();
   const locale = useLocale();
   const discordInviteUrl = getDiscordInviteUrl(provider);
+  const partnerLink = {
+    partnerId: provider.slug,
+    category: "account",
+    position,
+    isAffiliate: provider.badges.includes("affiliate"),
+  } as const;
   const theme = provider.theme ? PROVIDER_THEMES[provider.theme] : undefined;
 
   return (
@@ -397,28 +408,49 @@ const ProviderCard = memo(function ProviderCard({
               <LinkDiscountNotice
                 message={provider.linkDiscountMessage}
                 href={provider.url}
+                partnerLink={{
+                  ...partnerLink,
+                  placement: "get_accounts.card_discount",
+                }}
               />
             </div>
           ) : null}
           {/* The list compares shops. Payment methods, contact links, and
               rating live on each shop's own page. */}
-          <div className="relative z-10 flex flex-wrap items-center gap-3">
-            <Button
-              render={
-                <a href={provider.url} target="_blank" rel="noopener nofollow">
-                  {t("common.getAccounts")}
-                  <ExternalLink data-icon="inline-end" />
-                </a>
-              }
-              nativeButton={false}
-              className={
-                theme?.primaryButton /* oxlint-disable-line shadcn/require-static-classes -- Classes come from a finite provider or badge theme map. */
-              }
-            />
-            <ReviewSummaryBadge
-              summary={reviewSummary}
-              status={reviewSummaryStatus}
-            />
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="relative z-10 inline-flex">
+              <Button
+                render={
+                  <a
+                    href={provider.url}
+                    {...partnerLinkProps({
+                      ...partnerLink,
+                      placement: "get_accounts.card",
+                      keepReferrer: true,
+                    })}
+                  >
+                    {t("common.getAccounts")}
+                    <ExternalLink data-icon="inline-end" />
+                  </a>
+                }
+                nativeButton={false}
+                className={
+                  theme?.primaryButton /* oxlint-disable-line shadcn/require-static-classes -- Classes come from a finite provider or badge theme map. */
+                }
+              />
+            </span>
+            {/* Visitors click the rating to read the reviews. */}
+            <Link
+              to="/{-$lang}/get-accounts/$slug"
+              params={{ slug: provider.slug }}
+              hash="reviews"
+              className="relative z-10 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ReviewSummaryBadge
+                summary={reviewSummary}
+                status={reviewSummaryStatus}
+              />
+            </Link>
           </div>
         </div>
       </div>
@@ -564,6 +596,14 @@ function MainContent() {
 
   const hasActiveFilters =
     badges.length > 0 || category !== undefined || sort !== "default";
+
+  usePartnerListViewed(resultsRef, {
+    category: "account",
+    placement: "get_accounts.list",
+    partnerIds: [...mfaProviders, ...nfaProviders].map(
+      (provider) => provider.slug,
+    ),
+  });
 
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -794,10 +834,11 @@ function MainContent() {
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                  {mfaProviders.map((provider) => (
+                  {mfaProviders.map((provider, index) => (
                     <ProviderCard
                       key={provider.slug}
                       provider={provider}
+                      position={index + 1}
                       reviewSummary={
                         summaries[provider.slug] ?? emptyReviewSummary()
                       }
@@ -824,10 +865,11 @@ function MainContent() {
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                  {nfaProviders.map((provider) => (
+                  {nfaProviders.map((provider, index) => (
                     <ProviderCard
                       key={provider.slug}
                       provider={provider}
+                      position={mfaProviders.length + index + 1}
                       reviewSummary={
                         summaries[provider.slug] ?? emptyReviewSummary()
                       }

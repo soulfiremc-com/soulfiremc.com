@@ -1053,5 +1053,13 @@
   "reviews.page.thanksTitle": "Спасибо за отзыв",
   "reviews.page.viewListing": "Открыть {name} на SoulFire",
   "reviews.page.seeAllReviews": "Все отзывы",
-  "reviews.page.signInHint": "Сначала напишите отзыв. Войти нужно будет при отправке."
+  "reviews.page.signInHint": "Сначала напишите отзыв. Войти нужно будет при отправке.",
+  "admin.outboundClicks.tab": "Клики партнёров",
+  "admin.outboundClicks.title": "Клики по ссылкам партнёров",
+  "admin.outboundClicks.description": "Клики по ссылкам магазинов, прокси и спонсоров за последние 30 дней. Сайт хранит только суммы за день, без данных о посетителях.",
+  "admin.outboundClicks.empty": "За последние 30 дней кликов по ссылкам партнёров не было.",
+  "admin.outboundClicks.loadFailed": "Не удалось загрузить клики по ссылкам партнёров",
+  "admin.outboundClicks.partner": "Партнёр",
+  "admin.outboundClicks.placement": "Размещение",
+  "admin.outboundClicks.clicks": "Клики"
 }
