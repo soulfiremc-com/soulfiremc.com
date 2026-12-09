@@ -506,7 +506,9 @@ export const SHOPS: Shop[] = [
     slug: "aqua-mfa",
     name: "Aqua MFA",
     logo: "/accounts/aquamfa.png",
-    url: "https://discord.gg/87XFhsS35V",
+    url: "https://aquamc.club",
+    websiteUrl: "https://aquamc.club",
+    discordUrl: "https://discord.gg/87XFhsS35V",
     paymentMethods: ["BLIK", "Crypto", "Card"],
     startDate: "Aug 2025",
     listings: {
