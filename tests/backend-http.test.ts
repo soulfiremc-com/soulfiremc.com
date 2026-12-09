@@ -2,25 +2,22 @@ import { TestClock } from "effect/testing";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, Fiber, Result, Schema } from "effect";
-import {
-  requestJson,
-  requestText,
-  requestVoid,
-  type RequestFetch,
-} from "@/lib/backend-http";
+import { HttpClientRequest } from "effect/http";
+import { requestJson, requestText, requestVoid } from "@/lib/backend-http";
+import { mockFetch, mockHttpClient } from "./support/http";
 
 await test("HTTP timeouts abort the transport without starting another attempt", async (t) => {
   let signal: AbortSignal | undefined;
-  const fetch = t.mock.method(
-    globalThis,
-    "fetch",
-    (_url: string, init: RequestInit) => {
-      signal = init.signal ?? undefined;
-      return new Promise<Response>(() => {});
-    },
-  );
+  const fetch = mockFetch(t, (_url, init) => {
+    signal = init.signal ?? undefined;
+    return new Promise<Response>(() => {});
+  });
   await assert.rejects(
-    Effect.runPromise(requestText("https://example.com", { timeoutMs: 20 })),
+    Effect.runPromise(
+      requestText("https://example.com", { timeoutMs: 20 }).pipe(
+        Effect.provide(mockHttpClient),
+      ),
+    ),
     { reason: "timeout" },
   );
   assert.equal(signal?.aborted, true);
@@ -29,7 +26,7 @@ await test("HTTP timeouts abort the transport without starting another attempt",
 
 await test("HTTP timeouts cover streaming response bodies", async (t) => {
   let aborted = false;
-  t.mock.method(globalThis, "fetch", (_url: string, init: RequestInit) => {
+  mockFetch(t, (_url, init) => {
     const body = new ReadableStream({
       start(controller) {
         init.signal?.addEventListener("abort", () => {
@@ -41,7 +38,11 @@ await test("HTTP timeouts cover streaming response bodies", async (t) => {
     return Promise.resolve(new Response(body));
   });
   await assert.rejects(
-    Effect.runPromise(requestText("https://example.com", { timeoutMs: 20 })),
+    Effect.runPromise(
+      requestText("https://example.com", { timeoutMs: 20 }).pipe(
+        Effect.provide(mockHttpClient),
+      ),
+    ),
     { reason: "timeout" },
   );
   assert.equal(aborted, true);
@@ -49,13 +50,15 @@ await test("HTTP timeouts cover streaming response bodies", async (t) => {
 
 await test("HTTP retries network failures but never repeats writes or ignores Retry-After", async (t) => {
   let calls = 0;
-  const fetch = t.mock.method(globalThis, "fetch", () => {
+  const fetch = mockFetch(t, () => {
     if (++calls === 1)
       return Promise.reject(new TypeError("Network unavailable"));
     return Promise.resolve(new Response("ok"));
   });
   assert.equal(
-    await Effect.runPromise(requestText("https://example.com")),
+    await Effect.runPromise(
+      requestText("https://example.com").pipe(Effect.provide(mockHttpClient)),
+    ),
     "ok",
   );
   assert.equal(calls, 2);
@@ -65,7 +68,10 @@ await test("HTTP retries network failures but never repeats writes or ignores Re
   );
   await assert.rejects(
     Effect.runPromise(
-      requestVoid("https://example.com", { init: { method: "POST" } }),
+      HttpClientRequest.post("https://example.com").pipe(
+        requestVoid,
+        Effect.provide(mockHttpClient),
+      ),
     ),
     { reason: "status" },
   );
@@ -76,18 +82,23 @@ await test("HTTP retries network failures but never repeats writes or ignores Re
       new Response(null, { status: 503, headers: { "Retry-After": "60" } }),
     ),
   );
-  await assert.rejects(Effect.runPromise(requestText("https://example.com")), {
-    reason: "status",
-  });
+  await assert.rejects(
+    Effect.runPromise(
+      requestText("https://example.com").pipe(Effect.provide(mockHttpClient)),
+    ),
+    { reason: "status" },
+  );
   assert.equal(fetch.mock.callCount(), 4);
 });
 
 await test("invalid JSON is a decode failure rather than a retryable network failure", async (t) => {
-  const fetch = t.mock.method(globalThis, "fetch", () =>
-    Promise.resolve(new Response("not JSON")),
-  );
+  const fetch = mockFetch(t, () => Promise.resolve(new Response("not JSON")));
   await assert.rejects(
-    Effect.runPromise(requestJson("https://example.com", Schema.Unknown)),
+    Effect.runPromise(
+      requestJson("https://example.com", Schema.Unknown).pipe(
+        Effect.provide(mockHttpClient),
+      ),
+    ),
     { reason: "decode" },
   );
   assert.equal(fetch.mock.callCount(), 1);
@@ -95,7 +106,7 @@ await test("invalid JSON is a decode failure rather than a retryable network fai
 
 await test("HTTP retries a broken response stream and preserves status errors when cleanup fails", async (t) => {
   let calls = 0;
-  const fetch = t.mock.method(globalThis, "fetch", () => {
+  const fetch = mockFetch(t, () => {
     if (++calls > 1) return Promise.resolve(new Response("complete"));
     return Promise.resolve(
       new Response(
@@ -108,7 +119,9 @@ await test("HTTP retries a broken response stream and preserves status errors wh
     );
   });
   assert.equal(
-    await Effect.runPromise(requestText("https://example.com")),
+    await Effect.runPromise(
+      requestText("https://example.com").pipe(Effect.provide(mockHttpClient)),
+    ),
     "complete",
   );
   assert.equal(calls, 2);
@@ -124,26 +137,28 @@ await test("HTTP retries a broken response stream and preserves status errors wh
       ),
     ),
   );
-  await assert.rejects(Effect.runPromise(requestText("https://example.com")), {
-    reason: "status",
-    status: 404,
-  });
+  await assert.rejects(
+    Effect.runPromise(
+      requestText("https://example.com").pipe(Effect.provide(mockHttpClient)),
+    ),
+    { reason: "status", status: 404 },
+  );
   assert.equal(fetch.mock.callCount(), 3);
 });
 
-await test("Effect-clock deadlines release pending headers even if transport ignores abort", async () => {
+await test("Effect-clock deadlines release pending headers even if transport ignores abort", async (t) => {
   let signal: AbortSignal | null | undefined;
-  let calls = 0;
-  const fetcher: RequestFetch = (_url, init) => {
-    calls++;
-    signal = init?.signal;
+  const fetch = mockFetch(t, (_url, init) => {
+    signal = init.signal;
     return new Promise(() => {});
-  };
+  });
   await Effect.runPromise(
     Effect.gen(function* () {
-      const fiber = yield* requestText("https://example.com", {
-        fetch: fetcher,
-      }).pipe(Effect.result, Effect.forkChild);
+      const fiber = yield* requestText("https://example.com").pipe(
+        Effect.provide(mockHttpClient),
+        Effect.result,
+        Effect.forkChild,
+      );
       yield* TestClock.adjust("5 seconds");
       const result = yield* Fiber.join(fiber);
       assert.ok(Result.isFailure(result));
@@ -151,10 +166,10 @@ await test("Effect-clock deadlines release pending headers even if transport ign
     }).pipe(Effect.provide(TestClock.layer())),
   );
   assert.equal(signal?.aborted, true);
-  assert.equal(calls, 1);
+  assert.equal(fetch.mock.callCount(), 1);
 });
 
-await test("body deadlines cancel and unlock a stream without relying on transport abort support", async () => {
+await test("body deadlines cancel and unlock a stream without relying on transport abort support", async (t) => {
   let cancelled = 0;
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -164,11 +179,14 @@ await test("body deadlines cancel and unlock a stream without relying on transpo
       cancelled++;
     },
   });
+  mockFetch(t, () => Promise.resolve(new Response(body)));
   await Effect.runPromise(
     Effect.gen(function* () {
-      const fiber = yield* requestText("https://example.com", {
-        fetch: () => Promise.resolve(new Response(body)),
-      }).pipe(Effect.result, Effect.forkChild);
+      const fiber = yield* requestText("https://example.com").pipe(
+        Effect.provide(mockHttpClient),
+        Effect.result,
+        Effect.forkChild,
+      );
       yield* TestClock.adjust("5 seconds");
       const result = yield* Fiber.join(fiber);
       assert.ok(Result.isFailure(result));
@@ -179,46 +197,7 @@ await test("body deadlines cancel and unlock a stream without relying on transpo
   assert.equal(body.locked, false);
 });
 
-await test("a response arriving after caller cancellation is closed and discarded", async () => {
-  let start!: () => void;
-  let finish!: (response: Response) => void;
-  let closed!: () => void;
-  const started = new Promise<void>((resolve) => {
-    start = resolve;
-  });
-  const pending = new Promise<Response>((resolve) => {
-    finish = resolve;
-  });
-  const cancelled = new Promise<void>((resolve) => {
-    closed = resolve;
-  });
-  const controller = new AbortController();
-  const result = Effect.runPromiseExit(
-    requestText("https://example.com", {
-      fetch: () => {
-        start();
-        return pending;
-      },
-    }),
-    { signal: controller.signal },
-  );
-  await started;
-  controller.abort();
-  await result;
-  finish(
-    new Response(
-      new ReadableStream({
-        cancel() {
-          closed();
-        },
-      }),
-    ),
-  );
-  await cancelled;
-});
-
-await test("oversized responses close their reader without replaying the request", async () => {
-  let calls = 0;
+await test("oversized responses close their reader without replaying the request", async (t) => {
   let closed = false;
   const body = new ReadableStream({
     start(controller) {
@@ -228,19 +207,16 @@ await test("oversized responses close their reader without replaying the request
       closed = true;
     },
   });
+  const fetch = mockFetch(t, () => Promise.resolve(new Response(body)));
   await assert.rejects(
     Effect.runPromise(
-      requestText("https://example.com", {
-        maxBytes: 10,
-        fetch: () => {
-          calls++;
-          return Promise.resolve(new Response(body));
-        },
-      }),
+      requestText("https://example.com", { maxBytes: 10 }).pipe(
+        Effect.provide(mockHttpClient),
+      ),
     ),
     { reason: "decode", retryable: false },
   );
-  assert.equal(calls, 1);
+  assert.equal(fetch.mock.callCount(), 1);
   assert.equal(closed, true);
   assert.equal(body.locked, false);
 });

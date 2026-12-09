@@ -1,6 +1,7 @@
 import { Config, ConfigProvider, Context, Schema, Effect } from "effect";
+import { FetchHttpClient, HttpBody, HttpClientRequest } from "effect/http";
 import { render } from "react-email";
-import { ExternalRequestError, requestVoid } from "@/lib/backend-http";
+import { requestVoid } from "@/lib/backend-http";
 import { runWebsiteEffect } from "@/lib/effect-runtime";
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
@@ -49,50 +50,41 @@ const RESEND_TIMEOUT_MS = 15_000;
 /**
  * Submits one email through Resend's REST API with the shared HTTP helper, so
  * the call has a deadline and is never retried. A non-2xx response is a
- * rejection; a transport failure or timeout throws.
+ * rejection; a transport failure or timeout fails.
  */
-async function submitToResend(
-  email: WebsiteEmailSubmission,
-): Promise<{ error: unknown }> {
-  try {
-    await Effect.runPromise(
-      Config.String("RESEND_API_KEY").pipe(
-        Config.withDefault(""),
-        Effect.provideService(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromEnv(),
-        ),
-        Effect.orElseSucceed(() => ""),
-        Effect.flatMap((apiKey) =>
-          requestVoid(RESEND_EMAILS_URL, {
-            init: {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${apiKey}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                from: email.from,
-                to: email.to,
-                reply_to: email.replyTo,
-                subject: email.subject,
-                html: email.html,
-                text: email.text,
-              }),
-            },
-            timeoutMs: RESEND_TIMEOUT_MS,
-            retries: 0,
-          }),
-        ),
+export function submitToResend(email: WebsiteEmailSubmission) {
+  return Config.String("RESEND_API_KEY").pipe(
+    Config.withDefault(""),
+    Effect.provideService(
+      ConfigProvider.ConfigProvider,
+      ConfigProvider.fromEnv(),
+    ),
+    Effect.orElseSucceed(() => ""),
+    Effect.flatMap((apiKey) =>
+      requestVoid(
+        HttpClientRequest.post(RESEND_EMAILS_URL, {
+          headers: { Authorization: `Bearer ${apiKey}` },
+          body: HttpBody.text(
+            JSON.stringify({
+              from: email.from,
+              to: email.to,
+              reply_to: email.replyTo,
+              subject: email.subject,
+              html: email.html,
+              text: email.text,
+            }),
+            "application/json",
+          ),
+        }),
+        { timeoutMs: RESEND_TIMEOUT_MS, retries: 0 },
       ),
-    );
-    return { error: null };
-  } catch (error) {
-    if (Schema.is(ExternalRequestError)(error) && error.reason === "status") {
-      return { error };
-    }
-    throw error;
-  }
+    ),
+    Effect.as({ error: null }),
+    Effect.catchIf(
+      (error) => error.reason === "status",
+      (error) => Effect.succeed({ error }),
+    ),
+  );
 }
 
 // Rendering finishes before submission starts, so a template failure is a
@@ -111,9 +103,12 @@ function prepareEmail(email: WebsiteEmail) {
 }
 
 export function makeWebsiteMailer(
-  submit: (
-    email: WebsiteEmailSubmission,
-  ) => Promise<{ error: unknown }> = submitToResend,
+  submit: (email: WebsiteEmailSubmission) => Promise<{ error: unknown }> = (
+    email,
+  ) =>
+    Effect.runPromise(
+      submitToResend(email).pipe(Effect.provide(FetchHttpClient.layer)),
+    ),
 ): Context.Service.Shape<typeof WebsiteMailer> {
   const submitEmail = (email: WebsiteEmailSubmission) =>
     Effect.tryPromise({

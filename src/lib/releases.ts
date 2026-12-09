@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { requestJson, requestText } from "@/lib/backend-http";
 import type { ClientReleaseManifest } from "@/lib/download-links";
 
@@ -12,16 +13,23 @@ const clientReleaseManifestSchema = Schema.Struct({
   pub_date: Schema.optionalKey(Schema.String),
 });
 
+export const clientReleaseManifestEffect = requestJson(
+  CLIENT_LATEST_JSON_URL,
+  clientReleaseManifestSchema,
+);
+
+export const serverVersionEffect = requestText(SERVER_VERSION_URL).pipe(
+  Effect.map((version) => version.trim() || undefined),
+);
+
 export async function getClientReleaseManifest(): Promise<ClientReleaseManifest> {
   return Effect.runPromise(
-    requestJson(CLIENT_LATEST_JSON_URL, clientReleaseManifestSchema),
+    clientReleaseManifestEffect.pipe(Effect.provide(FetchHttpClient.layer)),
   );
 }
 
 export async function getServerVersion(): Promise<string | undefined> {
   return Effect.runPromise(
-    requestText(SERVER_VERSION_URL).pipe(
-      Effect.map((version) => version.trim() || undefined),
-    ),
+    serverVersionEffect.pipe(Effect.provide(FetchHttpClient.layer)),
   );
 }

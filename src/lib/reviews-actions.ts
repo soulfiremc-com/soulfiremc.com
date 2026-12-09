@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, getRequestHost } from "@tanstack/react-start/server";
 import { Effect, Schema } from "effect";
+import { HttpClient } from "effect/http";
 import { getShopBySlug } from "@/lib/accounts-data";
 import { runWebsiteEffect } from "@/lib/effect-runtime";
 import { getProviderBySlug } from "@/lib/proxies-data";
@@ -132,7 +133,11 @@ function readSessionUser(request: Request, disableCookieCache: boolean) {
 }
 
 function runReviewWorkflow<A, E>(
-  program: Effect.Effect<A, E, ReviewSession | ReviewStore>,
+  program: Effect.Effect<
+    A,
+    E,
+    ReviewSession | ReviewStore | HttpClient.HttpClient
+  >,
   request: Request,
 ) {
   return runWebsiteEffect(
@@ -162,14 +167,17 @@ export const submitReviewServerFn = createServerFn({ method: "POST" })
     const request = getRequest();
     return runReviewWorkflow(
       submitReview(data).pipe(
-        Effect.provideService(ReviewVerification, {
-          verify: validateTurnstileTokenEffect({
-            token: data.turnstileToken ?? "",
-            remoteIp: getTurnstileRemoteIp(request.headers),
-            expectedAction: REVIEW_TURNSTILE_ACTION,
-            expectedHostname: getExpectedTurnstileHostname(getRequestHost()),
-          }),
-        }),
+        Effect.provideServiceEffect(
+          ReviewVerification,
+          Effect.map(HttpClient.HttpClient, (client) => ({
+            verify: validateTurnstileTokenEffect({
+              token: data.turnstileToken ?? "",
+              remoteIp: getTurnstileRemoteIp(request.headers),
+              expectedAction: REVIEW_TURNSTILE_ACTION,
+              expectedHostname: getExpectedTurnstileHostname(getRequestHost()),
+            }).pipe(Effect.provideService(HttpClient.HttpClient, client)),
+          })),
+        ),
       ),
       request,
     );

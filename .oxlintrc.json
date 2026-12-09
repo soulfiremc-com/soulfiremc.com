@@ -569,7 +569,9 @@
     "promise/param-names": "error",
     "eslint/func-name-matching": "error",
     "typescript/parameter-properties": "error",
-    "import/extensions": "error"
+    "import/extensions": "error",
+    // Unstable Effect modules such as effect/http are allowed. HTTP goes through HttpClient.
+    "effecttsgo/unstable-api-usage": "off"
   },
   "overrides": [
     {
@@ -654,17 +656,6 @@
     },
     {
       "files": [
-        "scripts/fetch-discord-icons.ts",
-        "scripts/register-discord-metadata.ts",
-        "scripts/sync-sdk-version.ts",
-        "src/lib/backend-http.ts"
-      ],
-      "rules": {
-        "effecttsgo/global-fetch": "off"
-      }
-    },
-    {
-      "files": [
         "scripts/check-plugin-examples.ts",
         "scripts/check-script-recipes.ts",
         "scripts/check-sdk-recipes.ts",
@@ -738,7 +729,7 @@
       }
     },
     {
-      // Browser UI code uses DOM timers, fetch and Math.random outside any Effect program.
+      // Browser UI code uses DOM timers and Math.random outside any Effect program.
       "files": [
         "src/components/**/*.tsx",
         "src/components/home/voxel-renderer.ts",
@@ -746,16 +737,14 @@
         "src/routes/**/get-accounts/index.tsx"
       ],
       "rules": {
-        "effecttsgo/global-fetch": "off",
         "effecttsgo/global-random": "off",
         "effecttsgo/global-timers": "off"
       }
     },
     {
-      // node:test suites set process.env, stub timers and fetch a running site directly.
+      // node:test suites set process.env and stub timers.
       "files": ["tests/**"],
       "rules": {
-        "effecttsgo/global-fetch": "off",
         "effecttsgo/global-timers": "off",
         "effecttsgo/process-env": "off"
       }

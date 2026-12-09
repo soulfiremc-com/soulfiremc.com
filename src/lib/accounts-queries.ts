@@ -19,7 +19,10 @@ function runProviders<A, E>(
 ) {
   return runWebsiteEffect(
     program.pipe(
-      Effect.provideService(AccountProviderSources, accountProviderSources),
+      Effect.provideServiceEffect(
+        AccountProviderSources,
+        accountProviderSources,
+      ),
     ),
     getRequest().signal,
   );

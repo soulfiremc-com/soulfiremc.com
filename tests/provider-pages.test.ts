@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "effect";
 import { defined } from "./support/defined";
+import { requestSite } from "./support/http";
 import { decodeJsonRecord } from "./support/json";
 import { localizePath, locales } from "@/lib/i18n";
 import { translate } from "@/lib/messages";
@@ -31,9 +32,7 @@ void test(
         const slug = kind === "accounts" ? "localts" : "webshare";
         for (const suffix of ["", `/${slug}`]) {
           const path = localizePath(`/get-${kind}${suffix}`, locale);
-          const response = await fetch(new URL(path, baseUrl), {
-            signal: AbortSignal.timeout(15_000),
-          });
+          const response = await requestSite(new URL(path, baseUrl));
           assert.equal(response.status, 200, path);
           const html = await response.text();
           assert.equal(
@@ -114,7 +113,7 @@ void test(
           }
         }
       }
-    const english = await fetch(
+    const english = await requestSite(
       new URL("/en/get-accounts?sort=best-rated", baseUrl),
       { redirect: "manual" },
     );
@@ -124,8 +123,11 @@ void test(
       "/get-accounts?sort=best-rated",
     );
     assert.equal(
-      (await fetch(new URL("/pl/get-proxies/not-a-real-provider", baseUrl)))
-        .status,
+      (
+        await requestSite(
+          new URL("/pl/get-proxies/not-a-real-provider", baseUrl),
+        )
+      ).status,
       404,
     );
   },

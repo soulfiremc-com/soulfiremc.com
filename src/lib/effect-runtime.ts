@@ -1,4 +1,5 @@
 import { Cause, Effect, Exit, Option } from "effect";
+import { FetchHttpClient, type HttpClient } from "effect/http";
 
 const GENERIC_MESSAGE = "Request failed";
 
@@ -12,7 +13,7 @@ function publicMessage(cause: Cause.Cause<unknown>): string {
 
 /** Run at framework, HTTP, or SDK callbacks; compose Effects inside services. */
 export async function runWebsiteEffect<A, E>(
-  program: Effect.Effect<A, E>,
+  program: Effect.Effect<A, E, HttpClient.HttpClient>,
   signal?: AbortSignal,
 ): Promise<A> {
   const exit = await Effect.runPromiseExit(
@@ -26,6 +27,7 @@ export async function runWebsiteEffect<A, E>(
           ? Effect.logError("Website effect failed", cause)
           : Effect.logWarning("Website effect failed", cause);
       }),
+      Effect.provide(FetchHttpClient.layer),
     ),
     { signal },
   );

@@ -69,10 +69,10 @@ function writeCachedValue(
 }
 
 // Complete every waiter and remove the slot even if a lookup fails or is interrupted.
-function coalesceLoad<T>(
+function coalesceLoad<T, R>(
   pendingLoads: Map<string, Deferred.Deferred<T | null>>,
   key: string,
-  load: Effect.Effect<T | null>,
+  load: Effect.Effect<T | null, never, R>,
 ) {
   return Effect.suspend(() => {
     const pendingLoad = pendingLoads.get(key);
@@ -96,7 +96,7 @@ function coalesceLoad<T>(
  * loads for the same key in `pendingLoads` share one request. A `null` result
  * is cached for `negativeTtlSeconds`.
  */
-export function getCachedValue<T>({
+export function getCachedValue<T, R>({
   cacheKey,
   load,
   pendingLoads,
@@ -105,7 +105,7 @@ export function getCachedValue<T>({
   schema,
 }: {
   cacheKey: string;
-  load: Effect.Effect<T | null>;
+  load: Effect.Effect<T | null, never, R>;
   pendingLoads: Map<string, Deferred.Deferred<T | null>>;
   successTtlSeconds: number;
   negativeTtlSeconds: number;

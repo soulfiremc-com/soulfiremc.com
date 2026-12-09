@@ -1,4 +1,5 @@
 import { Context, Effect, Record as EffectRecord } from "effect";
+import { HttpClient } from "effect/http";
 import {
   getDiscordInviteUrl,
   getShopBySlug,
@@ -26,13 +27,20 @@ export class AccountProviderSources extends Context.Service<
   }
 >()("soulfiremc.com/lib/account-provider-workflows/AccountProviderSources") {}
 
-export const accountProviderSources: Context.Service.Shape<
-  typeof AccountProviderSources
-> = {
-  stock: getLiveShopDataEffect,
-  invite: (url) =>
-    fetchDiscordInviteEffect(url).pipe(Effect.orElseSucceed(() => null)),
-};
+export const accountProviderSources = Effect.map(
+  HttpClient.HttpClient,
+  (client): Context.Service.Shape<typeof AccountProviderSources> => ({
+    stock: (shop) =>
+      getLiveShopDataEffect(shop).pipe(
+        Effect.provideService(HttpClient.HttpClient, client),
+      ),
+    invite: (url) =>
+      fetchDiscordInviteEffect(url).pipe(
+        Effect.orElseSucceed(() => null),
+        Effect.provideService(HttpClient.HttpClient, client),
+      ),
+  }),
+);
 
 export const loadAllAccountStock = Effect.fn("Providers.allStock")(
   function* () {

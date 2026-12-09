@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Client, GatewayIntentBits } from "discord.js";
+import { Effect } from "effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import { printError, printLine } from "./lib/output";
 
 const DISCORD_TOKEN = process.env["DISCORD_TOKEN"];
@@ -26,11 +28,20 @@ const outputName: string = outputArg;
 const OUTPUT_DIR = path.join(process.cwd(), "public", "accounts");
 
 async function downloadIcon(url: string, outputPath: string): Promise<void> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to download icon: ${response.statusText}`);
+  const { status, buffer } = await Effect.runPromise(
+    HttpClient.get(url).pipe(
+      Effect.flatMap((response) =>
+        Effect.map(response.arrayBuffer, (body) => ({
+          status: response.status,
+          buffer: body,
+        })),
+      ),
+      Effect.provide(FetchHttpClient.layer),
+    ),
+  );
+  if (status < 200 || status >= 300) {
+    throw new Error(`Failed to download icon: HTTP ${status}`);
   }
-  const buffer = await response.arrayBuffer();
   await writeFile(outputPath, Buffer.from(buffer));
 }
 

@@ -1,6 +1,8 @@
 "use client";
 
 import { useT } from "@/lib/i18n-react";
+import { Effect } from "effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import { buttonVariants } from "fumadocs-ui/components/ui/button";
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -8,12 +10,21 @@ import { useEffect, useRef, useState } from "react";
 const cache = new Map<string, string>();
 
 async function fetchMarkdown(markdownUrl: string) {
-  const response = await fetch(markdownUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch ${markdownUrl}: ${response.status}`);
+  const { status, content } = await Effect.runPromise(
+    HttpClient.get(markdownUrl).pipe(
+      Effect.flatMap((response) =>
+        Effect.map(response.text, (text) => ({
+          status: response.status,
+          content: text,
+        })),
+      ),
+      Effect.provide(FetchHttpClient.layer),
+    ),
+  );
+  if (status < 200 || status >= 300) {
+    throw new Error(`Failed to fetch ${markdownUrl}: ${status}`);
   }
 
-  const content = await response.text();
   cache.set(markdownUrl, content);
   return content;
 }

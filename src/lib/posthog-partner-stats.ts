@@ -1,5 +1,7 @@
 import type { Deferred } from "effect";
 import { Config, ConfigProvider, Effect, Schema } from "effect";
+import type { HttpClient } from "effect/http";
+import { HttpBody, HttpClientRequest } from "effect/http";
 import { requestJson } from "@/lib/backend-http";
 import { getCachedValue } from "@/lib/edge-cache";
 import type {
@@ -96,18 +98,14 @@ const loadListStats = Effect.fn("PartnerClicks.posthogListStats")(function* (
       values: { start: `${startDay} 00:00:00`, end: `${endDay} 00:00:00` },
     },
   });
-  const response = yield* requestJson(POSTHOG_QUERY_URL, queryResponseSchema, {
-    timeoutMs: REQUEST_TIMEOUT_MS,
-    retries: 0,
-    init: {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body,
-    },
-  });
+  const response = yield* requestJson(
+    HttpClientRequest.post(POSTHOG_QUERY_URL, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: HttpBody.text(body, "application/json"),
+    }),
+    queryResponseSchema,
+    { timeoutMs: REQUEST_TIMEOUT_MS, retries: 0 },
+  );
   return response.results.map(
     ([
       partnerId,
@@ -134,10 +132,14 @@ export const getPartnerListStats = Effect.fn("PartnerClicks.listStats")(
   function* (
     startDay: string,
     endDay: string,
-  ): Effect.fn.Return<{
-    status: PartnerListStatsStatus;
-    stats: readonly PartnerListStats[];
-  }> {
+  ): Effect.fn.Return<
+    {
+      status: PartnerListStatsStatus;
+      stats: readonly PartnerListStats[];
+    },
+    never,
+    HttpClient.HttpClient
+  > {
     const apiKey = yield* readApiKey;
     if (!apiKey) {
       return { status: "not_configured", stats: [] };

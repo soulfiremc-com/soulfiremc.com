@@ -9,31 +9,47 @@ import {
   resolveDiscordInviteCodeEffect,
   runWithDiscordLookupScope,
 } from "@/lib/discord";
+import { mockFetch, requestBodyText, mockHttpClient } from "./support/http";
 
 const exchangeDiscordCode = (code: string, redirectUri: string) =>
-  Effect.runPromise(exchangeDiscordCodeEffect(code, redirectUri));
+  Effect.runPromise(
+    exchangeDiscordCodeEffect(code, redirectUri).pipe(
+      Effect.provide(mockHttpClient),
+    ),
+  );
 const getDiscordUser = (accessToken: string) =>
-  Effect.runPromise(getDiscordUserEffect(accessToken));
+  Effect.runPromise(
+    getDiscordUserEffect(accessToken).pipe(Effect.provide(mockHttpClient)),
+  );
 const pushLinkedRoleMetadata = (
   ...args: Parameters<typeof pushLinkedRoleMetadataEffect>
-) => Effect.runPromise(pushLinkedRoleMetadataEffect(...args));
+) =>
+  Effect.runPromise(
+    pushLinkedRoleMetadataEffect(...args).pipe(Effect.provide(mockHttpClient)),
+  );
 const resolveDiscordInviteCode = (url: string, maxRedirects?: number) =>
-  Effect.runPromise(resolveDiscordInviteCodeEffect(url, maxRedirects));
+  Effect.runPromise(
+    resolveDiscordInviteCodeEffect(url, maxRedirects).pipe(
+      Effect.provide(mockHttpClient),
+    ),
+  );
 const fetchDiscordInvite = (inviteUrlOrCode: string) =>
-  Effect.runPromise(fetchDiscordInviteEffect(inviteUrlOrCode));
+  Effect.runPromise(
+    fetchDiscordInviteEffect(inviteUrlOrCode).pipe(
+      Effect.provide(mockHttpClient),
+    ),
+  );
 
 await test("Discord validates OAuth responses and never retries a token exchange", async (t) => {
-  const fetch = t.mock.method(
-    globalThis,
-    "fetch",
-    (_url: string, init: RequestInit) => {
-      assert.equal(init.method, "POST");
-      assert.ok(init.signal instanceof AbortSignal);
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
-      assert.equal((init.body as URLSearchParams).get("code"), "one-use-code");
-      return Promise.resolve(new Response(null, { status: 503 }));
-    },
-  );
+  const fetch = mockFetch(t, (_url: string, init: RequestInit) => {
+    assert.equal(init.method, "POST");
+    assert.ok(init.signal instanceof AbortSignal);
+    assert.equal(
+      new URLSearchParams(requestBodyText(init)).get("code"),
+      "one-use-code",
+    );
+    return Promise.resolve(new Response(null, { status: 503 }));
+  });
   await assert.rejects(
     exchangeDiscordCode("one-use-code", "https://example.com/callback"),
     { status: 503 },
@@ -50,25 +66,21 @@ await test("Discord validates OAuth responses and never retries a token exchange
 
 await test("Discord user reads retry transient failures and metadata writes remain single attempts", async (t) => {
   let reads = 0;
-  const fetch = t.mock.method(
-    globalThis,
-    "fetch",
-    (_url: string, init: RequestInit) => {
-      assert.equal(
-        new Headers(init.headers).get("authorization"),
-        "Bearer token",
-      );
-      if (++reads === 1) return Promise.reject(new TypeError("offline"));
-      return Promise.resolve(
-        Response.json({
-          id: "123",
-          username: "bot",
-          discriminator: "0",
-          avatar: null,
-        }),
-      );
-    },
-  );
+  const fetch = mockFetch(t, (_url: string, init: RequestInit) => {
+    assert.equal(
+      new Headers(init.headers).get("authorization"),
+      "Bearer token",
+    );
+    if (++reads === 1) return Promise.reject(new TypeError("offline"));
+    return Promise.resolve(
+      Response.json({
+        id: "123",
+        username: "bot",
+        discriminator: "0",
+        avatar: null,
+      }),
+    );
+  });
   assert.equal((await getDiscordUser("token")).id, "123");
   assert.equal(reads, 2);
   fetch.mock.mockImplementation(() =>
@@ -92,9 +104,9 @@ await test("Discord OAuth requests read the client credentials from the environm
   });
   process.env["DISCORD_CLIENT_ID"] = "client-id";
   process.env["DISCORD_CLIENT_SECRET"] = "client-secret";
-  const requests: { url: string; body: unknown }[] = [];
-  t.mock.method(globalThis, "fetch", (url: string, init: RequestInit) => {
-    requests.push({ url, body: init.body });
+  const requests: { url: string; body: string }[] = [];
+  mockFetch(t, (url: string, init: RequestInit) => {
+    requests.push({ url, body: requestBodyText(init) });
     return Promise.resolve(new Response(null, { status: 400 }));
   });
 
@@ -111,33 +123,29 @@ await test("Discord OAuth requests read the client credentials from the environm
 
   const [exchange, push] = requests;
   assert.ok(exchange && push);
-  assert.ok(exchange.body instanceof URLSearchParams);
-  assert.equal(exchange.body.get("client_id"), "client-id");
-  assert.equal(exchange.body.get("client_secret"), "client-secret");
+  const exchangeBody = new URLSearchParams(exchange.body);
+  assert.equal(exchangeBody.get("client_id"), "client-id");
+  assert.equal(exchangeBody.get("client_secret"), "client-secret");
   assert.ok(
     push.url.endsWith("/users/@me/applications/client-id/role-connection"),
   );
 });
 
 await test("Discord resolves relative redirects, bounds redirect loops, and accepts direct codes", async (t) => {
-  const fetch = t.mock.method(
-    globalThis,
-    "fetch",
-    (url: string, init: RequestInit) => {
-      assert.equal(init.redirect, "manual");
-      assert.ok(init.signal instanceof AbortSignal);
-      return Promise.resolve(
-        new Response(null, {
-          status: 302,
-          headers: {
-            location: url.endsWith("/start")
-              ? "/next"
-              : "https://discord.gg/resolved-code",
-          },
-        }),
-      );
-    },
-  );
+  const fetch = mockFetch(t, (url: string, init: RequestInit) => {
+    assert.equal(init.redirect, "manual");
+    assert.ok(init.signal instanceof AbortSignal);
+    return Promise.resolve(
+      new Response(null, {
+        status: 302,
+        headers: {
+          location: url.endsWith("/start")
+            ? "/next"
+            : "https://discord.gg/resolved-code",
+        },
+      }),
+    );
+  });
   assert.equal(
     await resolveDiscordInviteCode("https://example.com/start"),
     "resolved-code",
@@ -166,9 +174,8 @@ await test("Discord resolves relative redirects, bounds redirect loops, and acce
 await test("concurrent Discord lookups share a request and release the slot after failure", (t) =>
   runWithDiscordLookupScope(async () => {
     let finish!: (response: Response) => void;
-    const fetch = t.mock.method(
-      globalThis,
-      "fetch",
+    const fetch = mockFetch(
+      t,
       () =>
         new Promise<Response>((resolve) => {
           finish = resolve;
@@ -201,17 +208,17 @@ await test("concurrent Discord lookups share a request and release the slot afte
 await test("interrupted Discord lookups release waiters and allow the next request", (t) =>
   runWithDiscordLookupScope(async () => {
     let signal: AbortSignal | undefined;
-    const fetch = t.mock.method(
-      globalThis,
-      "fetch",
-      (_url: string, init: RequestInit) => {
-        signal = init.signal ?? undefined;
-        return new Promise<Response>(() => {});
-      },
-    );
+    const fetch = mockFetch(t, (_url: string, init: RequestInit) => {
+      signal = init.signal ?? undefined;
+      return new Promise<Response>(() => {});
+    });
     const code = crypto.randomUUID();
-    const leader = Effect.runFork(fetchDiscordInviteEffect(code));
-    const waiter = Effect.runPromiseExit(fetchDiscordInviteEffect(code));
+    const leader = Effect.runFork(
+      fetchDiscordInviteEffect(code).pipe(Effect.provide(mockHttpClient)),
+    );
+    const waiter = Effect.runPromiseExit(
+      fetchDiscordInviteEffect(code).pipe(Effect.provide(mockHttpClient)),
+    );
     await leader.pipe(Fiber.interrupt, Effect.runPromise);
     assert.equal(Exit.isFailure(await waiter), true);
     assert.equal(signal?.aborted, true);
@@ -254,7 +261,7 @@ await test("Discord retains Cloudflare cache TTLs, negative entries, and cache f
     if (original) Object.defineProperty(globalThis, "caches", original);
     else Reflect.deleteProperty(globalThis, "caches");
   });
-  const fetch = t.mock.method(globalThis, "fetch", (url: string) =>
+  const fetch = mockFetch(t, (url: string) =>
     Promise.resolve(
       url.startsWith("https://example.com")
         ? new Response(null, {
@@ -314,9 +321,7 @@ await test("Discord retains Cloudflare cache TTLs, negative entries, and cache f
 
 await test("Discord pending lookups stay within their request scope", async (t) => {
   const code = crypto.randomUUID();
-  const fetch = t.mock.method(globalThis, "fetch", () =>
-    Promise.resolve(Response.json({ code })),
-  );
+  const fetch = mockFetch(t, () => Promise.resolve(Response.json({ code })));
   const requests = Array.from({ length: 2 }, () =>
     runWithDiscordLookupScope(() =>
       Promise.all([fetchDiscordInvite(code), fetchDiscordInvite(code)]),

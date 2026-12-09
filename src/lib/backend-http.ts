@@ -1,4 +1,5 @@
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Schedule, Schema, Stream } from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
 export class ExternalRequestError extends Schema.TaggedError<
@@ -12,109 +13,73 @@ export class ExternalRequestError extends Schema.TaggedError<
   cause: Schema.optionalKey(Schema.Unknown),
 }) {}
 
-/** The injected transport needs the fetch call signature, not runtime-specific helpers. */
-export type RequestFetch = (
-  ...args: Parameters<typeof fetch>
-) => ReturnType<typeof fetch>;
-
 export type RequestOptions = {
-  init?: Omit<RequestInit, "signal">;
   timeoutMs?: number;
   retries?: number;
   maxBytes?: number;
-  fetch?: RequestFetch;
 };
 
-// Register ownership before the interruptible header wait. Late responses must
-// not outlive the request even when a transport ignores its AbortSignal.
+type RequestInput = string | HttpClientRequest.HttpClientRequest;
+
+// Each attempt owns its request scope. Closing it aborts a pending request and
+// releases an unread or partly read body, including on timeout.
 function request(
-  url: string,
+  input: RequestInput,
   readBody: boolean,
   {
-    init,
     timeoutMs = 5000,
     retries = 2,
     maxBytes = 8 * 1024 * 1024,
-    fetch: fetcher = (input, options) => fetch(input, options),
   }: RequestOptions = {},
 ) {
-  const method = init?.method?.toUpperCase() ?? "GET";
-  const canRetry = method === "GET" || method === "HEAD";
+  const httpRequest =
+    typeof input === "string" ? HttpClientRequest.get(input) : input;
+  const url = httpRequest.url;
+  const canRetry =
+    httpRequest.method === "GET" || httpRequest.method === "HEAD";
   const failure = (cause: unknown) =>
-    Schema.is(ExternalRequestError)(cause)
-      ? cause
-      : ExternalRequestError.make({
-          url,
-          reason: "transport",
-          retryable: true,
-          cause,
-        });
+    ExternalRequestError.make({
+      url,
+      reason: "transport",
+      retryable: true,
+      cause,
+    });
   return Effect.scoped(
     Effect.gen(function* () {
-      const owner = yield* Effect.acquireRelease(
-        Effect.sync(() => ({
-          controller: new AbortController(),
-          response: undefined as Response | undefined,
-          reader: undefined as
-            | ReadableStreamDefaultReader<Uint8Array>
-            | undefined,
-        })),
-        (owned) =>
-          Effect.promise(async () => {
-            owned.controller.abort();
-            if (owned.reader) {
-              await owned.reader.cancel().catch(() => undefined);
-              owned.reader.releaseLock();
-            } else await owned.response?.body?.cancel().catch(() => undefined);
-          }),
+      const client = yield* HttpClient.HttpClient.pipe(
+        Effect.map(HttpClient.withScope),
       );
-      const response = yield* Effect.tryPromise({
-        try: async () => {
-          const result = await fetcher(url, {
-            ...init,
-            signal: owner.controller.signal,
-          });
-          if (owner.controller.signal.aborted) {
-            await result.body?.cancel().catch(() => undefined);
-            owner.controller.signal.throwIfAborted();
-          }
-          owner.response = result;
-          return result;
-        },
-        catch: failure,
-      });
-      if (!response.ok)
+      const response = yield* client
+        .execute(httpRequest)
+        .pipe(Effect.mapError(failure));
+      if (response.status < 200 || response.status >= 300)
         return yield* ExternalRequestError.make({
           url,
           reason: "status",
           status: response.status,
           retryable:
             (response.status === 408 || response.status >= 500) &&
-            !response.headers.has("retry-after"),
+            response.headers["retry-after"] === undefined,
         });
       if (!readBody) return "";
-      owner.reader = response.body?.getReader();
-      const reader = owner.reader;
-      const decoder = new TextDecoder();
-      let text = "";
       let length = 0;
-      if (reader)
-        while (true) {
-          const chunk = yield* Effect.tryPromise({
-            try: () => reader.read(),
-            catch: failure,
-          });
-          if (chunk.done) break;
-          length += chunk.value.byteLength;
-          if (length > maxBytes)
-            return yield* ExternalRequestError.make({
-              url,
-              reason: "decode",
-              retryable: false,
-            });
-          text += decoder.decode(chunk.value, { stream: true });
-        }
-      return text + decoder.decode();
+      return yield* response.stream.pipe(
+        Stream.mapError(failure),
+        Stream.mapEffect((chunk) => {
+          length += chunk.byteLength;
+          return length > maxBytes
+            ? Effect.fail(
+                ExternalRequestError.make({
+                  url,
+                  reason: "decode",
+                  retryable: false,
+                }),
+              )
+            : Effect.succeed(chunk);
+        }),
+        Stream.decodeText,
+        Stream.mkString,
+      );
     }),
   ).pipe(
     Effect.retry({
@@ -137,11 +102,12 @@ function request(
 }
 
 export function requestJson<A>(
-  url: string,
+  input: RequestInput,
   schema: Schema.Decoder<A>,
   options?: RequestOptions,
 ) {
-  return request(url, true, options).pipe(
+  const url = typeof input === "string" ? input : input.url;
+  return request(input, true, options).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(schema))),
     Effect.mapError((cause) =>
       Schema.is(ExternalRequestError)(cause)
@@ -156,10 +122,10 @@ export function requestJson<A>(
   );
 }
 
-export function requestText(url: string, options?: RequestOptions) {
-  return request(url, true, options);
+export function requestText(input: RequestInput, options?: RequestOptions) {
+  return request(input, true, options);
 }
 
-export function requestVoid(url: string, options?: RequestOptions) {
-  return request(url, false, options).pipe(Effect.asVoid);
+export function requestVoid(input: RequestInput, options?: RequestOptions) {
+  return request(input, false, options).pipe(Effect.asVoid);
 }

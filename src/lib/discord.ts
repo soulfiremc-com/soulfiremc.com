@@ -1,5 +1,11 @@
 import type { Deferred } from "effect";
 import { Config, ConfigProvider, Effect, Schema } from "effect";
+import {
+  FetchHttpClient,
+  HttpBody,
+  HttpClient,
+  HttpClientRequest,
+} from "effect/http";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { requestJson, requestVoid } from "@/lib/backend-http";
 import { getCachedValue } from "@/lib/edge-cache";
@@ -90,29 +96,27 @@ export const exchangeDiscordCodeEffect = Effect.fn("exchangeDiscordCode")(
     const clientId = yield* readEnvString("DISCORD_CLIENT_ID");
     const clientSecret = yield* readEnvString("DISCORD_CLIENT_SECRET");
     return yield* requestJson(
-      `${DISCORD_API_BASE}/oauth2/token`,
+      HttpClientRequest.post(`${DISCORD_API_BASE}/oauth2/token`, {
+        body: HttpBody.urlParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: redirectUri,
+        }),
+      }),
       discordOAuthTokensSchema,
-      {
-        init: {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({
-            client_id: clientId,
-            client_secret: clientSecret,
-            grant_type: "authorization_code",
-            code,
-            redirect_uri: redirectUri,
-          }),
-        },
-      },
     );
   },
 );
 
 export function getDiscordUserEffect(accessToken: string) {
-  return requestJson(`${DISCORD_API_BASE}/users/@me`, discordUserSchema, {
-    init: { headers: { Authorization: `Bearer ${accessToken}` } },
-  });
+  return requestJson(
+    HttpClientRequest.get(`${DISCORD_API_BASE}/users/@me`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+    discordUserSchema,
+  );
 }
 
 export function pushLinkedRoleMetadataEffect(
@@ -122,17 +126,13 @@ export function pushLinkedRoleMetadataEffect(
   return readEnvString("DISCORD_CLIENT_ID").pipe(
     Effect.flatMap((appId) =>
       requestVoid(
-        `${DISCORD_API_BASE}/users/@me/applications/${appId}/role-connection`,
-        {
-          init: {
-            method: "PUT",
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify(metadata),
+        HttpClientRequest.put(
+          `${DISCORD_API_BASE}/users/@me/applications/${appId}/role-connection`,
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            body: HttpBody.text(JSON.stringify(metadata), "application/json"),
           },
-        },
+        ),
       ),
     ),
   );
@@ -151,29 +151,31 @@ function getDiscordCacheKey(namespace: string, key: string): string {
 }
 
 function followInviteRedirects(initialUrl: string, maxRedirects: number) {
-  return Effect.tryPromise({
-    try: async (signal) => {
-      let currentUrl = initialUrl;
-      for (let step = 0; step < maxRedirects; step++) {
-        const resolvedCode = extractInviteCode(currentUrl);
-        if (resolvedCode !== currentUrl) return resolvedCode;
+  return Effect.gen(function* () {
+    // Each scoped request closes its response body once the headers are read.
+    const client = yield* HttpClient.HttpClient.pipe(
+      Effect.map(HttpClient.withScope),
+    );
+    let currentUrl = initialUrl;
+    for (let step = 0; step < maxRedirects; step++) {
+      const resolvedCode = extractInviteCode(currentUrl);
+      if (resolvedCode !== currentUrl) return resolvedCode;
 
-        // oxlint-disable-next-line effecttsgo/global-fetch-in-effect -- Inspect manual redirects and cancel each native response body.
-        const response = await fetch(currentUrl, {
-          redirect: "manual",
-          signal,
-        });
-        const location = response.headers.get("location");
-        await response.body?.cancel();
-        if (response.status < 300 || response.status >= 400 || !location)
-          return null;
-        currentUrl = new URL(location, currentUrl).toString();
-      }
-      const finalCode = extractInviteCode(currentUrl);
-      return finalCode !== currentUrl ? finalCode : null;
-    },
-    catch: (cause) => DiscordRequestError.make({ cause }),
+      const response = yield* Effect.scoped(client.get(currentUrl));
+      const location = response.headers["location"];
+      if (response.status < 300 || response.status >= 400 || !location)
+        return null;
+      const from = currentUrl;
+      currentUrl = yield* Effect.try({
+        try: () => new URL(location, from).toString(),
+        catch: (cause) => DiscordRequestError.make({ cause }),
+      });
+    }
+    const finalCode = extractInviteCode(currentUrl);
+    return finalCode !== currentUrl ? finalCode : null;
   }).pipe(
+    // Inspect each redirect instead of letting fetch follow it.
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
     Effect.timeoutOrElse({
       duration: DISCORD_REQUEST_TIMEOUT_MS,
       orElse: () => Effect.succeed(null),
@@ -222,11 +224,11 @@ export const fetchDiscordInviteEffect = Effect.fn("fetchDiscordInvite")(
       load: Effect.gen(function* () {
         const token = yield* readEnvString("DISCORD_BOT_TOKEN");
         return yield* requestJson(
-          `${DISCORD_API_BASE}/invites/${inviteCode}?with_counts=true`,
+          HttpClientRequest.get(
+            `${DISCORD_API_BASE}/invites/${inviteCode}?with_counts=true`,
+            { headers: token ? { Authorization: `Bot ${token}` } : {} },
+          ),
           discordInviteSchema,
-          {
-            init: { headers: token ? { Authorization: `Bot ${token}` } : {} },
-          },
         );
       }).pipe(Effect.orElseSucceed(() => null)),
       pendingLoads:

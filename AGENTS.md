@@ -103,7 +103,8 @@ The runtime boundary preserves public messages and removes internal error proper
 Review queries use `ReviewDatabase` and `reviewQuery`. Preserve each query's primary or review session.
 Wait for submitted D1 statements before returning from cancellation so the response can publish its write bookmark.
 Provider and documentation aggregations use bounded concurrency. Preserve result order and unknown-stock fallbacks.
-The shared HTTP helper owns headers, response readers, deadlines, and late-response cleanup.
+Server HTTP calls use `HttpClient`. `runWebsiteEffect` provides `FetchHttpClient.layer`.
+The shared HTTP helper owns status checks, response size limits, deadlines, and retries. Its request scope aborts the transport and releases unread bodies.
 Do not acquire a network wait through an interruption-masked resource acquisition.
 Email callbacks compose `authNotificationEffects` with `WebsiteMailer`. Finish each submitted email call before returning from cancellation.
 Never add automatic retries to email, writes, or authorization-code exchange.

@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { Schema, Effect } from "effect";
-import { fromCrossJSON, toJSONAsync } from "seroval";
+import { FetchHttpClient, HttpClient } from "effect/http";
+import { fromCrossJSON, type SerovalNode, toJSONAsync } from "seroval";
 import { type Plugin, preview } from "vite";
 import { printLine } from "./lib/output.ts";
 
@@ -100,93 +101,125 @@ export function staticDocsMetadata(): Plugin {
                 yield* Effect.forEach(
                   pages,
                   (page) =>
-                    Effect.tryPromise({
-                      catch: (cause) => StaticDocsError.make({ cause }),
-                      try: async () => {
-                        const { path: absolute, locale } = splitLocalePath(
-                          `/${page.slice(0, -".html".length)}`,
-                        );
-                        const path = absolute.slice(1);
-                        const slugs =
-                          path === "docs"
-                            ? []
-                            : path
-                                .slice("docs/".length)
-                                .split("/")
-                                .map((segment) => decodeURIComponent(segment));
-                        const data = [locale, ...slugs];
-                        const payload = await toJSONAsync({ data });
-                        const url = new URL(
-                          `/_serverFn/${docsMetadataFunctionId}`,
-                          origin,
-                        );
-                        url.searchParams.set(
-                          "payload",
+                    Effect.gen(function* () {
+                      const request = yield* Effect.tryPromise({
+                        catch: (cause) => StaticDocsError.make({ cause }),
+                        try: async () => {
+                          const { path: absolute, locale } = splitLocalePath(
+                            `/${page.slice(0, -".html".length)}`,
+                          );
+                          const path = absolute.slice(1);
+                          const slugs =
+                            path === "docs"
+                              ? []
+                              : path
+                                  .slice("docs/".length)
+                                  .split("/")
+                                  .map((segment) =>
+                                    decodeURIComponent(segment),
+                                  );
+                          const data = [locale, ...slugs];
+                          const payload = await toJSONAsync({ data });
+                          const url = new URL(
+                            `/_serverFn/${docsMetadataFunctionId}`,
+                            origin,
+                          );
+                          url.searchParams.set(
+                            "payload",
+                            // oxlint-disable-next-line effecttsgo/schema-sync-in-effect -- The build task maps exceptions from this promise to StaticDocsError.
+                            Schema.encodeSync(
+                              Schema.fromJsonString(Schema.Unknown),
+                            )(payload),
+                          );
+                          return { path, data, url };
+                        },
+                      });
+                      // The request scope closes a rejected response body.
+                      const body: unknown = yield* Effect.scoped(
+                        Effect.gen(function* () {
+                          const client = yield* HttpClient.HttpClient.pipe(
+                            Effect.map(HttpClient.withScope),
+                          );
+                          const result = yield* client.get(request.url, {
+                            headers: {
+                              "x-tsr-serverfn": "true",
+                              accept: "application/json",
+                              origin: new URL(origin).origin,
+                              "sec-fetch-site": "same-origin",
+                            },
+                          });
+                          if (
+                            result.status < 200 ||
+                            result.status >= 300 ||
+                            !result.headers["content-type"]?.includes(
+                              "application/json",
+                            )
+                          ) {
+                            return yield* StaticDocsError.make({
+                              cause: new Error(
+                                `Metadata request failed for /${request.path}: ${result.status}`,
+                              ),
+                            });
+                          }
+                          return yield* result.json;
+                        }),
+                      ).pipe(
+                        Effect.timeout("30 seconds"),
+                        Effect.mapError((cause) =>
+                          Schema.is(StaticDocsError)(cause)
+                            ? cause
+                            : StaticDocsError.make({ cause }),
+                        ),
+                      );
+                      yield* Effect.tryPromise({
+                        catch: (cause) => StaticDocsError.make({ cause }),
+                        try: async () => {
+                          const response = fromCrossJSON(
+                            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TanStack serializes server function results as Seroval JSON.
+                            body as SerovalNode,
+                            {},
+                          );
+                          if (
+                            !response ||
+                            typeof response !== "object" ||
+                            ("error" in response &&
+                              response.error !== undefined) ||
+                            !("result" in response) ||
+                            !response.result
+                          ) {
+                            throw new Error(
+                              `Cannot snapshot docs metadata for /${request.path}`,
+                            );
+                          }
+                          // Match the cache key of the pinned staticFunctionMiddleware.
+                          // Slugs are string arrays, so no object-key sorting is needed.
                           // oxlint-disable-next-line effecttsgo/schema-sync-in-effect -- The build task maps exceptions from this promise to StaticDocsError.
-                          Schema.encodeSync(
+                          const hash = Schema.encodeSync(
+                            Schema.String.pipe(
+                              Schema.Array,
+                              Schema.fromJsonString,
+                            ),
+                          )(request.data)
+                            .replaceAll(/[/\\?%*:|"<>]/gu, "-")
+                            .replaceAll(/\s+/gu, "_");
+                          const key = createHash("sha1")
+                            .update(`${docsMetadataFunctionId}__${hash}`)
+                            .digest("hex");
+                          const destination = join(
+                            output,
+                            "__tsr/staticServerFnCache",
+                            `${key}.json`,
+                          );
+                          // oxlint-disable-next-line effecttsgo/schema-sync-in-effect -- The build task maps exceptions from this promise to StaticDocsError.
+                          const json = Schema.encodeSync(
                             Schema.fromJsonString(Schema.Unknown),
-                          )(payload),
-                        );
-                        // oxlint-disable-next-line effecttsgo/global-fetch-in-effect -- Keep native response cleanup within the static build request timeout.
-                        const result = await fetch(url, {
-                          headers: {
-                            "x-tsr-serverfn": "true",
-                            accept: "application/json",
-                            origin: new URL(origin).origin,
-                            "sec-fetch-site": "same-origin",
-                          },
-                          signal: AbortSignal.timeout(30_000),
-                        });
-                        if (
-                          !result.ok ||
-                          !result.headers
-                            .get("content-type")
-                            ?.includes("application/json")
-                        ) {
-                          await result.body?.cancel();
-                          throw new Error(
-                            `Metadata request failed for /${path}: ${result.status}`,
-                          );
-                        }
-                        const response = fromCrossJSON(await result.json(), {});
-                        if (
-                          !response ||
-                          typeof response !== "object" ||
-                          ("error" in response &&
-                            response.error !== undefined) ||
-                          !("result" in response) ||
-                          !response.result
-                        ) {
-                          throw new Error(
-                            `Cannot snapshot docs metadata for /${path}`,
-                          );
-                        }
-                        // Match the cache key of the pinned staticFunctionMiddleware.
-                        // Slugs are string arrays, so no object-key sorting is needed.
-                        // oxlint-disable-next-line effecttsgo/schema-sync-in-effect -- The build task maps exceptions from this promise to StaticDocsError.
-                        const hash = Schema.encodeSync(
-                          Schema.String.pipe(
-                            Schema.Array,
-                            Schema.fromJsonString,
-                          ),
-                        )(data)
-                          .replaceAll(/[/\\?%*:|"<>]/gu, "-")
-                          .replaceAll(/\s+/gu, "_");
-                        const key = createHash("sha1")
-                          .update(`${docsMetadataFunctionId}__${hash}`)
-                          .digest("hex");
-                        const destination = join(
-                          output,
-                          "__tsr/staticServerFnCache",
-                          `${key}.json`,
-                        );
-                        // oxlint-disable-next-line effecttsgo/schema-sync-in-effect -- The build task maps exceptions from this promise to StaticDocsError.
-                        const json = Schema.encodeSync(
-                          Schema.fromJsonString(Schema.Unknown),
-                        )(await toJSONAsync(response));
-                        await mkdir(dirname(destination), { recursive: true });
-                        await writeFile(destination, json);
-                      },
+                          )(await toJSONAsync(response));
+                          await mkdir(dirname(destination), {
+                            recursive: true,
+                          });
+                          await writeFile(destination, json);
+                        },
+                      });
                     }),
                   { concurrency: 4 },
                 );
@@ -195,7 +228,7 @@ export function staticDocsMetadata(): Plugin {
                 );
               }),
             (server) => Effect.promise(() => server.close()),
-          ),
+          ).pipe(Effect.provide(FetchHttpClient.layer)),
         );
       },
     },

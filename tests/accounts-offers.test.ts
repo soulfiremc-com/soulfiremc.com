@@ -5,19 +5,26 @@ import {
   getShopBySlug,
   type Shop,
 } from "@/lib/accounts-data";
+import { Effect } from "effect";
 import {
   getListingOffer,
-  getLiveShopData,
+  getLiveShopDataEffect,
   getShopAggregateOffer,
   hasLiveStock,
 } from "@/lib/accounts-offers";
+import { mockFetch, mockHttpClient } from "./support/http";
+
+const getLiveShopData = (shop: Shop) =>
+  Effect.runPromise(
+    getLiveShopDataEffect(shop).pipe(Effect.provide(mockHttpClient)),
+  );
 
 await test("live stock requests include cancellation and normalize category counts", async (t) => {
   const shop = getShopBySlug("ravealts");
   assert.ok(shop);
 
-  t.mock.method(globalThis, "fetch", (_input: unknown, init?: RequestInit) => {
-    assert.ok(init?.signal instanceof AbortSignal);
+  mockFetch(t, (_url, init) => {
+    assert.ok(init.signal instanceof AbortSignal);
     return Promise.resolve(Response.json({ mfa: 8 }));
   });
 
@@ -29,9 +36,7 @@ await test("NFA stock never counts as MFA stock", async (t) => {
   const shop = getShopBySlug("ravealts");
   assert.ok(shop);
 
-  t.mock.method(globalThis, "fetch", () =>
-    Promise.resolve(Response.json({ nfa: 50, mfa: 0 })),
-  );
+  mockFetch(t, () => Promise.resolve(Response.json({ nfa: 50, mfa: 0 })));
 
   const result = await getLiveShopData(shop);
   assert.deepEqual(result.stockByCategory, {
@@ -48,9 +53,9 @@ await test("AltsMC stock counts full-access products with the configured API key
   });
   process.env["ALTSMC_API_KEY"] = "amc_live_test";
 
-  t.mock.method(globalThis, "fetch", (input: unknown, init?: RequestInit) => {
-    assert.equal(String(input), "https://altsmc.com/v1/products");
-    assert.equal(new Headers(init?.headers).get("X-API-Key"), "amc_live_test");
+  mockFetch(t, (url, init) => {
+    assert.equal(url, "https://altsmc.com/v1/products");
+    assert.equal(new Headers(init.headers).get("X-API-Key"), "amc_live_test");
     return Promise.resolve(
       Response.json({
         data: {
@@ -85,9 +90,7 @@ await test("AltsMC stock stays unknown without an API key", async (t) => {
   const shop = getShopBySlug("alts-fast");
   assert.ok(shop);
   delete process.env["ALTSMC_API_KEY"];
-  const fetchMock = t.mock.method(globalThis, "fetch", () =>
-    Promise.resolve(Response.json({})),
-  );
+  const fetchMock = mockFetch(t, () => Promise.resolve(Response.json({})));
 
   assert.deepEqual(await getLiveShopData(shop), {});
   assert.equal(fetchMock.mock.callCount(), 0);
@@ -96,7 +99,7 @@ await test("AltsMC stock stays unknown without an API key", async (t) => {
 await test("shops without a stock feed skip the request and show no stock", async (t) => {
   const shop = getShopBySlug("nicealts");
   assert.ok(shop);
-  const fetchMock = t.mock.method(globalThis, "fetch", () =>
+  const fetchMock = mockFetch(t, () =>
     Promise.resolve(Response.json({ nfa: 5 })),
   );
 
@@ -193,7 +196,7 @@ await test("missing or failed stock lookups do not claim availability", async (t
     undefined,
   );
   assert.equal(getShopAggregateOffer(shop)?.availability, undefined);
-  t.mock.method(globalThis, "fetch", () =>
+  mockFetch(t, () =>
     Promise.resolve(new Response("Unavailable", { status: 503 })),
   );
   const liveData = await getLiveShopData(shop);

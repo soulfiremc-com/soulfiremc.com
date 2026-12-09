@@ -2,8 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect } from "effect";
 import { createElement } from "react";
-import { makeWebsiteMailer } from "@/lib/resend";
+import { makeWebsiteMailer, submitToResend } from "@/lib/resend";
 import { decodeJsonRecord } from "./support/json";
+import { mockFetch, requestBodyText, mockHttpClient } from "./support/http";
+
+const mailer = () =>
+  makeWebsiteMailer((submission) =>
+    Effect.runPromise(
+      submitToResend(submission).pipe(Effect.provide(mockHttpClient)),
+    ),
+  );
 
 const email = {
   from: "SoulFire <auth@transactional.soulfiremc.com>",
@@ -14,36 +22,38 @@ const email = {
 };
 
 await test("emails are posted to Resend once with HTML, text, and reply-to", async (t) => {
-  const fetchMock = t.mock.method(globalThis, "fetch", () =>
+  const fetchMock = mockFetch(t, () =>
     Promise.resolve(Response.json({ id: "email-1" })),
   );
-  await Effect.runPromise(makeWebsiteMailer().send(email));
+  await Effect.runPromise(mailer().send(email));
   assert.equal(fetchMock.mock.callCount(), 1);
-  const [url, init] = fetchMock.mock.calls[0]?.arguments ?? [];
+  const [url, init = {}] = fetchMock.mock.calls[0]?.arguments ?? [];
   assert.equal(url, "https://api.resend.com/emails");
-  assert.ok(init?.signal instanceof AbortSignal);
-  assert.equal(typeof init.body, "string");
-  const body = decodeJsonRecord(init.body);
+  assert.ok(init.signal instanceof AbortSignal);
+  assert.equal(
+    new Headers(init.headers).get("content-type"),
+    "application/json",
+  );
+  const body = decodeJsonRecord(requestBodyText(init));
   assert.equal(body["reply_to"], email.replyTo);
   assert.match(String(body["html"]), /123456/u);
   assert.match(String(body["text"]), /123456/u);
 });
 
 await test("a Resend rejection and a transport failure both fail without a retry", async (t) => {
-  const rejected = t.mock.method(globalThis, "fetch", () =>
+  const rejected = mockFetch(t, () =>
     Promise.resolve(Response.json({ message: "invalid" }, { status: 422 })),
   );
-  await assert.rejects(Effect.runPromise(makeWebsiteMailer().send(email)), {
+  await assert.rejects(Effect.runPromise(mailer().send(email)), {
     _tag: "EmailDeliveryError",
     reason: "rejected",
   });
   assert.equal(rejected.mock.callCount(), 1);
-  rejected.mock.restore();
 
-  const offline = t.mock.method(globalThis, "fetch", () =>
+  const offline = mockFetch(t, () =>
     Promise.reject(new TypeError("network down")),
   );
-  await assert.rejects(Effect.runPromise(makeWebsiteMailer().send(email)), {
+  await assert.rejects(Effect.runPromise(mailer().send(email)), {
     _tag: "EmailDeliveryError",
     reason: "transport",
   });
@@ -51,7 +61,7 @@ await test("a Resend rejection and a transport failure both fail without a retry
 });
 
 await test("a template that fails to render is a prepare failure and is never submitted", async (t) => {
-  const fetchMock = t.mock.method(globalThis, "fetch", () =>
+  const fetchMock = mockFetch(t, () =>
     Promise.resolve(Response.json({ id: "email-1" })),
   );
   // Fails only on the second render, so either the HTML or the plain-text
@@ -64,7 +74,7 @@ await test("a template that fails to render is a prepare failure and is never su
   }
   await assert.rejects(
     Effect.runPromise(
-      makeWebsiteMailer().send({
+      mailer().send({
         ...email,
         react: createElement(FlakyTemplate),
       }),

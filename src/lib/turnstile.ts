@@ -1,11 +1,11 @@
 import { SecureRandom } from "effect/crypto";
 import { Config, ConfigProvider, Effect, Schema } from "effect";
+import { FetchHttpClient, HttpBody, HttpClientRequest } from "effect/http";
 import { requestJson } from "@/lib/backend-http";
 
 const TURNSTILE_SITEVERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
-// oxlint-disable-next-line effecttsgo/unstable-api-usage -- Effect v4 builds secure random sources through this module.
 const webCryptoRandom = SecureRandom.make(SecureRandom.randomBytesUnsafe);
 
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
@@ -102,19 +102,18 @@ export const validateTurnstileTokenEffect = Effect.fn("validateTurnstileToken")(
     const formData = new FormData();
     formData.set("secret", secret);
     formData.set("response", token);
-    // oxlint-disable-next-line effecttsgo/unstable-api-usage -- Effect v4 provides secure UUIDs through this service.
     const secureRandom = yield* SecureRandom.SecureRandom;
     const idempotencyKey = yield* secureRandom.uuidV4();
     formData.set("idempotency_key", idempotencyKey);
     if (remoteIp) formData.set("remoteip", remoteIp);
 
     const result = yield* requestJson(
-      TURNSTILE_SITEVERIFY_URL,
+      HttpClientRequest.post(TURNSTILE_SITEVERIFY_URL, {
+        body: HttpBody.formData(formData),
+      }),
       turnstileResponseSchema,
-      {
-        init: { method: "POST", body: formData, cache: "no-store" },
-      },
     ).pipe(
+      Effect.provideService(FetchHttpClient.RequestInit, { cache: "no-store" }),
       Effect.mapError(() =>
         TurnstileVerificationError.make({ errorCodes: ["internal-error"] }),
       ),
@@ -137,6 +136,5 @@ export const validateTurnstileTokenEffect = Effect.fn("validateTurnstileToken")(
     }
     return undefined;
   },
-  // oxlint-disable-next-line effecttsgo/unstable-api-usage -- Supply the Web Crypto implementation for secure UUIDs.
   Effect.provideService(SecureRandom.SecureRandom, webCryptoRandom),
 );

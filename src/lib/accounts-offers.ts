@@ -7,9 +7,9 @@ import {
   Number as EffectNumber,
   Record as EffectRecord,
 } from "effect";
+import { HttpClientRequest } from "effect/http";
 import { requestJson, type RequestOptions } from "@/lib/backend-http";
 import { getCachedValue } from "@/lib/edge-cache";
-import { runWebsiteEffect } from "@/lib/effect-runtime";
 import type { AggregateOffer, Offer } from "schema-dts";
 import type { Category, Shop } from "@/lib/accounts-data";
 
@@ -98,9 +98,12 @@ function loadStockByCategory(slug: LiveStockShop, options: RequestOptions) {
   }
   const isRavealts = slug === "ravealts";
   return requestJson(
-    isRavealts ? RAVEALTS_STOCK_URL : LOCALTS_PRODUCTS_URL,
+    HttpClientRequest.get(
+      isRavealts ? RAVEALTS_STOCK_URL : LOCALTS_PRODUCTS_URL,
+      { headers: { Accept: "application/json" } },
+    ),
     Schema.Unknown,
-    { ...options, init: { headers: { Accept: "application/json" } } },
+    options,
   ).pipe(
     Effect.map((payload) =>
       isRavealts
@@ -128,12 +131,11 @@ const loadAltsmcStockByCategory = Effect.fn("Providers.altsmcStock")(function* (
   }
 
   const payload = yield* requestJson(
-    ALTSMC_PRODUCTS_URL,
+    HttpClientRequest.get(ALTSMC_PRODUCTS_URL, {
+      headers: { Accept: "application/json", "X-API-Key": apiKey },
+    }),
     altsmcProductsSchema,
-    {
-      ...options,
-      init: { headers: { Accept: "application/json", "X-API-Key": apiKey } },
-    },
+    options,
   );
   return parseAltsmcStockByCategory(payload);
 });
@@ -151,11 +153,6 @@ function parseAltsmcStockByCategory(
       0,
     ),
   };
-}
-
-/** Promise edge for external consumers; application programs use the native effect. */
-export function getLiveShopData(shop: Shop): Promise<LiveShopData> {
-  return runWebsiteEffect(getLiveShopDataEffect(shop));
 }
 
 function parseLocaltsStockByCategory(

@@ -5,12 +5,14 @@ import {
   getExpectedTurnstileHostname,
   validateTurnstileTokenEffect,
 } from "@/lib/turnstile";
+import { mockFetch, mockHttpClient } from "./support/http";
 
 const validateTurnstileToken = (
   input: Parameters<typeof validateTurnstileTokenEffect>[0],
 ) =>
   Effect.runPromise(
     validateTurnstileTokenEffect(input).pipe(
+      Effect.provide(mockHttpClient),
       Effect.match({
         onFailure: (error) => ({
           success: false,
@@ -29,7 +31,7 @@ await test("Turnstile validates tokens and configuration before making requests"
     else process.env["REVIEW_TURNSTILE_SECRET_KEY"] = original;
   });
   delete process.env["REVIEW_TURNSTILE_SECRET_KEY"];
-  const fetch = t.mock.method(globalThis, "fetch", () =>
+  const fetch = mockFetch(t, () =>
     Promise.resolve(Response.json({ success: true })),
   );
   for (const token of ["", "x".repeat(2049)]) {
@@ -59,28 +61,24 @@ await test("Turnstile checks response schemas, action and hostname without retry
     expectedAction: "review",
     expectedHostname: "example.com",
   };
-  const fetch = t.mock.method(
-    globalThis,
-    "fetch",
-    (_url: string, init: RequestInit) => {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
-      const form = init.body as FormData;
-      assert.equal(init.method, "POST");
-      assert.equal(init.cache, "no-store");
-      assert.equal(form.get("secret"), "test-secret");
-      assert.equal(form.get("response"), "token");
-      assert.equal(form.get("remoteip"), "192.0.2.1");
-      assert.ok(form.get("idempotency_key"));
-      assert.ok(init.signal instanceof AbortSignal);
-      return Promise.resolve(
-        Response.json({
-          success: true,
-          action: "review",
-          hostname: "example.com",
-        }),
-      );
-    },
-  );
+  const fetch = mockFetch(t, (_url, init) => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
+    const form = init.body as FormData;
+    assert.equal(init.method, "POST");
+    assert.equal(init.cache, "no-store");
+    assert.equal(form.get("secret"), "test-secret");
+    assert.equal(form.get("response"), "token");
+    assert.equal(form.get("remoteip"), "192.0.2.1");
+    assert.ok(form.get("idempotency_key"));
+    assert.ok(init.signal instanceof AbortSignal);
+    return Promise.resolve(
+      Response.json({
+        success: true,
+        action: "review",
+        hostname: "example.com",
+      }),
+    );
+  });
   assert.deepEqual(await validateTurnstileToken(input), {
     success: true,
     errorCodes: [],
