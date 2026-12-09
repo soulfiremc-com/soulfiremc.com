@@ -38,18 +38,22 @@ const getAccountDiscordInvites = createServerFn({ method: "GET" }).handler(() =>
   runProviders(loadAllAccountInvites()),
 );
 
+// Prerendered pages carry the stock seen at build time, which has no provider
+// keys. Refetch on mount; the Worker caches stock at the edge for 60 seconds.
+const LIVE_STOCK_STALE_TIME = 0;
+
 export function accountLiveShopDataQueryOptions(slug: string) {
   return queryOptions({
     queryKey: ["accounts", slug, "live-shop-data"],
     queryFn: ({ signal }) => getAccountLiveShopData({ data: slug, signal }),
-    staleTime: 60_000,
+    staleTime: LIVE_STOCK_STALE_TIME,
   });
 }
 
 export const allAccountLiveShopDataQueryOptions = queryOptions({
   queryKey: ["accounts", "live-shop-data"],
   queryFn: ({ signal }) => getAllAccountLiveShopData({ signal }),
-  staleTime: 60_000,
+  staleTime: LIVE_STOCK_STALE_TIME,
 });
 
 export function accountDiscordInviteQueryOptions(slug: string) {
