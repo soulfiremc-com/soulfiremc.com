@@ -1,4 +1,4 @@
-import { desc, gte, sql } from "drizzle-orm";
+import { asc, gte, sql } from "drizzle-orm";
 import { DateTime, Effect, Schema } from "effect";
 import { SHOPS } from "@/lib/accounts-data";
 import { db } from "@/lib/db";
@@ -78,29 +78,35 @@ export const recordOutboundClick = Effect.fn("OutboundClicks.record")(
   },
 );
 
-export type OutboundClickTotal = {
+export type OutboundClickDailyCount = {
   partnerId: string;
   placement: string;
+  /** The UTC day, as YYYY-MM-DD. */
+  day: string;
   clicks: number;
 };
 
-/** Click totals per partner and placement since the given UTC day. */
-export const getOutboundClickTotals = Effect.fn("OutboundClicks.totals")(
-  function* (sinceDay: string) {
-    return yield* Effect.tryPromise({
-      try: (): Promise<OutboundClickTotal[]> =>
-        db
-          .select({
-            partnerId: outboundClickCount.partnerId,
-            placement: outboundClickCount.placement,
-            clicks: sql<number>`sum(${outboundClickCount.count})`,
-          })
-          .from(outboundClickCount)
-          .where(gte(outboundClickCount.day, sinceDay))
-          .groupBy(outboundClickCount.partnerId, outboundClickCount.placement)
-          .orderBy(desc(sql`sum(${outboundClickCount.count})`)),
-      catch: (cause) =>
-        OutboundClickStoreError.make({ operation: "totals", cause }),
-    });
-  },
-);
+/** Daily click counts per partner and placement since the given UTC day. */
+export const getOutboundClickDailyCounts = Effect.fn(
+  "OutboundClicks.dailyCounts",
+)(function* (sinceDay: string) {
+  return yield* Effect.tryPromise({
+    try: (): Promise<OutboundClickDailyCount[]> =>
+      db
+        .select({
+          partnerId: outboundClickCount.partnerId,
+          placement: outboundClickCount.placement,
+          day: outboundClickCount.day,
+          clicks: outboundClickCount.count,
+        })
+        .from(outboundClickCount)
+        .where(gte(outboundClickCount.day, sinceDay))
+        .orderBy(
+          asc(outboundClickCount.day),
+          asc(outboundClickCount.partnerId),
+          asc(outboundClickCount.placement),
+        ),
+    catch: (cause) =>
+      OutboundClickStoreError.make({ operation: "totals", cause }),
+  });
+});

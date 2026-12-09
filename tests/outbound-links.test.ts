@@ -5,7 +5,7 @@ import { Effect, Record as EffectRecord } from "effect";
 import { Miniflare } from "miniflare";
 import { runWithD1Database } from "@/lib/db";
 import {
-  getOutboundClickTotals,
+  getOutboundClickDailyCounts,
   isSameSiteRequest,
   parseOutboundClick,
   recordOutboundClick,
@@ -241,16 +241,24 @@ void test("D1 keeps one daily total per partner and placement", async () => {
             placement: "get_accounts.discord",
           });
 
-          const totals = yield* getOutboundClickTotals("1970-01-01");
-          assert.deepEqual(totals, [
-            { partnerId: "localts", placement: "get_accounts.card", clicks: 2 },
+          const counts = yield* getOutboundClickDailyCounts("1970-01-01");
+          const today = defined(counts[0]).day;
+          assert.match(today, /^\d{4}-\d{2}-\d{2}$/u);
+          assert.deepEqual(counts, [
+            {
+              partnerId: "localts",
+              placement: "get_accounts.card",
+              day: today,
+              clicks: 2,
+            },
             {
               partnerId: "localts",
               placement: "get_accounts.discord",
+              day: today,
               clicks: 1,
             },
           ]);
-          const futureTotals = yield* getOutboundClickTotals("9999-01-01");
+          const futureTotals = yield* getOutboundClickDailyCounts("9999-01-01");
           assert.deepEqual(futureTotals, []);
         }),
       ),

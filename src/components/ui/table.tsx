@@ -1,3 +1,4 @@
+import { cva, type VariantProps } from "class-variance-authority";
 "use client";
 
 import { cn } from "cn";
@@ -53,12 +54,32 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   );
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+// Numeric columns align right and use digits of equal width, so values
+// line up down the column.
+const tableColumnVariants = cva("", {
+  variants: {
+    variant: {
+      default: "",
+      numeric: "text-right tabular-nums",
+    },
+  },
+  defaultVariants: {
+    variant: "default",
+  },
+});
+
+function TableHead({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<"th"> & VariantProps<typeof tableColumnVariants>) {
   return (
     <th
       data-slot="table-head"
+      data-variant={variant}
       className={cn(
         "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        tableColumnVariants({ variant }),
         className,
       )}
       {...props}
@@ -66,12 +87,18 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   );
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+function TableCell({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<"td"> & VariantProps<typeof tableColumnVariants>) {
   return (
     <td
       data-slot="table-cell"
+      data-variant={variant}
       className={cn(
         "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        tableColumnVariants({ variant }),
         className,
       )}
       {...props}

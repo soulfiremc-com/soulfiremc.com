@@ -43,6 +43,9 @@ export default defineConfig(({ isPreview }) => ({
       REVIEW_TURNSTILE_SECRET_KEY: bindings.secret(),
       DISCORD_BOT_TOKEN: bindings.secret(),
       ALTSMC_API_KEY: bindings.secret(),
+      // A PostHog personal API key with only `query:read`, for the admin
+      // partner click report.
+      POSTHOG_QUERY_API_KEY: bindings.secret(),
       // Previews get their own database so pull request code never touches
       // production data or schema.
       DB: isPreview
