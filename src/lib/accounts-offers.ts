@@ -65,9 +65,21 @@ export const getLiveShopDataEffect = Effect.fn("Providers.liveStock")(
         timeoutMs: options?.timeoutMs ?? LIVE_SHOP_REQUEST_TIMEOUT_MS,
         retries: 0,
       }).pipe(
-        Effect.map((stock) => stock ?? null),
+        Effect.filterOrElse(
+          (stock): stock is LiveStockByCategory => stock !== undefined,
+          () =>
+            Effect.logWarning("Live stock payload had no known categories", {
+              shop: slug,
+            }).pipe(Effect.as(null)),
+        ),
         // Missing live stock remains unknown, rather than implying availability.
-        Effect.orElseSucceed(() => null),
+        Effect.catch((error) =>
+          Effect.logWarning("Live stock lookup failed", {
+            shop: slug,
+            reason: error.reason,
+            status: error.status,
+          }).pipe(Effect.as(null)),
+        ),
       ),
       // A Worker request cannot await work owned by another request, so
       // pending loads must never be shared across requests.
@@ -110,7 +122,10 @@ const loadAltsmcStockByCategory = Effect.fn("Providers.altsmcStock")(function* (
     ),
     Effect.orElseSucceed(() => ""),
   );
-  if (!apiKey) return undefined;
+  if (!apiKey) {
+    yield* Effect.logWarning("AltsMC stock skipped: ALTSMC_API_KEY is not set");
+    return undefined;
+  }
 
   const payload = yield* requestJson(
     ALTSMC_PRODUCTS_URL,
