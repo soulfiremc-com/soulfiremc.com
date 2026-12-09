@@ -463,7 +463,9 @@ void test("bots that meet at exactly the same position separate safely", () => {
   assert.ok(first && second && enemy);
   state.bots = [first, second, enemy];
   for (const bot of [first, second]) {
-    [bot.x, bot.z] = state.teams[0].home;
+    const [homeX, homeZ] = state.teams[0].home;
+    bot.x = homeX;
+    bot.z = homeZ;
     bot.health = 5;
     bot.task = "retreat";
     bot.genome.caution = 1;

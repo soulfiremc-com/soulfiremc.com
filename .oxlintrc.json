@@ -551,7 +551,25 @@
     "unicorn/prefer-number-properties": "error",
     "unicorn/relative-url-style": "error",
     "effecttsgo/strict-effect-provide": "error",
-    "eslint/arrow-body-style": "error"
+    "eslint/arrow-body-style": "error",
+    "effecttsgo/global-random": "error",
+    "effecttsgo/global-fetch": "error",
+    "effecttsgo/global-timers": "error",
+    "effecttsgo/process-env": "error",
+    "eslint/no-template-curly-in-string": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-empty-interface": "error",
+    "unicorn/require-array-join-separator": "error",
+    "eslint/prefer-object-spread": "error",
+    "typescript/no-var-requires": "error",
+    "eslint/no-labels": "error",
+    "unicorn/no-unreadable-array-destructuring": "error",
+    "typescript/non-nullable-type-assertion-style": "error",
+    "unicorn/custom-error-definition": "error",
+    "promise/param-names": "error",
+    "eslint/func-name-matching": "error",
+    "typescript/parameter-properties": "error",
+    "import/extensions": "error"
   },
   "overrides": [
     {
@@ -717,6 +735,29 @@
       "rules": {
         "effecttsgo/new-promise": "off",
         "effecttsgo/schema-sync": "off"
+      }
+    },
+    {
+      // Browser UI code uses DOM timers, fetch and Math.random outside any Effect program.
+      "files": [
+        "src/components/**/*.tsx",
+        "src/components/home/voxel-renderer.ts",
+        "src/lib/integrations/posthog.ts",
+        "src/routes/**/get-accounts/index.tsx"
+      ],
+      "rules": {
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-timers": "off"
+      }
+    },
+    {
+      // node:test suites set process.env, stub timers and fetch a running site directly.
+      "files": ["tests/**"],
+      "rules": {
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/process-env": "off"
       }
     },
     {

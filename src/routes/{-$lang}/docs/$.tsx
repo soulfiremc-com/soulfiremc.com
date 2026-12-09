@@ -143,10 +143,7 @@ const clientLoader = browserCollections.docs.createClientLoader<{
 }>({
   id: "docs-page",
   // fumadocs calls this as a hook inside its renderer component.
-  component: function useDocsPage(
-    { default: MdxContent, toc, frontmatter, lastModified },
-    props,
-  ) {
+  component({ default: MdxContent, toc, frontmatter, lastModified }, props) {
     return (
       <DocsPage
         toc={toc}

@@ -85,6 +85,40 @@ await test("Discord user reads retry transient failures and metadata writes rema
   assert.equal(fetch.mock.callCount(), 3);
 });
 
+await test("Discord OAuth requests read the client credentials from the environment", async (t) => {
+  const original = { ...process.env };
+  t.after(() => {
+    process.env = original;
+  });
+  process.env["DISCORD_CLIENT_ID"] = "client-id";
+  process.env["DISCORD_CLIENT_SECRET"] = "client-secret";
+  const requests: { url: string; body: unknown }[] = [];
+  t.mock.method(globalThis, "fetch", (url: string, init: RequestInit) => {
+    requests.push({ url, body: init.body });
+    return Promise.resolve(new Response(null, { status: 400 }));
+  });
+
+  await assert.rejects(
+    exchangeDiscordCode("code", "https://example.com/callback"),
+  );
+  await assert.rejects(
+    pushLinkedRoleMetadata("token", {
+      platform_name: "SoulFire",
+      platform_username: null,
+      metadata: {},
+    }),
+  );
+
+  const [exchange, push] = requests;
+  assert.ok(exchange && push);
+  assert.ok(exchange.body instanceof URLSearchParams);
+  assert.equal(exchange.body.get("client_id"), "client-id");
+  assert.equal(exchange.body.get("client_secret"), "client-secret");
+  assert.ok(
+    push.url.endsWith("/users/@me/applications/client-id/role-connection"),
+  );
+});
+
 await test("Discord resolves relative redirects, bounds redirect loops, and accepts direct codes", async (t) => {
   const fetch = t.mock.method(
     globalThis,

@@ -1,4 +1,4 @@
-import { Context, Schema, Effect } from "effect";
+import { Config, ConfigProvider, Context, Schema, Effect } from "effect";
 import { render } from "react-email";
 import { ExternalRequestError, requestVoid } from "@/lib/backend-http";
 import { runWebsiteEffect } from "@/lib/effect-runtime";
@@ -56,25 +56,35 @@ async function submitToResend(
 ): Promise<{ error: unknown }> {
   try {
     await Effect.runPromise(
-      requestVoid(RESEND_EMAILS_URL, {
-        init: {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${process.env["RESEND_API_KEY"] ?? ""}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            from: email.from,
-            to: email.to,
-            reply_to: email.replyTo,
-            subject: email.subject,
-            html: email.html,
-            text: email.text,
+      Config.String("RESEND_API_KEY").pipe(
+        Config.withDefault(""),
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromEnv(),
+        ),
+        Effect.orElseSucceed(() => ""),
+        Effect.flatMap((apiKey) =>
+          requestVoid(RESEND_EMAILS_URL, {
+            init: {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${apiKey}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                from: email.from,
+                to: email.to,
+                reply_to: email.replyTo,
+                subject: email.subject,
+                html: email.html,
+                text: email.text,
+              }),
+            },
+            timeoutMs: RESEND_TIMEOUT_MS,
+            retries: 0,
           }),
-        },
-        timeoutMs: RESEND_TIMEOUT_MS,
-        retries: 0,
-      }),
+        ),
+      ),
     );
     return { error: null };
   } catch (error) {

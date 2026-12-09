@@ -10,11 +10,11 @@ import {
 const savedReview = { ok: true, ratingStatus: "approved" } as const;
 
 function deferred<T>() {
-  let resolve!: (value: T | PromiseLike<T>) => void;
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
+  let settle!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((resolve) => {
+    settle = resolve;
   });
-  return { promise, resolve };
+  return { promise, resolve: settle };
 }
 
 function setup(

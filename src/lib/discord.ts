@@ -73,25 +73,41 @@ export function runWithDiscordLookupScope<T>(callback: () => T): T {
   return lookupStorage.run(createLookupScope(), callback);
 }
 
-export function exchangeDiscordCodeEffect(code: string, redirectUri: string) {
-  return requestJson(
-    `${DISCORD_API_BASE}/oauth2/token`,
-    discordOAuthTokensSchema,
-    {
-      init: {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          client_id: process.env["DISCORD_CLIENT_ID"] ?? "",
-          client_secret: process.env["DISCORD_CLIENT_SECRET"] ?? "",
-          grant_type: "authorization_code",
-          code,
-          redirect_uri: redirectUri,
-        }),
-      },
-    },
+/** Reads an optional Worker variable. A missing or invalid value is empty. */
+function readEnvString(name: string) {
+  return Config.String(name).pipe(
+    Config.withDefault(""),
+    Effect.provideService(
+      ConfigProvider.ConfigProvider,
+      ConfigProvider.fromEnv(),
+    ),
+    Effect.orElseSucceed(() => ""),
   );
 }
+
+export const exchangeDiscordCodeEffect = Effect.fn("exchangeDiscordCode")(
+  function* (code: string, redirectUri: string) {
+    const clientId = yield* readEnvString("DISCORD_CLIENT_ID");
+    const clientSecret = yield* readEnvString("DISCORD_CLIENT_SECRET");
+    return yield* requestJson(
+      `${DISCORD_API_BASE}/oauth2/token`,
+      discordOAuthTokensSchema,
+      {
+        init: {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            client_id: clientId,
+            client_secret: clientSecret,
+            grant_type: "authorization_code",
+            code,
+            redirect_uri: redirectUri,
+          }),
+        },
+      },
+    );
+  },
+);
 
 export function getDiscordUserEffect(accessToken: string) {
   return requestJson(`${DISCORD_API_BASE}/users/@me`, discordUserSchema, {
@@ -103,19 +119,22 @@ export function pushLinkedRoleMetadataEffect(
   accessToken: string,
   metadata: LinkedRoleMetadata,
 ) {
-  const appId = process.env["DISCORD_CLIENT_ID"] ?? "";
-  return requestVoid(
-    `${DISCORD_API_BASE}/users/@me/applications/${appId}/role-connection`,
-    {
-      init: {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
+  return readEnvString("DISCORD_CLIENT_ID").pipe(
+    Effect.flatMap((appId) =>
+      requestVoid(
+        `${DISCORD_API_BASE}/users/@me/applications/${appId}/role-connection`,
+        {
+          init: {
+            method: "PUT",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(metadata),
+          },
         },
-        body: JSON.stringify(metadata),
-      },
-    },
+      ),
+    ),
   );
 }
 
@@ -201,14 +220,7 @@ export const fetchDiscordInviteEffect = Effect.fn("fetchDiscordInvite")(
       cacheKey: getDiscordCacheKey("invite", inviteCode),
       negativeTtlSeconds: DISCORD_NEGATIVE_CACHE_TTL_SECONDS,
       load: Effect.gen(function* () {
-        const token = yield* Config.String("DISCORD_BOT_TOKEN").pipe(
-          Config.withDefault(""),
-          Effect.provideService(
-            ConfigProvider.ConfigProvider,
-            ConfigProvider.fromEnv(),
-          ),
-          Effect.orElseSucceed(() => ""),
-        );
+        const token = yield* readEnvString("DISCORD_BOT_TOKEN");
         return yield* requestJson(
           `${DISCORD_API_BASE}/invites/${inviteCode}?with_counts=true`,
           discordInviteSchema,
