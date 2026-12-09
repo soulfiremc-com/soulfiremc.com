@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getOwnAvatarUrl } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 
 export type UserAvatarProps = {
@@ -62,7 +63,7 @@ export function UserAvatar({
       )}
     >
       <AvatarImage
-        src={resolvedUser?.image ?? undefined}
+        src={getOwnAvatarUrl(resolvedUser?.image, resolvedUser?.id)}
         alt={
           resolvedUser?.displayUsername ||
           resolvedUser?.name ||

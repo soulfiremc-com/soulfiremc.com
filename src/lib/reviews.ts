@@ -1,7 +1,7 @@
 import { Effect, Number as EffectNumber, Record as EffectRecord } from "effect";
 import { reviewQuery, ReviewDatabase } from "@/lib/review-database";
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import { getAvatarUrl } from "@/lib/avatar";
+import { getPublicAvatarUrl } from "@/lib/avatar";
 import { user } from "@/lib/db/auth-schema";
 import { review } from "@/lib/db/schema";
 import {
@@ -194,7 +194,7 @@ export const getWrittenReviews = Effect.fn("Reviews.getWrittenReviews")(
           createdAt: review.createdAt,
           username: user.username,
           displayUsername: user.displayUsername,
-          userEmail: user.email,
+          userId: user.id,
           userImage: user.image,
         })
         .from(review)
@@ -215,7 +215,7 @@ export const getWrittenReviews = Effect.fn("Reviews.getWrittenReviews")(
       invited: row.invited,
       createdAt: row.createdAt.toISOString(),
       authorName: row.displayUsername ?? row.username ?? "User",
-      authorImage: getAvatarUrl(row.userImage, row.userEmail),
+      authorImage: getPublicAvatarUrl(row.userImage, row.userId),
     }));
   },
 );
@@ -368,6 +368,7 @@ export const getPendingReviewComments = Effect.fn(
         createdAt: review.createdAt,
         username: user.username,
         displayUsername: user.displayUsername,
+        userId: user.id,
         userEmail: user.email,
         userImage: user.image,
       })
@@ -402,7 +403,7 @@ export const getPendingReviewComments = Effect.fn(
       createdAt: row.createdAt.toISOString(),
       authorName: row.displayUsername ?? row.username ?? "User",
       authorEmail: row.userEmail,
-      authorImage: getAvatarUrl(row.userImage, row.userEmail),
+      authorImage: getPublicAvatarUrl(row.userImage, row.userId),
     };
   });
 });

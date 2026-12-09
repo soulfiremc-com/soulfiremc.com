@@ -321,22 +321,6 @@ function CookiePolicy() {
               </a>
             </TableCell>
           </TableRow>
-          <TableRow>
-            <TableCell>Gravatar</TableCell>
-            <TableCell>
-              Avatar images in the account menu and next to reviews. Requests
-              include an MD5 hash of the user&apos;s email.
-            </TableCell>
-            <TableCell>
-              <a
-                href="https://automattic.com/privacy/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Automattic Privacy Policy
-              </a>
-            </TableCell>
-          </TableRow>
         </TableBody>
       </LegalTable>
 

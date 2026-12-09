@@ -40,6 +40,7 @@ import { Route as Char123LangChar125DonateRouteImport } from './routes/{-$lang}/
 import { Route as Char123LangChar125DownloadRouteImport } from './routes/{-$lang}/download'
 import { Route as Char123LangChar125PricingRouteImport } from './routes/{-$lang}/pricing'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiAvatarUserIdRouteImport } from './routes/api/avatar.$userId'
 import { Route as ApiSearchIndexLangRouteImport } from './routes/api/search-index/$lang'
 import { Route as OgDocsImageDotwebpRouteImport } from './routes/og/docs/image[.]webp'
 import { Route as Char123LangChar125DocsSplatRouteImport } from './routes/{-$lang}/docs/$'
@@ -216,6 +217,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAvatarUserIdRoute = ApiAvatarUserIdRouteImport.update({
+  id: '/api/avatar/$userId',
+  path: '/api/avatar/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSearchIndexLangRoute = ApiSearchIndexLangRouteImport.update({
   id: '/api/search-index/$lang',
   path: '/api/search-index/$lang',
@@ -343,6 +349,7 @@ export interface FileRoutesByFullPath {
   '/resources/': typeof ResourcesIndexRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/avatar/$userId': typeof ApiAvatarUserIdRoute
   '/api/search-index/$lang': typeof ApiSearchIndexLangRoute
   '/og/docs/image.webp': typeof OgDocsImageDotwebpRoute
   '/{-$lang}/docs/$': typeof Char123LangChar125DocsSplatRoute
@@ -390,6 +397,7 @@ export interface FileRoutesByTo {
   '/resources': typeof ResourcesIndexRoute
   '/{-$lang}': typeof Char123LangChar125IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/avatar/$userId': typeof ApiAvatarUserIdRoute
   '/api/search-index/$lang': typeof ApiSearchIndexLangRoute
   '/og/docs/image.webp': typeof OgDocsImageDotwebpRoute
   '/{-$lang}/docs/$': typeof Char123LangChar125DocsSplatRoute
@@ -440,6 +448,7 @@ export interface FileRoutesById {
   '/resources/': typeof ResourcesIndexRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/avatar/$userId': typeof ApiAvatarUserIdRoute
   '/api/search-index/$lang': typeof ApiSearchIndexLangRoute
   '/og/docs/image.webp': typeof OgDocsImageDotwebpRoute
   '/{-$lang}/docs/$': typeof Char123LangChar125DocsSplatRoute
@@ -491,6 +500,7 @@ export interface FileRouteTypes {
     | '/resources/'
     | '/{-$lang}/'
     | '/api/auth/$'
+    | '/api/avatar/$userId'
     | '/api/search-index/$lang'
     | '/og/docs/image.webp'
     | '/{-$lang}/docs/$'
@@ -538,6 +548,7 @@ export interface FileRouteTypes {
     | '/resources'
     | '/{-$lang}'
     | '/api/auth/$'
+    | '/api/avatar/$userId'
     | '/api/search-index/$lang'
     | '/og/docs/image.webp'
     | '/{-$lang}/docs/$'
@@ -587,6 +598,7 @@ export interface FileRouteTypes {
     | '/resources/'
     | '/{-$lang}/'
     | '/api/auth/$'
+    | '/api/avatar/$userId'
     | '/api/search-index/$lang'
     | '/og/docs/image.webp'
     | '/{-$lang}/docs/$'
@@ -630,6 +642,7 @@ export interface RootRouteChildren {
   BlogIndexRoute: typeof BlogIndexRoute
   ResourcesIndexRoute: typeof ResourcesIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiAvatarUserIdRoute: typeof ApiAvatarUserIdRoute
   ApiSearchIndexLangRoute: typeof ApiSearchIndexLangRoute
   OgDocsImageDotwebpRoute: typeof OgDocsImageDotwebpRoute
   ApiDiscordLinkedRoleCallbackRoute: typeof ApiDiscordLinkedRoleCallbackRoute
@@ -860,6 +873,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/avatar/$userId': {
+      id: '/api/avatar/$userId'
+      path: '/api/avatar/$userId'
+      fullPath: '/api/avatar/$userId'
+      preLoaderRoute: typeof ApiAvatarUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/search-index/$lang': {
       id: '/api/search-index/$lang'
       path: '/api/search-index/$lang'
@@ -1053,6 +1073,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogIndexRoute: BlogIndexRoute,
   ResourcesIndexRoute: ResourcesIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiAvatarUserIdRoute: ApiAvatarUserIdRoute,
   ApiSearchIndexLangRoute: ApiSearchIndexLangRoute,
   OgDocsImageDotwebpRoute: OgDocsImageDotwebpRoute,
   ApiDiscordLinkedRoleCallbackRoute: ApiDiscordLinkedRoleCallbackRoute,

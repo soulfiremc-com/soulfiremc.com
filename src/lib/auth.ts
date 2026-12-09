@@ -21,7 +21,6 @@ import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { emailHarmony } from "better-auth-harmony";
 import { eq } from "drizzle-orm";
 import { CAPTCHA_ENDPOINTS } from "@/lib/auth/captcha-endpoints";
-import { getAvatarUrl } from "@/lib/avatar";
 import { db } from "@/lib/db";
 import * as generatedAuthSchema from "@/lib/db/auth-schema";
 import { user as authUser } from "@/lib/db/auth-schema";
@@ -204,7 +203,6 @@ export const auth = betterAuth({
           return {
             data: {
               ...user,
-              image: getAvatarUrl(user.image, user.email),
               username: user["username"] ?? uniqueUsername,
               displayUsername: user["displayUsername"] ?? uniqueUsername,
             },

@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getOwnAvatarUrl } from "@/lib/avatar";
 import { sessionQueryOptions } from "@/lib/auth/session-query";
 import { authClient } from "@/lib/auth-client";
 import { useT } from "@/lib/i18n-react";
@@ -54,7 +55,7 @@ function SessionAvatar() {
   return (
     <Avatar>
       <AvatarImage
-        src={user?.image ?? undefined}
+        src={getOwnAvatarUrl(user?.image, user?.id)}
         alt={user?.displayUsername || user?.name || user?.email}
       />
       <AvatarFallback>

@@ -1,50 +1,59 @@
-import { createHash } from "node:crypto";
-
 const ALLOWED_AVATAR_HOSTNAMES = new Set([
   "avatars.githubusercontent.com",
   "cdn.discordapp.com",
   "github.com",
   "media.discordapp.net",
-  "www.gravatar.com",
-  "gravatar.com",
 ]);
 
-export function getGravatarUrl(email: string, size = 160) {
-  const hash = createHash("md5")
-    .update(email.trim().toLowerCase())
-    .digest("hex");
-  const params = new URLSearchParams({
-    d: "retro",
-    s: String(size),
-  });
+// Accounts created before the avatar proxy stored a Gravatar URL with an
+// email hash in `user.image`.
+const GRAVATAR_HOSTNAMES = new Set(["www.gravatar.com", "gravatar.com"]);
 
-  return `https://www.gravatar.com/avatar/${hash}?${params.toString()}`;
-}
-
-export function isAllowedRemoteAvatarUrl(value: string) {
+function parseUrl(value: string): URL | null {
   try {
-    const url = new URL(value);
-    return (
-      (url.protocol === "https:" || url.protocol === "http:") &&
-      ALLOWED_AVATAR_HOSTNAMES.has(url.hostname)
-    );
+    return new URL(value);
   } catch {
-    return false;
-  }
-}
-
-export function getAvatarUrl(
-  image: string | null | undefined,
-  email: string | null | undefined,
-  size?: number,
-) {
-  if (image && isAllowedRemoteAvatarUrl(image)) {
-    return image;
-  }
-
-  if (!email) {
     return null;
   }
+}
 
-  return getGravatarUrl(email, size);
+function isAllowedRemoteAvatarUrl(value: string) {
+  const url = parseUrl(value);
+  return (
+    url !== null &&
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    ALLOWED_AVATAR_HOSTNAMES.has(url.hostname)
+  );
+}
+
+function isGravatarUrl(value: string) {
+  const url = parseUrl(value);
+  return url !== null && GRAVATAR_HOSTNAMES.has(url.hostname);
+}
+
+/**
+ * Our server looks up the user's Gravatar, so pages never contain a value
+ * derived from their email address.
+ */
+export function getAvatarProxyPath(userId: string) {
+  return `/api/avatar/${encodeURIComponent(userId)}`;
+}
+
+/** The avatar other visitors see. Only known image hosts pass through. */
+export function getPublicAvatarUrl(
+  image: string | null | undefined,
+  userId: string,
+) {
+  return image && isAllowedRemoteAvatarUrl(image)
+    ? image
+    : getAvatarProxyPath(userId);
+}
+
+/** The signed-in user's own avatar, including an image they uploaded. */
+export function getOwnAvatarUrl(
+  image: string | null | undefined,
+  userId: string | undefined,
+) {
+  if (image && !isGravatarUrl(image)) return image;
+  return userId ? getAvatarProxyPath(userId) : undefined;
 }

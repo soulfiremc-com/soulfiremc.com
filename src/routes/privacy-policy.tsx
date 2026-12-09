@@ -416,8 +416,9 @@ function PrivacyPolicy() {
               public reviews
             </TableCell>
             <TableCell>
-              MD5 hash of your email address, plus the IP address of each
-              visitor whose browser loads the image
+              SHA-256 hash of your email address, sent from our server. Browsers
+              load the image from our website, so Gravatar does not receive
+              visitors&apos; IP addresses
             </TableCell>
           </TableRow>
           <TableRow>
