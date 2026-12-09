@@ -932,6 +932,25 @@ export const SHOPS: Shop[] = [
       },
     },
   },
+  {
+    slug: "blatantmp",
+    name: "Blatant Marketplace",
+    logo: "/accounts/blatantmp.png",
+    url: "https://blatantmp.sellauth.com",
+    websiteUrl: "https://blatantmp.sellauth.com",
+    discordUrl: "https://discord.gg/cheapmfa",
+    paymentMethods: ["Crypto (LTC)", "PayPal"],
+    startDate: "Nov 2026",
+    listings: {
+      "mfa-accounts": {
+        summary: "providers.accounts.blatantmp.mfa.summary",
+        badges: [],
+        // Marketplace prices vary by seller, so they are not sorted.
+        price: "common.variesBySeller",
+        priceDetails: "providers.accounts.blatantmp.mfa.priceDetails",
+      },
+    },
+  },
 ];
 
 export function getShopBySlug(slug: string): Shop | undefined {

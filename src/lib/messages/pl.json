@@ -382,6 +382,8 @@
   "providers.accounts.ravealts.nfa.summary": "Panel oparty na kredytach z natychmiastową dostawą, weryfikacją na żywo, dostępem do API i publicznymi pakietami kredytów. Sprzedaje też klucze Dispenser do automatycznego generowania hurtowego.",
   "providers.accounts.shibamc.mfa.priceDetails": "Sprzedawcy sami ustalają ceny, od 5,00 USD za konto. Negocjuj przez „Make Offer” lub dodaj prośbę WTB przy większych zamówieniach. Płatności w Litecoin lub Solana trafiają do escrow pośrednika aż do zwolnienia, a spory są rozstrzygane prywatnie, zanim środki trafią do sprzedawcy.",
   "providers.accounts.shibamc.mfa.summary": "Rynek peer-to-peer z kontami Minecraft z pełnym dostępem i kodami peleryn. Sprzedawcy wybierają natychmiastową automatyczną dostawę lub ręczny escrow z pośrednikiem. Kupujący mogą składać oferty lub dodawać prośby na tablicy WTB.",
+  "providers.accounts.blatantmp.mfa.priceDetails": "Większość kont kosztuje około 5,00 $, ale każdy sprzedawca ustala własną cenę. Płatność przez Litecoin lub PayPal. Sklep od czasu do czasu oferuje kupony.",
+  "providers.accounts.blatantmp.mfa.summary": "Rynek kont MFA Minecraft z pełnym dostępem z własnym sklepem SellAuth. Stan magazynowy uzupełnia się automatycznie, a wsparcie działa przez tickety na Discordzie.",
   "providers.accounts.since": "Od {date}",
   "providers.accounts.skycron.nfa.priceDetails": "Dostęp do generatora działa przez bota Discord. Obejmuje konta bez banów na Hypixel, DonutSMP, Minemen, GommeHD i CubeCraft.",
   "providers.accounts.skycron.nfa.summary": "Generator NFA przez bota Discord: konta bez banów na Hypixel, DonutSMP, Minemen, GommeHD i CubeCraft oraz konta z banami. Krótkie odstępy pozwalają sprawnie generować kolejne konta.",

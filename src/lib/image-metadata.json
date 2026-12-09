@@ -128,6 +128,28 @@
       }
     ]
   },
+  "/accounts/blatantmp.png": {
+    "width": 256,
+    "height": 256,
+    "variants": [
+      {
+        "width": 48,
+        "src": "/_images/70f97c80838cd658c080-48.webp"
+      },
+      {
+        "width": 96,
+        "src": "/_images/70f97c80838cd658c080-96.webp"
+      },
+      {
+        "width": 192,
+        "src": "/_images/70f97c80838cd658c080-192.webp"
+      },
+      {
+        "width": 256,
+        "src": "/_images/70f97c80838cd658c080-256.webp"
+      }
+    ]
+  },
   "/accounts/eldorado.png": {
     "width": 192,
     "height": 192,

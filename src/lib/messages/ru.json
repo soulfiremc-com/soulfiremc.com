@@ -382,6 +382,8 @@
   "providers.accounts.ravealts.nfa.summary": "Панель на кредитах с мгновенной выдачей, проверкой в реальном времени, API и публичными пакетами кредитов. Также продаёт ключи Dispenser для автоматической массовой генерации.",
   "providers.accounts.shibamc.mfa.priceDetails": "Продавцы сами назначают цены, от 5,00 $ за аккаунт. Торгуйтесь через Make Offer или оставьте WTB-запрос для оптовых заказов. Оплата в Litecoin или Solana хранится на эскроу посредника до подтверждения, а споры решаются приватно до перевода средств продавцу.",
   "providers.accounts.shibamc.mfa.summary": "P2P-площадка аккаунтов Minecraft с полным доступом и кодов плащей. Продавцы выбирают мгновенную автоматическую выдачу или ручной эскроу через посредника. Покупатели могут предлагать цену или оставлять запросы на доске WTB.",
+  "providers.accounts.blatantmp.mfa.priceDetails": "Большинство аккаунтов стоит около $5.00, но каждый продавец устанавливает свою цену. Оплата через Litecoin или PayPal. Магазин время от времени проводит купоны.",
+  "providers.accounts.blatantmp.mfa.summary": "Маркетплейс MFA-аккаунтов Minecraft с полным доступом и собственной витриной на SellAuth. Товар пополняется автоматически, поддержка работает через тикеты в Discord.",
   "providers.accounts.since": "С {date}",
   "providers.accounts.skycron.nfa.priceDetails": "Доступ к генератору через бота Discord. Есть аккаунты без банов на Hypixel, DonutSMP, Minemen, GommeHD и CubeCraft.",
   "providers.accounts.skycron.nfa.summary": "Генератор NFA через бота Discord: аккаунты без банов Hypixel, DonutSMP, Minemen, GommeHD и CubeCraft, а также аккаунты с банами. Короткие задержки позволяют постоянно генерировать аккаунты.",
