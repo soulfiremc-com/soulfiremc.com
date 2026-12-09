@@ -55,7 +55,7 @@ It requests technical issue reports within 24 hours. Refund processing can take 
 
 ## FastAlts
 
-FastAlts at `fastalts.com` is distinct from the existing Alts.fast entry at `alts.fast`.
+FastAlts at `fastalts.com` is distinct from the existing AltsMC entry at `altsmc.com`, which was formerly Alts.fast.
 
 ### Catalog and pricing
 

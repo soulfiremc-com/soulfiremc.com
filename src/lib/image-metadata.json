@@ -30,29 +30,6 @@
       }
     ]
   },
-  "/accounts/altsfast.png": {
-    "width": 256,
-    "height": 256,
-    "background": "data:image/bmp;base64,Qk32BAAAAAAAADYAAAAoAAAACAAAAAgAAAABABgAAAAAAMAAAAATCwAAEwsAAAAAAAAAAAAAhABchw5biUpggFp1bFKMXUOYakiRgVp9dABogh5olVxrkmpzdld8WTZ/bD56k2BvcABxiEFyqHVzqoBviWdlYj1bekhYqnJbi0hyomhzwI9xwphmoYFPf2I3lGs2w45Ht31pxY5o2ahi165Xu55Go4w3tJQ02aw84aNW561Q7rxF58FD0rhNw7BU0LdP7Mc+/bs9/sEu/MkF8s0r4clX2chs5M5l99lG/8Qv/8cS/84A9dEe5tBc4NB069Zt/OBJ",
-    "variants": [
-      {
-        "width": 48,
-        "src": "/_images/b24359e6daeb3a230a1f-48.webp"
-      },
-      {
-        "width": 96,
-        "src": "/_images/b24359e6daeb3a230a1f-96.webp"
-      },
-      {
-        "width": 192,
-        "src": "/_images/b24359e6daeb3a230a1f-192.webp"
-      },
-      {
-        "width": 256,
-        "src": "/_images/b24359e6daeb3a230a1f-256.webp"
-      }
-    ]
-  },
   "/accounts/altsgreat.png": {
     "width": 800,
     "height": 800,
@@ -80,6 +57,28 @@
       {
         "width": 800,
         "src": "/_images/8733ad773b58a6b9718f-800.webp"
+      }
+    ]
+  },
+  "/accounts/altsmc.png": {
+    "width": 256,
+    "height": 256,
+    "variants": [
+      {
+        "width": 48,
+        "src": "/_images/1162ff6e394d35925266-48.webp"
+      },
+      {
+        "width": 96,
+        "src": "/_images/1162ff6e394d35925266-96.webp"
+      },
+      {
+        "width": 192,
+        "src": "/_images/1162ff6e394d35925266-192.webp"
+      },
+      {
+        "width": 256,
+        "src": "/_images/1162ff6e394d35925266-256.webp"
       }
     ]
   },

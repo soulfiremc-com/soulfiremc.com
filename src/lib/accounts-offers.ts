@@ -1,4 +1,6 @@
 import {
+  Config,
+  ConfigProvider,
   Effect,
   Schema,
   Array as EffectArray,
@@ -13,6 +15,7 @@ import type { Category, Shop } from "@/lib/accounts-data";
 
 const RAVEALTS_STOCK_URL = "https://api.ravealts.com/alts/stock";
 const LOCALTS_PRODUCTS_URL = "https://localts.store/v1/products";
+const ALTSMC_PRODUCTS_URL = "https://altsmc.com/v1/products";
 const OUT_OF_STOCK_THRESHOLD = 0;
 const LIVE_SHOP_REQUEST_TIMEOUT_MS = 5000;
 const LIVE_STOCK_CACHE_KEY_BASE =
@@ -31,7 +34,19 @@ export type LiveShopData = {
   stockByCategory?: LiveStockByCategory;
 };
 
-const LIVE_STOCK_SHOPS = ["ravealts", "localts"] as const;
+const altsmcProductsSchema = Schema.Struct({
+  data: Schema.Struct({
+    products: Schema.Array(
+      Schema.Struct({
+        available_quantity: Schema.Finite,
+        traits: Schema.Struct({ delivery_type: Schema.String }),
+      }),
+    ),
+  }),
+});
+
+const LIVE_STOCK_SHOPS = ["ravealts", "localts", "alts-fast"] as const;
+type LiveStockShop = (typeof LIVE_STOCK_SHOPS)[number];
 
 /** Whether the shop publishes stock that the site can show. */
 export function hasLiveStock(shop: Pick<Shop, "slug">): boolean {
@@ -45,22 +60,12 @@ export const getLiveShopDataEffect = Effect.fn("Providers.liveStock")(
     // Cache stock at the edge so public page loads cannot hammer the shops.
     const stockByCategory = yield* getCachedValue({
       cacheKey: `${LIVE_STOCK_CACHE_KEY_BASE}/${slug}`,
-      load: requestJson(
-        slug === "ravealts" ? RAVEALTS_STOCK_URL : LOCALTS_PRODUCTS_URL,
-        Schema.Unknown,
-        {
-          ...options,
-          timeoutMs: options?.timeoutMs ?? LIVE_SHOP_REQUEST_TIMEOUT_MS,
-          retries: 0,
-          init: { headers: { Accept: "application/json" } },
-        },
-      ).pipe(
-        Effect.map(
-          (payload) =>
-            (slug === "ravealts"
-              ? parseRavealtsStockByCategory(payload)
-              : parseLocaltsStockByCategory(payload)) ?? null,
-        ),
+      load: loadStockByCategory(slug, {
+        ...options,
+        timeoutMs: options?.timeoutMs ?? LIVE_SHOP_REQUEST_TIMEOUT_MS,
+        retries: 0,
+      }).pipe(
+        Effect.map((stock) => stock ?? null),
         // Missing live stock remains unknown, rather than implying availability.
         Effect.orElseSucceed(() => null),
       ),
@@ -74,6 +79,64 @@ export const getLiveShopDataEffect = Effect.fn("Providers.liveStock")(
     return stockByCategory ? { stockByCategory } : {};
   },
 );
+
+function loadStockByCategory(slug: LiveStockShop, options: RequestOptions) {
+  if (slug === "alts-fast") {
+    return loadAltsmcStockByCategory(options);
+  }
+  const isRavealts = slug === "ravealts";
+  return requestJson(
+    isRavealts ? RAVEALTS_STOCK_URL : LOCALTS_PRODUCTS_URL,
+    Schema.Unknown,
+    { ...options, init: { headers: { Accept: "application/json" } } },
+  ).pipe(
+    Effect.map((payload) =>
+      isRavealts
+        ? parseRavealtsStockByCategory(payload)
+        : parseLocaltsStockByCategory(payload),
+    ),
+  );
+}
+
+const loadAltsmcStockByCategory = Effect.fn("Providers.altsmcStock")(function* (
+  options: RequestOptions,
+) {
+  // The AltsMC catalog needs a customer API key with the catalog:read scope.
+  const apiKey = yield* Config.String("ALTSMC_API_KEY").pipe(
+    Config.withDefault(""),
+    Effect.provideService(
+      ConfigProvider.ConfigProvider,
+      ConfigProvider.fromEnv(),
+    ),
+    Effect.orElseSucceed(() => ""),
+  );
+  if (!apiKey) return undefined;
+
+  const payload = yield* requestJson(
+    ALTSMC_PRODUCTS_URL,
+    altsmcProductsSchema,
+    {
+      ...options,
+      init: { headers: { Accept: "application/json", "X-API-Key": apiKey } },
+    },
+  );
+  return parseAltsmcStockByCategory(payload);
+});
+
+function parseAltsmcStockByCategory(
+  payload: typeof altsmcProductsSchema.Type,
+): LiveStockByCategory | undefined {
+  const fullAccess = payload.data.products.filter(
+    (product) => product.traits.delivery_type === "full_access",
+  );
+  if (fullAccess.length === 0) return undefined;
+  return {
+    "mfa-accounts": fullAccess.reduce(
+      (total, product) => total + product.available_quantity,
+      0,
+    ),
+  };
+}
 
 /** Promise edge for external consumers; application programs use the native effect. */
 export function getLiveShopData(shop: Shop): Promise<LiveShopData> {

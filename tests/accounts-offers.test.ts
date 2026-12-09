@@ -40,6 +40,59 @@ await test("NFA stock never counts as MFA stock", async (t) => {
   });
 });
 
+await test("AltsMC stock counts full-access products with the configured API key", async (t) => {
+  const shop = getShopBySlug("alts-fast");
+  assert.ok(shop);
+  t.after(() => {
+    delete process.env["ALTSMC_API_KEY"];
+  });
+  process.env["ALTSMC_API_KEY"] = "amc_live_test";
+
+  t.mock.method(globalThis, "fetch", (input: unknown, init?: RequestInit) => {
+    assert.equal(String(input), "https://altsmc.com/v1/products");
+    assert.equal(new Headers(init?.headers).get("X-API-Key"), "amc_live_test");
+    return Promise.resolve(
+      Response.json({
+        data: {
+          products: [
+            {
+              product_id: "regular-unbanned",
+              available_quantity: 1369,
+              traits: { edition: "java", delivery_type: "full_access" },
+            },
+            {
+              product_id: "hypixel-vip",
+              available_quantity: 0,
+              traits: { edition: "java", delivery_type: "full_access" },
+            },
+            {
+              product_id: "token-only",
+              available_quantity: 50,
+              traits: { edition: "java", delivery_type: "token" },
+            },
+          ],
+        },
+      }),
+    );
+  });
+
+  assert.deepEqual(await getLiveShopData(shop), {
+    stockByCategory: { "mfa-accounts": 1369 },
+  });
+});
+
+await test("AltsMC stock stays unknown without an API key", async (t) => {
+  const shop = getShopBySlug("alts-fast");
+  assert.ok(shop);
+  delete process.env["ALTSMC_API_KEY"];
+  const fetchMock = t.mock.method(globalThis, "fetch", () =>
+    Promise.resolve(Response.json({})),
+  );
+
+  assert.deepEqual(await getLiveShopData(shop), {});
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
 await test("shops without a stock feed skip the request and show no stock", async (t) => {
   const shop = getShopBySlug("nicealts");
   assert.ok(shop);

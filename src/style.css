@@ -146,8 +146,8 @@
   --color-fernan-gold-light: oklch(87.9% 0.169 91.605);
   --color-fernan-red: oklch(63.7% 0.237 25.331);
   --color-fernan-red-light: oklch(70.4% 0.191 22.216);
-  --color-alts-fast-cyan: oklch(71.5% 0.143 215.221);
-  --color-alts-fast-cyan-light: oklch(86.5% 0.127 207.078);
+  --color-altsmc-green: #5cb030;
+  --color-altsmc-green-light: #9be36d;
   --color-enderdash-ink: oklch(14.1% 0.005 285.823);
   --color-rating: var(--rating);
   --color-rating-muted: var(--rating-muted);

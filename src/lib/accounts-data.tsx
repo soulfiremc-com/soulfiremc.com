@@ -34,7 +34,7 @@ export type Badge =
 export type ProviderThemeName =
   | "localts"
   | "fernan"
-  | "alts-fast"
+  | "altsmc"
   | "shibamc"
   | "g2g";
 
@@ -170,19 +170,19 @@ export const PROVIDER_THEMES: Record<ProviderThemeName, ProviderTheme> = {
     secondaryButton:
       "border border-amber-500/25 bg-amber-100/70 text-amber-950 hover:bg-amber-200/70 dark:bg-amber-300/10 dark:text-amber-100 dark:hover:bg-amber-300/15",
   },
-  "alts-fast": {
-    ring: "ring-cyan-500/35 dark:ring-cyan-300/25",
-    bg: "border-cyan-500/25 bg-cyan-50/55 dark:border-cyan-300/20 dark:bg-cyan-950/20",
-    cardShadow: "shadow-[0_12px_30px_-22px_rgba(8,145,178,0.65)]",
+  altsmc: {
+    ring: "ring-green-500/35 dark:ring-green-400/25",
+    bg: "border-green-500/25 bg-green-50/55 dark:border-green-400/20 dark:bg-green-950/20",
+    cardShadow: "shadow-[0_12px_30px_-22px_rgba(92,176,48,0.65)]",
     badge:
-      "border border-fuchsia-500/25 bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300",
-    logo: "ring-2 ring-cyan-500/40 bg-cyan-950 shadow-sm",
+      "border border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    logo: "ring-2 ring-green-500/40 bg-green-950 shadow-sm",
     price:
       "border border-amber-500/30 bg-amber-100/80 text-amber-900 dark:bg-amber-300/15 dark:text-amber-200",
     primaryButton:
-      "bg-cyan-700 text-white hover:bg-cyan-800 dark:bg-cyan-400 dark:text-cyan-950 dark:hover:bg-cyan-300",
+      "bg-green-700 text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300",
     secondaryButton:
-      "border border-cyan-500/25 bg-cyan-100/70 text-cyan-950 hover:bg-cyan-200/70 dark:bg-cyan-300/10 dark:text-cyan-100 dark:hover:bg-cyan-300/15",
+      "border border-green-500/25 bg-green-100/70 text-green-950 hover:bg-green-200/70 dark:bg-green-300/10 dark:text-green-100 dark:hover:bg-green-300/15",
   },
   shibamc: {
     ring: "ring-shibamc-lime/60 dark:ring-shibamc-lime/30",
@@ -554,12 +554,12 @@ export const SHOPS: Shop[] = [
   },
   {
     slug: "alts-fast",
-    name: "Alts.fast",
-    logo: "/accounts/altsfast.png",
-    theme: "alts-fast",
-    url: "https://alts.fast/?referral=SOULFIRE",
-    websiteUrl: "https://alts.fast",
-    discordUrl: "https://alts.fast/discord",
+    name: "AltsMC",
+    logo: "/accounts/altsmc.png",
+    theme: "altsmc",
+    url: "https://altsmc.com/?referral=SOULFIRE",
+    websiteUrl: "https://altsmc.com",
+    discordUrl: "https://discord.gg/alts-mc",
     paymentMethods: ["Crypto"],
     socialLinks: [{ platform: "telegram", url: "https://t.me/altsfast" }],
     startDate: "May 2026",
@@ -567,8 +567,8 @@ export const SHOPS: Shop[] = [
       "mfa-accounts": {
         summary: "providers.accounts.alts-fast.mfa.summary",
         badges: ["affiliate", "high-quality", "instant-delivery"],
-        price: "$6.99+",
-        priceValue: 6.99,
+        price: "$4.99+",
+        priceValue: 4.99,
         linkDiscountMessage:
           "providers.accounts.alts-fast.mfa.linkDiscountMessage",
         priceDetails: "providers.accounts.alts-fast.mfa.priceDetails",
