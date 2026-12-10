@@ -9,7 +9,6 @@ import {
 import { useLocale, useT } from "@/lib/i18n-react";
 import { Schema } from "effect";
 import { discordEmbedScript } from "@/lib/discord-embed";
-import browserCollections from "fumadocs-mdx:collections/browser";
 import {
   createFileRoute,
   Link,
@@ -29,8 +28,9 @@ import {
   DocsPage,
   DocsTitle,
 } from "fumadocs-ui/page";
-import { type ComponentProps, lazy, Suspense } from "react";
+import { type ComponentProps, lazy, Suspense, use } from "react";
 import { EnderDashSponsor } from "@/components/enderdash-sponsor";
+import { docsClient } from "@/lib/collections";
 import { Feedback } from "@/components/feedback";
 import { LLMCopyButton } from "@/components/page-actions";
 import { setDocsContentPreloader } from "@/lib/docs/hydration";
@@ -72,6 +72,7 @@ type BaseDocsLoaderData = {
 
 type DocsPageLoaderData = BaseDocsLoaderData & {
   githubUrl: string;
+  lastModified?: string | undefined;
   markdownUrl: string;
   path: string;
   type: "docs";
@@ -128,6 +129,7 @@ const serverLoader = createServerFn({
       description: page.data.description,
       githubUrl: `https://github.com/soulfiremc-com/soulfiremc.com/blob/main/content/docs/${page.path}`,
       imageUrl,
+      lastModified: page.data.lastModified?.toISOString(),
       markdownUrl: `${page.url}.mdx`,
       path: page.path,
       pageTree,
@@ -136,46 +138,9 @@ const serverLoader = createServerFn({
     };
   });
 
-const clientLoader = browserCollections.docs.createClientLoader<{
-  currentPath: string;
-  markdownUrl: string;
-  contentLocale: Locale;
-}>({
-  id: "docs-page",
-  // fumadocs calls this as a hook inside its renderer component.
-  component({ default: MdxContent, toc, frontmatter, lastModified }, props) {
-    return (
-      <DocsPage
-        toc={toc}
-        tableOfContent={{
-          style: "clerk",
-          // Expose the side table of contents as a navigation landmark.
-          container: { role: "navigation", "aria-labelledby": "toc-title" },
-        }}
-        // Keep previous and next right after the page, before the sponsor.
-        footer={{ children: <DocsSponsor /> }}
-      >
-        <DocsPageHeader
-          title={frontmatter.title}
-          description={frontmatter.description}
-          contentLocale={props.contentLocale}
-          markdownUrl={props.markdownUrl}
-          githubUrl={`https://github.com/soulfiremc-com/soulfiremc.com/blob/main/content/docs/${props.currentPath}`}
-        />
-        <DocsBody
-          lang={props.contentLocale}
-          data-docs-content-path={props.currentPath}
-        >
-          <MdxContent components={docsMdxComponents} />
-        </DocsBody>
-        {lastModified && <LastUpdated date={lastModified} />}
-        <Feedback />
-      </DocsPage>
-    );
-  },
+setDocsContentPreloader(async (path) => {
+  await docsClient.getPage(path)?.preload();
 });
-
-setDocsContentPreloader(clientLoader.preload);
 
 export const Route = createFileRoute("/{-$lang}/docs/$")({
   loader: async ({ params }) => {
@@ -196,7 +161,7 @@ export const Route = createFileRoute("/{-$lang}/docs/$")({
     })) as DocsLoaderData;
 
     if (data.type === "docs") {
-      await clientLoader.preload(data.path);
+      await docsClient.getPage(data.path)?.preload();
     } else {
       await loadAPIPage();
     }
@@ -281,15 +246,49 @@ export const Route = createFileRoute("/{-$lang}/docs/$")({
 });
 
 function DocsMarkdownContent({
-  markdownUrl,
-  path,
-  contentLocale,
-}: Pick<DocsPageLoaderData, "markdownUrl" | "path" | "contentLocale">) {
-  return clientLoader.useContent(path, {
-    currentPath: path,
-    contentLocale,
-    markdownUrl,
-  });
+  page,
+}: {
+  page: Pick<
+    DocsPageLoaderData,
+    | "contentLocale"
+    | "description"
+    | "githubUrl"
+    | "lastModified"
+    | "markdownUrl"
+    | "path"
+    | "title"
+  >;
+}) {
+  const content = docsClient.getPage(page.path);
+  if (!content) throw new Error(`Unknown docs page: ${page.path}`);
+  const { toc } = use(content.load());
+  const MdxContent = content.body;
+
+  return (
+    <DocsPage
+      toc={toc}
+      tableOfContent={{
+        style: "clerk",
+        // Expose the side table of contents as a navigation landmark.
+        container: { role: "navigation", "aria-labelledby": "toc-title" },
+      }}
+      // Keep previous and next right after the page, before the sponsor.
+      footer={{ children: <DocsSponsor /> }}
+    >
+      <DocsPageHeader
+        title={page.title}
+        description={page.description}
+        contentLocale={page.contentLocale}
+        markdownUrl={page.markdownUrl}
+        githubUrl={page.githubUrl}
+      />
+      <DocsBody lang={page.contentLocale} data-docs-content-path={page.path}>
+        <MdxContent components={docsMdxComponents} />
+      </DocsBody>
+      {page.lastModified && <LastUpdated date={page.lastModified} />}
+      <Feedback />
+    </DocsPage>
+  );
 }
 
 function DocsPageRoute() {
@@ -314,11 +313,7 @@ function DocsPageRoute() {
             <DocsPageFooter />
           </DocsPage>
         ) : (
-          <DocsMarkdownContent
-            markdownUrl={page.markdownUrl}
-            path={page.path}
-            contentLocale={page.contentLocale}
-          />
+          <DocsMarkdownContent page={page} />
         )}
       </Suspense>
     </DocsLayout>

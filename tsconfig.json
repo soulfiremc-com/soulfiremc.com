@@ -33,7 +33,6 @@
     "noImplicitOverride": true,
     "exactOptionalPropertyTypes": true,
     "paths": {
-      "fumadocs-mdx:collections/*": ["./.source/*"],
       "@/*": ["./src/*"]
     }
   },

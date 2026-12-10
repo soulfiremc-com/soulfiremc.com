@@ -1,8 +1,7 @@
-import { blog, docs } from "fumadocs-mdx:collections/server";
 import { loader, multiple } from "fumadocs-core/source";
 import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
-import { toFumadocsSource } from "fumadocs-mdx/runtime/server";
 import { openapiPlugin, openapiSource } from "fumadocs-openapi/server";
+import { blog, docs } from "@/lib/collections";
 import { openapi } from "@/lib/docs/openapi";
 import { i18n, docFileInfo } from "@/lib/i18n";
 import { docsNavigationPlugin } from "@/lib/docs/navigation";
@@ -38,7 +37,7 @@ export function getSource() {
 
 export const blogSource = loader({
   baseUrl: "/blog",
-  source: toFumadocsSource(blog, []),
+  source: blog.toFumadocsSource(),
 });
 
 /** Fallback pages must not appear as translated alternatives. */

@@ -71,7 +71,6 @@ dist
 
 public/sitemap*
 _pagefind/
-.source
 next-env.d.ts
 
 # OpenNext
