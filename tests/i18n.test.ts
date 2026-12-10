@@ -347,7 +347,7 @@ void test("Fumadocs external identifiers map to application keys", () => {
     "Wyszukiwanie nie powiodło się, wyświetlane są wyniki dla {query}",
   );
   assert.equal(
-    messages["Choose a language(language switcher)(aria-label)"],
+    messages["Choose a language(language switcher)"],
     translate("de", "docs.chooseALanguage"),
   );
 });

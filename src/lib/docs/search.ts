@@ -154,7 +154,7 @@ async function createSearchAPI(locale: Locale) {
           structuredData: withSdkRelease(
             withoutNavigationSections(structuredData),
           ),
-          title: page.data.title ?? page.slugs.at(-1) ?? "Docs",
+          title: page.data.title,
           url: page.url,
         };
       },

@@ -8,7 +8,6 @@ const messageKeys = {
   "Ask AI(AI chat button)": "docs.askAi",
   "Back to Home(404 not found page)": "docs.backToHome",
   "Choose a language(language switcher)": "docs.chooseALanguage",
-  "Choose a language(language switcher)(aria-label)": "docs.chooseALanguage",
   "Close Banner(banner)(aria-label)": "docs.closeBanner",
   "Close Search(search dialog)(aria-label)": "docs.closeSearch",
   "Close Sidebar(aria-label)": "docs.closeSidebar",
@@ -31,7 +30,6 @@ const messageKeys = {
   "Last updated on(page footer)": "docs.lastUpdatedOn",
   "Layout Tab(layout tab trigger)": "docs.layoutTab",
   "Light(theme switcher)(aria-label)": "docs.light",
-  "Next Image(image zoom)(aria-label)": "gallery.nextImage",
   "Next Page(pagination)": "docs.nextPage",
   "No Headings(table of contents)": "docs.noHeadings",
   "No results found(search dialog)": "docs.noResultsFound",
@@ -47,7 +45,6 @@ const messageKeys = {
   "Open(page actions)": "docs.open",
   "Page Not Found(404 not found page)": "docs.pageNotFound",
   "Parameters(type table)": "docs.parameters",
-  "Previous Image(image zoom)(aria-label)": "gallery.previousImage",
   "Previous Page(pagination)": "docs.previousPage",
   "Prop(type table)": "docs.prop",
   "Read {url}, I want to ask questions about it.(page actions)":
