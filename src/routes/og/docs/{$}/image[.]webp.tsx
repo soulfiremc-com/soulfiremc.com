@@ -20,7 +20,7 @@ export const Route = createFileRoute("/og/docs/{$}/image.webp")({
 
         return createOgImageResponse(
           <DocsOgImage
-            title={page.data.title ?? page.slugs.at(-1) ?? "Docs"}
+            title={page.data.title}
             description={page.data.description}
             slugs={page.slugs}
             section={

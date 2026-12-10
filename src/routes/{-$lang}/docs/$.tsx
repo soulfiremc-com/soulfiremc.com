@@ -101,7 +101,7 @@ const serverLoader = createServerFn({
     const pageTree = await source.serializePageTree(source.getPageTree(locale));
     const contentLocale = docFileInfo(page.path).locale;
     const languages = await getDocsLanguages(slugs);
-    const title = page.data.title ?? page.slugs.at(-1) ?? "nav.docs";
+    const title = page.data.title;
     const imageUrl = getDocsPageImage(page, contentLocale).url;
 
     if (isOpenApiPage(page)) {
