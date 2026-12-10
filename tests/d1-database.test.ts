@@ -46,7 +46,6 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
       {
         config: {
           name: "d1-test",
-          type: "worker",
           compatibilityDate: "2026-04-13",
           manifest: {
             mainModule: "worker.js",
