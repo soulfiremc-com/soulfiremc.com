@@ -78,7 +78,7 @@ jobs:
 
       - name: Test concurrent provider rendering in Workers runtime
         env:
-          PROVIDER_WORKER_BUNDLE: .cloudflare/output/v0/workers/default/bundle
+          PROVIDER_WORKER_BUNDLE: .cloudflare/output/v1/workers/default/bundle
         run: bunx tsx --test tests/provider-worker.test.ts
 
       # Migrate first, so the new code never runs against an older schema.

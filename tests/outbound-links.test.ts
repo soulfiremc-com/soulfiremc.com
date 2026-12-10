@@ -188,7 +188,6 @@ void test("D1 keeps one daily total per partner and placement", async () => {
       {
         config: {
           name: "outbound-click-test",
-          type: "worker",
           compatibilityDate: "2026-04-13",
           manifest: {
             mainModule: "worker.js",
