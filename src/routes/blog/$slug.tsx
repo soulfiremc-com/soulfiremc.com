@@ -1,10 +1,10 @@
 import { Schema } from "effect";
 import { discordEmbedScript } from "@/lib/discord-embed";
-import browserCollections from "fumadocs-mdx:collections/browser";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { Suspense } from "react";
 import { SiteShell } from "@/components/site-shell";
+import { blogClient } from "@/lib/collections";
 import { getBlogPostData } from "@/lib/blog";
 import { formatBlogDate } from "@/lib/blog-date";
 import { getBlogPageImage } from "@/lib/og";
@@ -35,57 +35,64 @@ const blogPostLoader = createServerFn({ method: "GET" })
     return post;
   });
 
-const clientLoader = browserCollections.blog.createClientLoader<{
-  relatedPosts: {
-    date?: string | undefined;
-    description?: string | undefined;
-    readingTime: number;
-    slug: string;
-    title: string;
-  }[];
-}>({
-  id: "blog-post",
-  component({ default: MdxContent }, props) {
-    return (
-      <div className="flex flex-col gap-10">
-        <article className="prose max-w-none">
-          <MdxContent components={getMDXComponents()} />
-        </article>
-        {props.relatedPosts.length > 0 ? (
-          <section className="flex flex-col gap-4 border-t pt-8">
-            <h2 className="text-2xl font-semibold">Related articles</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {props.relatedPosts.map((post) => (
-                <Link
-                  key={post.slug}
-                  to="/blog/$slug"
-                  params={{ slug: post.slug }}
-                  className="rounded-lg border p-4 transition-colors hover:bg-muted/20"
-                >
-                  <div className="flex flex-col gap-2">
-                    <h3 className="text-base font-semibold">{post.title}</h3>
-                    {post.description ? (
-                      <p className="text-sm/6 text-muted-foreground">
-                        {post.description}
-                      </p>
-                    ) : null}
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        ) : null}
-      </div>
-    );
-  },
-});
+type RelatedPost = {
+  date?: string | undefined;
+  description?: string | undefined;
+  readingTime: number;
+  slug: string;
+  title: string;
+};
+
+function BlogPostContent({
+  path,
+  relatedPosts,
+}: {
+  path: string;
+  relatedPosts: RelatedPost[];
+}) {
+  const content = blogClient.get(path);
+  if (!content) throw new Error(`Unknown blog post: ${path}`);
+  const MdxContent = content.body;
+
+  return (
+    <div className="flex flex-col gap-10">
+      <article className="prose max-w-none">
+        <MdxContent components={getMDXComponents()} />
+      </article>
+      {relatedPosts.length > 0 ? (
+        <section className="flex flex-col gap-4 border-t pt-8">
+          <h2 className="text-2xl font-semibold">Related articles</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {relatedPosts.map((post) => (
+              <Link
+                key={post.slug}
+                to="/blog/$slug"
+                params={{ slug: post.slug }}
+                className="rounded-lg border p-4 transition-colors hover:bg-muted/20"
+              >
+                <div className="flex flex-col gap-2">
+                  <h3 className="text-base font-semibold">{post.title}</h3>
+                  {post.description ? (
+                    <p className="text-sm/6 text-muted-foreground">
+                      {post.description}
+                    </p>
+                  ) : null}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params }) => {
     const data = await blogPostLoader({ data: { slug: params.slug } });
     // Load the MDX module before rendering so client navigation does not
     // suspend on an empty article and shift the footer.
-    await clientLoader.preload(data.path);
+    await blogClient.get(data.path)?.preload();
     return data;
   },
   head: ({ loaderData }) => {
@@ -210,9 +217,10 @@ function BlogPostPage() {
 
         <div className="mx-auto w-full max-w-3xl min-w-0">
           <Suspense>
-            {clientLoader.useContent(data.path, {
-              relatedPosts: data.relatedPosts,
-            })}
+            <BlogPostContent
+              path={data.path}
+              relatedPosts={data.relatedPosts}
+            />
           </Suspense>
         </div>
       </main>

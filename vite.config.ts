@@ -15,9 +15,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
-import mdx from "fumadocs-mdx/vite";
+import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { defineConfig } from "vite";
-import * as MdxConfig from "./source.config.ts";
 import {
   getBlogSitemapPages,
   getRenderedPageSitemap,
@@ -33,7 +32,7 @@ const securityHeaders = {
 const sitemapHost = "https://soulfiremc.com";
 const docLanguages: Record<string, Locale[]> = {};
 function getDocsPrerenderPages() {
-  const directory = resolve(MdxConfig.docs.dir);
+  const directory = resolve("content/docs");
   const pages = readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.mdx?$/u.test(entry.name))
     .map((entry) => {
@@ -103,7 +102,7 @@ export default defineConfig(({ command }) => ({
   },
   plugins: [
     devtools(),
-    mdx(MdxConfig),
+    fumadocsMdx(),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tailwindcss(),
     tanstackStart({
@@ -145,7 +144,7 @@ export default defineConfig(({ command }) => ({
           sitemap: { exclude: true },
         },
         ...getBlogSitemapPages(
-          readdirSync(MdxConfig.blog.dir, { withFileTypes: true })
+          readdirSync("content/blog", { withFileTypes: true })
             .filter((entry) => entry.isFile())
             .map((entry) => entry.name),
         ),

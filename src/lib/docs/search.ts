@@ -15,7 +15,9 @@ function hasStructuredData(
     typeof data === "object" &&
     data !== null &&
     "structuredData" in data &&
-    data.structuredData !== undefined
+    // Lazy pages expose an async reader here; their data comes from `load()`.
+    typeof data.structuredData === "object" &&
+    data.structuredData !== null
   );
 }
 

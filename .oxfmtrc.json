@@ -22,7 +22,6 @@
     "build",
     "coverage",
     "out",
-    ".source",
     "drizzle-d1",
     "content",
     "src/components/ui",
