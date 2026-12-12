@@ -6,11 +6,7 @@ import {
 } from "./voxel-geometry";
 import { createEffectsGeometry } from "./voxel-effects-geometry";
 import { createFloraGeometry } from "./voxel-flora-geometry";
-import {
-  createSimulation,
-  getSimulationSummary,
-  INITIAL_SIMULATION_SEED,
-} from "./voxel-simulation";
+import { createSimulation } from "./voxel-simulation";
 import { itemAt } from "@/lib/item-at";
 
 export type StillFace = {
@@ -19,14 +15,6 @@ export type StillFace = {
   depth: number;
   color: string;
 };
-
-/**
- * The caption values before the page hydrates. They are the same for every
- * seed at the start of a round, apart from the camp traits.
- */
-export const fallbackSummary = getSimulationSummary(
-  createSimulation(INITIAL_SIMULATION_SEED),
-);
 
 /**
  * Builds the still scene for a seed: the first frame of the world that the
@@ -76,5 +64,5 @@ export function createStillScene(seed: number) {
     });
   }
   faces.sort((a, b) => a.depth - b.depth);
-  return { summary: getSimulationSummary(state), faces };
+  return { faces };
 }

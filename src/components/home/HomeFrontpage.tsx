@@ -104,7 +104,7 @@ function DemoVideo() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant="ghost" size="lg">
+          <Button variant="outline" size="lg">
             <Play data-icon="inline-start" />
             {t("home.watchDemo")}
           </Button>

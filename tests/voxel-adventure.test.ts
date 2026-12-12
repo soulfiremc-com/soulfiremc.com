@@ -16,6 +16,7 @@ import {
   stepSimulation,
   triggerBreach,
   triggerStorm,
+  triggerLightning,
 } from "@/components/home/voxel-simulation";
 import type { SimulationState } from "@/components/home/voxel-simulation-types";
 
@@ -511,4 +512,37 @@ void test("the summary counts down until TNT recharges", () => {
   run(state, 2.5);
   assert.equal(getSimulationSummary(state).breachIn, 0);
   assert.equal(getSimulationSummary(state).canBreach, true);
+});
+
+void test("targeted lightning clears a resource without advancing time and preserves camps", () => {
+  const state = createSimulation(42);
+  const target = defined(
+    state.tiles.find(
+      (tile) =>
+        tile.resource &&
+        Math.abs(tile.x) > 1 &&
+        state.teams.every(
+          ({ home }) =>
+            Math.abs(tile.x - home[0]) > 1.5 ||
+            Math.abs(tile.z - home[1]) > 1.5,
+        ),
+    ),
+  );
+  triggerLightning(state, target);
+  assert.equal(target.resource, null);
+  assert.equal(target.hazard, "scorch");
+  assert.equal(state.elapsed, 0);
+  const camp = defined(getTile(state, ...state.teams[0].home));
+  const before = { ...camp };
+  triggerLightning(state, camp);
+  assert.deepEqual(camp, before);
+  assert.deepEqual(
+    state.events
+      .filter((event) => event.kind === "lightning")
+      .map(({ x, z }) => [x, z]),
+    [
+      [target.x, target.z],
+      [camp.x, camp.z],
+    ],
+  );
 });

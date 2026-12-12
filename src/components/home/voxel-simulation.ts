@@ -5,6 +5,7 @@ import {
   primeBreach,
   stepAdventure,
   summonStorm,
+  strikeTile,
   type AdventureHost,
 } from "./voxel-adventure";
 import type {
@@ -1654,6 +1655,10 @@ function adventureHost(
 
 export function triggerBreach(state: SimulationState) {
   return primeBreach(state);
+}
+
+export function triggerLightning(state: SimulationState, tile: SimulationTile) {
+  strikeTile(state, adventureHost(state, getInternal(state)), tile);
 }
 
 export function triggerStorm(state: SimulationState) {

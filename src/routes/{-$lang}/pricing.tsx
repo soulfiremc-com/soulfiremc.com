@@ -49,8 +49,8 @@ function PricingPageContent() {
   const locale = useLocale();
   return (
     <main className="mx-auto w-full max-w-(--fd-layout-width) px-4 py-12">
-      <div className="mb-12 flex flex-col items-center gap-4 text-center">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
+      <div className="mb-12 flex flex-col items-center gap-5 pt-6 text-center">
+        <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
           {t("support.simpleTransparentPricing")}
         </h1>
         <p className="max-w-2xl text-lg text-muted-foreground">

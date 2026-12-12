@@ -1,9 +1,13 @@
+import { pickTile } from "@/components/home/voxel-picking";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { defined } from "./support/defined";
 import { createVoxelRenderer } from "@/components/home/voxel-renderer";
 import { INITIAL_SIMULATION_SEED } from "@/components/home/voxel-simulation";
-import type { SimulationSummary } from "@/components/home/voxel-simulation-types";
+import type {
+  SimulationSummary,
+  SimulationTile,
+} from "@/components/home/voxel-simulation-types";
 
 let intersection: (entries: { isIntersecting: boolean }[]) => void = () => {};
 
@@ -239,7 +243,7 @@ void test("pause preserves the camera and reduced motion keeps playback without 
     h.renderer.setPointer(1, -1);
     h.advance(10);
     const pointer = h.pointer;
-    assert.ok(defined(pointer[0]) > 0.9 && defined(pointer[1]) < -0.9);
+    assert.ok(defined(pointer[0]) > 0 && defined(pointer[1]) < 0);
     h.renderer.setMotion(true, false);
     h.advance(1);
     assert.deepEqual(h.pointer, pointer);
@@ -311,4 +315,42 @@ void test("context loss disposes resources and publishes unavailable only once",
   } finally {
     h.cleanup();
   }
+});
+
+void test("direct camera changes redraw a paused world without advancing it", () => {
+  const h = rendererHarness();
+  try {
+    h.renderer.setMotion(true, true);
+    h.advance(1);
+    const before = h.summary().remaining;
+    h.renderer.setView([0.4, -0.06]);
+    h.advance(1);
+    assert.deepEqual(h.pointer, [0.4, -0.06]);
+    assert.equal(h.pendingFrames, 0);
+    h.renderer.setView([0, 0]);
+    h.advance(1);
+    assert.deepEqual(h.pointer, [0, 0]);
+    assert.equal(h.summary().remaining, before);
+  } finally {
+    h.cleanup();
+  }
+});
+
+void test("picking follows the rotated camera, selects the front surface and ignores sky", () => {
+  const tile: SimulationTile = {
+    id: "2:2",
+    x: 2,
+    z: 2,
+    height: 1,
+    material: "grass",
+    resource: null,
+    quantity: 0,
+    structure: null,
+  };
+  const closer = { ...tile, id: "3:3", x: 3, z: 3, height: 2 };
+  const trees = new Map<string, number>();
+  assert.equal(pickTile([tile, closer], [0, -0.1386], [0, 0], trees), closer);
+  assert.equal(pickTile([tile], [0.142, -0.133], [0.5, 0.04], trees), tile);
+  assert.equal(pickTile([tile], [0.142, -0.133], [0, 0], trees), undefined);
+  assert.equal(pickTile([tile], [0, 0.9], [0, 0], trees), undefined);
 });

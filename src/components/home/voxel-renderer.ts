@@ -1,3 +1,4 @@
+import { pickTile } from "./voxel-picking";
 import { createAnimator } from "./voxel-animation";
 import { createEffectsGeometry } from "./voxel-effects-geometry";
 import {
@@ -19,6 +20,7 @@ import {
   stepSimulation,
   triggerBreach,
   triggerStorm,
+  triggerLightning,
 } from "./voxel-simulation";
 import type {
   Point,
@@ -57,10 +59,10 @@ void main() {
     p.y += (sin(u_time * 1.5 + p.x * 1.1 + p.z * 0.7) + sin(u_time * 1.1 - p.x * 0.6 + p.z * 1.3)) * 0.02 * a_fx.y;
   }
   v_world = p;
-  float angle = u_pointer.x * 0.14;
+  float angle = u_pointer.x;
   p.xz = mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * p.xz;
-  float x = (p.x - p.z) * 0.7071;
-  float y = p.y * 0.84 - (p.x + p.z) * (0.39 + u_pointer.y * 0.025) - 0.6;
+  float x = (p.x - p.z) * ${Math.SQRT1_2};
+  float y = p.y * 0.84 - (p.x + p.z) * (0.39 + u_pointer.y) - 0.6;
   gl_Position = vec4(x * 0.105 / u_aspect + u_shake.x, y * 0.105 + u_shake.y, -(p.x + p.z + p.y) * 0.025, 1.0);
   if (kind > 3.5 && kind < 4.5) {
     // A halo is a point that grows into a quad facing the camera.
@@ -103,9 +105,9 @@ void main() {
     return;
   }
   float edge = min(min(v_uv.x, 1.0 - v_uv.x), min(v_uv.y, 1.0 - v_uv.y));
-  float border = mix(0.65, 1.0, smoothstep(0.0, 0.025, edge));
+  float border = mix(0.86, 1.0, smoothstep(0.0, 0.025, edge));
   border = mix(border, 1.0, smoothstep(0.75, 1.0, v_glow));
-  float ambient = mix(1.0, 0.38, u_night);
+  float ambient = mix(1.0, 0.55, u_night);
   vec3 moonlight = mix(vec3(1.0), vec3(0.68, 0.79, 1.0), u_night);
   // Lights are summed per pixel. Per-vertex sums showed the triangle seam
   // on large faces next to a light.
@@ -139,6 +141,12 @@ void main() {
     alpha = 0.7 + glint * 0.2;
     border = 1.0;
   }
+  if (kind < 0.5 && glow < 0.1) {
+    // Anchor the pixel texture to the island so it turns with the camera.
+    vec3 pixel = floor(v_world * 6.0 + 0.01);
+    float grain = fract(dot(pixel, vec3(0.37, 0.61, 0.83)) + pixel.x * pixel.z * 0.013);
+    color *= 0.93 + 0.14 * grain;
+  }
   gl_FragColor = vec4(color * border * max(light, vec3(glow)) * alpha, alpha);
 }`;
 
@@ -147,7 +155,7 @@ const TICK_SECONDS = 0.1;
 export function createVoxelRenderer(
   canvas: HTMLCanvasElement,
   onUnavailable: () => void,
-  onUpdate: (summary: SimulationSummary) => void,
+  onUpdate: ((summary: SimulationSummary) => void) | undefined,
   /** The first world. Every visit starts a different one by default. */
   seed = Math.floor(Math.random() * 2 ** 32),
 ) {
@@ -259,12 +267,15 @@ export function createVoxelRenderer(
   let reducedMotion = true;
   let visible = true;
   let destroyed = false;
+  let camera: Point = [0, 0];
+  let shakeOffset: Point = [0, 0];
+  let view: Point = [0, 0];
   let pointer: Point = [0, 0];
   let targetPointer: Point = [0, 0];
 
   function publish() {
     publishedGeneration = state.generation;
-    onUpdate(getSimulationSummary(state));
+    onUpdate?.(getSimulationSummary(state));
   }
 
   function tick() {
@@ -344,12 +355,10 @@ export function createVoxelRenderer(
         : 0;
     gl.useProgram(program);
     gl.uniform1f(aspectUniform, canvas.width / canvas.height);
-    gl.uniform2f(pointerUniform, ...pointer);
-    gl.uniform2f(
-      shakeUniform,
-      Math.sin(time * 71) * shake,
-      Math.cos(time * 83) * shake,
-    );
+    camera = [view[0] + pointer[0] * 0.07, view[1] + pointer[1] * 0.015];
+    shakeOffset = [Math.sin(time * 71) * shake, Math.cos(time * 83) * shake];
+    gl.uniform2f(pointerUniform, ...camera);
+    gl.uniform2f(shakeUniform, ...shakeOffset);
     gl.uniform1f(nightUniform, night);
     gl.uniform1f(timeUniform, time);
     // Wrapped phases stay precise in a mediump fragment shader.
@@ -472,6 +481,31 @@ export function createVoxelRenderer(
         targetPointer = [0, 0];
         pointer = targetPointer;
       }
+      requestDraw();
+    },
+    strike(position?: Point) {
+      const bounds = canvas.getBoundingClientRect();
+      const x = position
+        ? ((position[0] - bounds.left) * 2) / bounds.width - 1
+        : 0;
+      const y = position
+        ? 1 - ((position[1] - bounds.top) * 2) / bounds.height
+        : 0;
+      const tile = pickTile(
+        state.tiles,
+        [
+          ((x - shakeOffset[0]) * canvas.width) / canvas.height,
+          y - shakeOffset[1],
+        ],
+        camera,
+        flora.trees,
+      );
+      if (!tile) return;
+      triggerLightning(state, tile);
+      requestDraw();
+    },
+    setView(next: Point) {
+      view = next;
       requestDraw();
     },
     setPointer(x: number, y: number) {

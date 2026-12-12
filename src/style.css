@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "fumadocs-ui/css/dusk.css";
+@import "fumadocs-ui/css/lib/default-colors.css";
 @import "fumadocs-ui/css/preset.css";
 @import "fumadocs-openapi/css/preset.css";
 @import "shadcn/tailwind.css";
@@ -22,25 +22,25 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
+  --background: #f6faff;
+  --foreground: #112044;
+  --card: #ffffff;
+  --card-foreground: #112044;
+  --popover: #ffffff;
+  --popover-foreground: #112044;
+  --primary: #006e88;
+  --primary-foreground: #ffffff;
+  --secondary: #e4efff;
+  --secondary-foreground: #172c54;
+  --muted: #eaf2fd;
   /* Darker than the shadcn default so small text passes WCAG AA on muted and accent fills. */
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --muted-foreground: #455b79;
+  --accent: #d7f4ff;
+  --accent-foreground: #083c57;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: #ceddf0;
+  --input: #b5cbe6;
+  --ring: #007994;
   /* The 700 shades keep text above 4.5:1 on white and on /10 tints. */
   --success: var(--color-green-700);
   --warning: var(--color-yellow-700);
@@ -55,7 +55,7 @@
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.625rem;
+  --radius: 0.875rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -67,25 +67,25 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: #0a1128;
+  --foreground: #f4f8ff;
+  --card: #121e3b;
+  --card-foreground: #f4f8ff;
+  --popover: #142140;
+  --popover-foreground: #f4f8ff;
+  --primary: #48efe9;
+  --primary-foreground: #071931;
+  --secondary: #1c2c50;
+  --secondary-foreground: #eaf4ff;
+  --muted: #192747;
+  --muted-foreground: #acbfdf;
+  --accent: #20395b;
+  --accent-foreground: #b6ffff;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  --border: #293958;
+  --input: #384f74;
   /* Brighter than the shadcn default so focus borders reach 3:1 on cards. */
-  --ring: oklch(0.708 0 0);
+  --ring: #48efe9;
   --success: var(--color-green-400);
   --warning: var(--color-yellow-500);
   --rating: var(--color-amber-500);
@@ -107,9 +107,25 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
-/* The dusk preset's light muted text drops below 4.5:1 on its own card and accent fills. */
-@theme {
-  --color-fd-muted-foreground: hsl(240, 10%, 42%);
+/* Keep documentation and application surfaces on the same palette. */
+:root,
+.dark {
+  --color-fd-background: var(--background);
+  --color-fd-foreground: var(--foreground);
+  --color-fd-card: var(--card);
+  --color-fd-card-foreground: var(--card-foreground);
+  --color-fd-popover: var(--popover);
+  --color-fd-popover-foreground: var(--popover-foreground);
+  --color-fd-primary: var(--primary);
+  --color-fd-primary-foreground: var(--primary-foreground);
+  --color-fd-secondary: var(--secondary);
+  --color-fd-secondary-foreground: var(--secondary-foreground);
+  --color-fd-muted: var(--muted);
+  --color-fd-muted-foreground: var(--muted-foreground);
+  --color-fd-accent: var(--accent);
+  --color-fd-accent-foreground: var(--accent-foreground);
+  --color-fd-border: var(--border);
+  --color-fd-ring: var(--ring);
 }
 
 @theme inline {
@@ -241,4 +257,31 @@ html {
 /* An open navigation menu sits above the cookie banner (z-45). */
 #nd-nav[data-open] {
   z-index: 46;
+}
+
+#nd-nav {
+  background: var(--background);
+  --fd-layout-width: 1256px;
+}
+
+#nd-home-layout {
+  background:
+    radial-gradient(
+        ellipse at 82% 0%,
+        color-mix(in srgb, var(--primary) 12%, transparent),
+        transparent 58%
+      )
+      center top / 100% 42rem no-repeat,
+    radial-gradient(
+        ellipse at 20% 0%,
+        color-mix(in srgb, #7655ef 14%, transparent),
+        transparent 62%
+      )
+      center top / 100% 36rem no-repeat,
+    var(--background);
+}
+#nd-home-layout h1 {
+  font-weight: 780;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
 }

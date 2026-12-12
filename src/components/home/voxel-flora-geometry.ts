@@ -13,7 +13,7 @@ export type FloraGrowth = {
 const GRASS_GROW_PER_SECOND = 0.14;
 const GRASS_WITHER_PER_SECOND = 2.5;
 const TREE_PER_SECOND = 0.45;
-const leaves: Color = [0.21, 0.43, 0.3];
+const leaves: Color = [0.13, 0.54, 0.29];
 const petals: readonly Color[] = [
   [0.96, 0.8, 0.32],
   [0.93, 0.47, 0.52],
@@ -37,7 +37,7 @@ function grassTarget(tile: SimulationTile, homes: ReadonlySet<string>) {
 
 function treeTarget(tile: SimulationTile) {
   return tile.resource === "wood" && tile.quantity > 0
-    ? 0.75 + Math.min(tile.quantity, 4) * 0.14
+    ? 0.92 + Math.min(tile.quantity, 4) * 0.2
     : 0;
 }
 
@@ -126,9 +126,9 @@ export function createFloraGeometry(
         x,
         height + trunk * 0.6,
         z,
-        0.76 * size,
-        0.54 * size,
-        0.76 * size,
+        1.14 * size,
+        0.7 * size,
+        1.14 * size,
         leaf,
         0,
         7,
@@ -140,11 +140,11 @@ export function createFloraGeometry(
       );
       g.cube(
         x,
-        height + trunk * 0.6 + 0.54 * size,
+        height + trunk * 0.6 + 0.7 * size,
         z,
-        0.5 * size,
-        0.28 * size,
-        0.5 * size,
+        0.78 * size,
+        0.44 * size,
+        0.78 * size,
         leaf,
         0,
         7,

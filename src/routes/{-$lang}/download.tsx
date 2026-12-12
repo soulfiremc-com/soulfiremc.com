@@ -146,7 +146,7 @@ function DownloadHero({
       </div>
 
       {/* A real screen from the browser demo, so the picture matches the app. */}
-      <div className="overflow-hidden rounded-xl border bg-card shadow-2xl shadow-black/40">
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-2xl shadow-primary/15">
         <Image
           src="/download/soulfire-app.webp"
           alt={t("download.appScreenshot")}
@@ -326,7 +326,7 @@ function DownloadPageContent({
   serverDownloads,
 }: DownloadPageContentProps) {
   return (
-    <main className="mx-auto flex w-full max-w-(--fd-layout-width) flex-col gap-16 px-4 py-16 sm:py-24">
+    <main className="mx-auto flex w-full max-w-7xl flex-col gap-16 px-6 py-12 sm:py-20">
       <DownloadHero
         links={clientDownloads}
         release={

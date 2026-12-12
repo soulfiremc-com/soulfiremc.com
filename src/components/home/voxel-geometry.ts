@@ -54,8 +54,8 @@ const campColors: readonly [Color, Color] = [
   [0.4, 0.85, 0.83],
   [0.93, 0.69, 0.46],
 ];
-const grass: Color = [0.22, 0.43, 0.38];
-const rock: Color = [0.35, 0.43, 0.45];
+const grass: Color = [0.37, 0.72, 0.33];
+const rock: Color = [0.49, 0.53, 0.65];
 export const timber: Color = [0.5, 0.34, 0.22];
 const planks: Color = [0.64, 0.47, 0.3];
 const skin: Color = [0.86, 0.78, 0.63];
@@ -405,7 +405,7 @@ export function tileNoise(x: number, z: number, salt = 0) {
   return value - Math.floor(value);
 }
 
-const rendered = (tile: SimulationTile) =>
+export const isRenderedTile = (tile: SimulationTile) =>
   tile.material !== "water" || Math.hypot(tile.x, tile.z) <= 9.2;
 
 export function createTerrainGeometry(state: SimulationState) {
@@ -414,7 +414,7 @@ export function createTerrainGeometry(state: SimulationState) {
     state.tiles.map((tile) => [`${tile.x}:${tile.z}`, tile]),
   );
   for (const tile of state.tiles) {
-    if (!rendered(tile)) continue;
+    if (!isRenderedTile(tile)) continue;
     const top = tileTop(tile);
     let faceMask = 4;
     for (const [dx, dz, mask] of [
@@ -422,10 +422,10 @@ export function createTerrainGeometry(state: SimulationState) {
       [1, 0, 2],
     ] as const) {
       const neighbor = tiles.get(`${tile.x + dx}:${tile.z + dz}`);
-      if (!neighbor || !rendered(neighbor) || tileTop(neighbor) < top)
+      if (!neighbor || !isRenderedTile(neighbor) || tileTop(neighbor) < top)
         faceMask |= mask;
     }
-    const variation = Math.sin(tile.x * 7.3 + tile.z * 4.7) * 0.025;
+    const variation = Math.sin(tile.x * 7.3 + tile.z * 4.7) * 0.045;
     if (tile.hazard === "lava") {
       geometry.cube(
         tile.x,
@@ -461,7 +461,7 @@ export function createTerrainGeometry(state: SimulationState) {
         1,
         top - bed,
         1,
-        [0.14, 0.47, 0.78],
+        [0.06, 0.71, 0.98],
         0,
         faceMask,
         0,
@@ -472,17 +472,31 @@ export function createTerrainGeometry(state: SimulationState) {
         tile.hazard === "scorch"
           ? ([0.22, 0.24, 0.24] as const)
           : tile.material === "sand"
-            ? ([0.57, 0.52, 0.37] as const)
+            ? ([0.94, 0.76, 0.45] as const)
             : tile.material === "stone"
               ? rock
               : grass;
+      const soil = color === grass && (faceMask & 3) !== 0;
+      if (soil) {
+        geometry.cube(
+          tile.x,
+          -0.9,
+          tile.z,
+          1,
+          top + 0.64,
+          1,
+          [0.65 + variation, 0.39, 0.24],
+          0,
+          faceMask & 3,
+        );
+      }
       geometry.cube(
         tile.x,
-        -0.9,
+        soil ? top - 0.26 : -0.9,
         tile.z,
-        0.98,
-        top + 0.9,
-        0.98,
+        1,
+        soil ? 0.26 : top + 0.9,
+        1,
         [color[0] + variation, color[1] + variation, color[2] + variation],
         0,
         faceMask,

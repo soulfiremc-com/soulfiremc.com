@@ -463,8 +463,21 @@ function strike(state: SimulationState, host: AdventureHost) {
   );
   const tile =
     candidates[Math.floor(random(state.adventure) * candidates.length)];
-  if (!tile) return;
+  if (tile) strikeTile(state, host, tile);
+}
+
+export function strikeTile(
+  state: SimulationState,
+  host: AdventureHost,
+  tile: SimulationTile,
+) {
   host.emit("lightning", tile.x, tile.z, 1);
+  if (
+    protectedGround(state, tile) ||
+    tile.hazard === "lava" ||
+    (tile.material === "water" && !tile.structure)
+  )
+    return;
   if (tile.structure) {
     tile.structure = null;
     state.metrics.destroyed++;
