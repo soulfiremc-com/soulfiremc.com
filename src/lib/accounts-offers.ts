@@ -16,6 +16,23 @@ import type { Category, Shop } from "@/lib/accounts-data";
 const RAVEALTS_STOCK_URL = "https://api.ravealts.com/alts/stock";
 const LOCALTS_PRODUCTS_URL = "https://localts.store/v1/products";
 const ALTSMC_PRODUCTS_URL = "https://altsmc.com/v1/products";
+const NICEALTS_STOCK_URL = "https://app.nicealts.com/public/stock";
+const ZZXGP_STOCK_URL = "https://zzxgp.me/api/public/stock";
+// Nicealts keys stock by product ID. These are the IDs its own shop groups
+// into the Hypixel, DonutSMP and Banned token tabs.
+const NICEALTS_NFA_PRODUCT_IDS = [
+  "68",
+  "9",
+  "1",
+  "2",
+  "3",
+  "67",
+  "10",
+  "11",
+  "5",
+  "4",
+  "6",
+] as const;
 const OUT_OF_STOCK_THRESHOLD = 0;
 const LIVE_SHOP_REQUEST_TIMEOUT_MS = 5000;
 const LIVE_STOCK_CACHE_KEY_BASE =
@@ -45,7 +62,21 @@ const altsmcProductsSchema = Schema.Struct({
   }),
 });
 
-const LIVE_STOCK_SHOPS = ["ravealts", "localts", "alts-fast"] as const;
+const nicealtsStockSchema = Schema.Struct({
+  stock: Schema.Record(Schema.String, Schema.Finite),
+});
+
+const zzxgpStockSchema = Schema.Array(
+  Schema.Struct({ name: Schema.String, stock: Schema.Finite }),
+);
+
+const LIVE_STOCK_SHOPS = [
+  "ravealts",
+  "localts",
+  "alts-fast",
+  "nicealts",
+  "zzxgp",
+] as const;
 type LiveStockShop = (typeof LIVE_STOCK_SHOPS)[number];
 
 /** Whether the shop publishes stock that the site can show. */
@@ -95,6 +126,24 @@ export const getLiveShopDataEffect = Effect.fn("Providers.liveStock")(
 function loadStockByCategory(slug: LiveStockShop, options: RequestOptions) {
   if (slug === "alts-fast") {
     return loadAltsmcStockByCategory(options);
+  }
+  if (slug === "nicealts") {
+    return requestJson(
+      HttpClientRequest.get(NICEALTS_STOCK_URL, {
+        headers: { Accept: "application/json" },
+      }),
+      nicealtsStockSchema,
+      options,
+    ).pipe(Effect.map(parseNicealtsStockByCategory));
+  }
+  if (slug === "zzxgp") {
+    return requestJson(
+      HttpClientRequest.get(ZZXGP_STOCK_URL, {
+        headers: { Accept: "application/json" },
+      }),
+      zzxgpStockSchema,
+      options,
+    ).pipe(Effect.map(parseZzxgpStockByCategory));
   }
   const isRavealts = slug === "ravealts";
   return requestJson(
@@ -151,6 +200,33 @@ function parseAltsmcStockByCategory(
     "mfa-accounts": fullAccess.reduce(
       (total, product) => total + product.available_quantity,
       0,
+    ),
+  };
+}
+
+function parseNicealtsStockByCategory(
+  payload: typeof nicealtsStockSchema.Type,
+): LiveStockByCategory | undefined {
+  const counts = NICEALTS_NFA_PRODUCT_IDS.flatMap((id) => {
+    const count = payload.stock[id];
+    return count === undefined ? [] : [Math.max(0, count)];
+  });
+  if (counts.length === 0) return undefined;
+  return {
+    "nfa-accounts": EffectNumber.sumAll(counts),
+  };
+}
+
+function parseZzxgpStockByCategory(
+  payload: typeof zzxgpStockSchema.Type,
+): LiveStockByCategory | undefined {
+  const nfaProducts = payload.filter((product) =>
+    product.name.toLowerCase().includes("nfa"),
+  );
+  if (nfaProducts.length === 0) return undefined;
+  return {
+    "nfa-accounts": EffectNumber.sumAll(
+      nfaProducts.map((product) => Math.max(0, product.stock)),
     ),
   };
 }

@@ -96,8 +96,46 @@ await test("AltsMC stock stays unknown without an API key", async (t) => {
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
-await test("shops without a stock feed skip the request and show no stock", async (t) => {
+await test("Nicealts stock sums its token products and ignores other IDs", async (t) => {
   const shop = getShopBySlug("nicealts");
+  assert.ok(shop);
+
+  mockFetch(t, (url) => {
+    assert.equal(url, "https://app.nicealts.com/public/stock");
+    return Promise.resolve(
+      Response.json({
+        status: "success",
+        // 7 and 8 are not token products, so their stock must not count.
+        stock: { "1": 3, "4": 4, "6": 2, "10": 1, "7": 50, "8": 9 },
+        prices: { "1": 10 },
+      }),
+    );
+  });
+
+  const result = await getLiveShopData(shop);
+  assert.deepEqual(result.stockByCategory, { "nfa-accounts": 10 });
+});
+
+await test("ZZXGP stock counts NFA products", async (t) => {
+  const shop = getShopBySlug("zzxgp");
+  assert.ok(shop);
+
+  mockFetch(t, (url) => {
+    assert.equal(url, "https://zzxgp.me/api/public/stock");
+    return Promise.resolve(
+      Response.json([
+        { id: 1, name: "mctoken NFA", price: 8, stock: 12 },
+        { id: 2, name: "Hypixel MFA", price: 500, stock: 4 },
+      ]),
+    );
+  });
+
+  const result = await getLiveShopData(shop);
+  assert.deepEqual(result.stockByCategory, { "nfa-accounts": 12 });
+});
+
+await test("shops without a stock feed skip the request and show no stock", async (t) => {
+  const shop = getShopBySlug("fernan");
   assert.ok(shop);
   const fetchMock = mockFetch(t, () =>
     Promise.resolve(Response.json({ nfa: 5 })),
