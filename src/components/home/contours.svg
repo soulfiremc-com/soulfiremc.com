@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" fill="none" stroke="#1aa8ba">
+  <defs>
+    <path id="ridge" d="M-50 38h112v36h42v58h74v43h38v82h44v42h53v84h74v64h110v65h84v94h168"/>
+    <g id="slope">
+      <use href="#ridge"/>
+      <use href="#ridge" x="-14" y="16"/>
+      <use href="#ridge" x="-28" y="32"/>
+      <use href="#ridge" x="-42" y="48"/>
+    </g>
+    <g id="range">
+      <use href="#slope"/>
+      <use href="#slope" x="-56" y="64"/>
+      <use href="#slope" x="-112" y="128"/>
+      <use href="#slope" x="-168" y="192"/>
+      <use href="#slope" x="-224" y="256"/>
+      <use href="#slope" x="-280" y="320"/>
+    </g>
+  </defs>
+  <use href="#range" opacity=".55"/>
+  <use href="#range" opacity=".55" transform="translate(1440 -45) scale(-1 1)"/>
+</svg>

@@ -3,7 +3,6 @@ import { useT } from "@/lib/i18n-react";
 import { SiDiscord, SiGithub } from "@icons-pack/react-simple-icons";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   Blocks,
@@ -56,21 +55,15 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getRequiredEnv } from "@/lib/env";
-import { VoxelScene } from "./VoxelScene";
+import { Image } from "@/components/image";
 
-function TranslatedLines({
-  text,
-  accent = false,
-}: {
-  text: MessageKey;
-  accent?: boolean;
-}) {
+function TranslatedLines({ text }: { text: MessageKey }) {
   const t = useT();
   const lines = t(text).split("\n");
   return lines.map((line) => (
     <Fragment key={line}>
       {line !== lines[0] && <br />}
-      {accent && line !== lines[0] ? <span>{line}</span> : line}
+      {line}
     </Fragment>
   ));
 }
@@ -232,6 +225,7 @@ function AutomationSection() {
           <TranslatedLines text="home.giveYourBotsAJob" />
         </h2>
         <p>{t("home.connectEventsToActionsInTheVisualEditorTo")}</p>
+        <DemoVideo />
         <Link
           to="/{-$lang}/docs/$"
           params={{ _splat: "scripting" }}
@@ -422,19 +416,31 @@ export function HomeFrontpage({
         <main className="soulfire-home">
           <section className="home-hero" aria-labelledby="hero-title">
             <div className="home-hero-inner">
-              <div className="home-hero-copy">
+              <div className="flex flex-col items-center text-center">
                 <a href={githubLink} className="home-source-link">
                   <SiGithub className="size-4" />
                   {t("home.openSourceOnGithub")}
                   <ArrowUpRight className="size-3.5" />
                 </a>
-                <h1 id="hero-title">
-                  <TranslatedLines text="home.putBotsToWork" accent />
-                </h1>
-                <p>{t("home.meta.description")}</p>
+                <h1 id="hero-title">{t("home.heroTitle")}</h1>
+                <p>{t("home.heroDescription")}</p>
                 <div className="home-hero-actions">
                   <HomeDownloadButton downloads={downloads} />
-                  <DemoVideo />
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    nativeButton={false}
+                    render={
+                      <a
+                        href="https://demo.soulfiremc.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {t("download.tryTheBrowserDemo")}
+                        <ArrowUpRight data-icon="inline-end" />
+                      </a>
+                    }
+                  />
                 </div>
                 <p className="home-platforms">
                   {t("home.freeForWindowsMacosAndLinux")}
@@ -451,17 +457,23 @@ export function HomeFrontpage({
                   ) : null}
                 </p>
               </div>
-              <VoxelScene />
-            </div>
-            <div className="home-hero-footer">
-              <a href="#features">
-                {t("home.howItWorks")}
-                <ArrowDown className="size-3.5" />
-              </a>
+              <div className="home-product">
+                <Image
+                  src="/download/soulfire-app.webp"
+                  alt={t("download.appScreenshot")}
+                  width={1600}
+                  height={816}
+                  sizes="(min-width: 1100px) 1040px, 94vw"
+                  priority
+                  className="h-auto w-full"
+                />
+              </div>
             </div>
           </section>
 
           <div className="home-body">
+            <AutomationSection />
+            <SdkSection />
             <section
               className="home-section"
               id="features"
@@ -493,8 +505,7 @@ export function HomeFrontpage({
                 ))}
               </div>
             </section>
-            <AutomationSection />
-            <SdkSection />
+
             <section
               className="home-section home-community"
               aria-labelledby="community-title"

@@ -611,12 +611,6 @@
       }
     },
     {
-      "files": ["src/components/home/VoxelScene.tsx"],
-      "rules": {
-        "react/exhaustive-effect-dependencies": "off"
-      }
-    },
-    {
       "files": [
         "scripts/**/*.ts",
         "*.config.ts",
@@ -732,7 +726,6 @@
       // Browser UI code uses DOM timers and Math.random outside any Effect program.
       "files": [
         "src/components/**/*.tsx",
-        "src/components/home/voxel-renderer.ts",
         "src/lib/integrations/posthog.ts",
         "src/routes/**/get-accounts/index.tsx"
       ],
