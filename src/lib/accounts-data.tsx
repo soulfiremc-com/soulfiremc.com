@@ -375,8 +375,8 @@ export const SHOPS: Shop[] = [
           "instant-delivery",
           "bulk-discount",
         ],
-        price: "10-15¢",
-        priceValue: 0.1,
+        price: "6¢",
+        priceValue: 0.06,
         couponCode: "SOULFIRE",
         couponDiscount: "offers.tenPercentOff",
         priceDetails: "providers.accounts.ravealts.nfa.priceDetails",
@@ -499,6 +499,13 @@ export const SHOPS: Shop[] = [
         badges: ["high-quality", "instant-delivery", "bulk-discount"],
         price: "5-10¢",
         priceValue: 0.05,
+      },
+      "mfa-accounts": {
+        summary: "providers.accounts.nicealts.mfa.summary",
+        badges: [],
+        price: "$6.00+",
+        priceValue: 6,
+        priceDetails: "providers.accounts.nicealts.mfa.priceDetails",
       },
     },
   },
@@ -662,7 +669,7 @@ export const SHOPS: Shop[] = [
       "nfa-accounts": {
         summary: "providers.accounts.localts.nfa.summary",
         badges: ["partner", "affiliate", "high-quality", "instant-delivery"],
-        price: "12-16¢",
+        price: "12-18¢",
         priceValue: 0.12,
         linkDiscountMessage:
           "providers.accounts.localts.nfa.linkDiscountMessage",
