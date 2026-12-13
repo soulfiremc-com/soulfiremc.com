@@ -13,7 +13,7 @@ import { getCachedValue } from "@/lib/edge-cache";
 import type { AggregateOffer, Offer } from "schema-dts";
 import type { Category, Shop } from "@/lib/accounts-data";
 
-const RAVEALTS_STOCK_URL = "https://api.ravealts.com/alts/stock";
+const RAVEALTS_PRODUCTS_URL = "https://ravealts.com/api/store/products";
 const LOCALTS_PRODUCTS_URL = "https://localts.store/v1/products";
 const ALTSMC_PRODUCTS_URL = "https://altsmc.com/v1/products";
 const NICEALTS_STOCK_URL = "https://app.nicealts.com/public/stock";
@@ -73,6 +73,18 @@ const localtsProductsSchema = Schema.Struct({
 const LOCALTS_CATEGORIES: Readonly<Record<string, Category>> = {
   "Minecraft (Non-Full Access)": "nfa-accounts",
   "Minecraft (Full Access)": "mfa-accounts",
+};
+
+const ravealtsProductsSchema = Schema.Struct({
+  data: Schema.Array(
+    Schema.Struct({ category: Schema.String, stockCount: Schema.Finite }),
+  ),
+});
+
+// RaveAlts sells NFA accounts as cookies. Other categories, such as DonutSMP
+// money, are not accounts.
+const RAVEALTS_CATEGORIES: Readonly<Record<string, Category>> = {
+  Cookies: "nfa-accounts",
 };
 
 const nicealtsStockSchema = Schema.Struct({
@@ -162,12 +174,22 @@ function loadStockByCategory(slug: LiveStockShop, options: RequestOptions) {
     return loadLocaltsStockByCategory(options);
   }
   return requestJson(
-    HttpClientRequest.get(RAVEALTS_STOCK_URL, {
+    HttpClientRequest.get(RAVEALTS_PRODUCTS_URL, {
       headers: { Accept: "application/json" },
     }),
-    Schema.Unknown,
+    ravealtsProductsSchema,
     options,
-  ).pipe(Effect.map(parseRavealtsStockByCategory));
+  ).pipe(
+    Effect.map((payload) =>
+      sumStockByCategory(
+        payload.data.map((product) => ({
+          category: product.category,
+          stock: product.stockCount,
+        })),
+        RAVEALTS_CATEGORIES,
+      ),
+    ),
+  );
 }
 
 /** Reads a provider API key. A missing key leaves that shop's stock unknown. */
@@ -199,7 +221,7 @@ const loadLocaltsStockByCategory = Effect.fn("Providers.localtsStock")(
       localtsProductsSchema,
       options,
     );
-    return parseLocaltsStockByCategory(payload);
+    return sumStockByCategory(payload.products, LOCALTS_CATEGORIES);
   },
 );
 
@@ -262,13 +284,15 @@ function parseZzxgpStockByCategory(
   };
 }
 
-function parseLocaltsStockByCategory(
-  payload: typeof localtsProductsSchema.Type,
+/** Sums product stock for the shop categories that are accounts. */
+function sumStockByCategory(
+  products: readonly { category: string; stock: number }[],
+  categories: Readonly<Record<string, Category>>,
 ): LiveStockByCategory | undefined {
   const stock: LiveStockByCategory = {};
   let hasAccounts = false;
-  for (const product of payload.products) {
-    const category = LOCALTS_CATEGORIES[product.category];
+  for (const product of products) {
+    const category = categories[product.category];
     if (category === undefined) continue;
     stock[category] = (stock[category] ?? 0) + Math.max(0, product.stock);
     hasAccounts = true;
@@ -352,72 +376,4 @@ export function getShopAggregateOffer(
     }),
     url: `https://soulfiremc.com/get-accounts/${shop.slug}`,
   };
-}
-
-function parseRavealtsStockByCategory(
-  payload: unknown,
-): LiveStockByCategory | undefined {
-  const flatMap = flattenNumericValues(payload);
-
-  if (flatMap.size === 0) {
-    return undefined;
-  }
-
-  const nfaStock = pickByTokens(flatMap, ["nfa", "token", "cookie"]);
-  // Bare "fa" would also match "nfa" keys and report NFA stock as MFA.
-  const mfaStock = pickByTokens(flatMap, ["mfa", "full"]);
-
-  if (nfaStock === undefined && mfaStock === undefined) {
-    return undefined;
-  }
-
-  return {
-    ...(typeof nfaStock === "number" && { "nfa-accounts": nfaStock }),
-    ...(typeof mfaStock === "number" && { "mfa-accounts": mfaStock }),
-  };
-}
-
-function flattenNumericValues(
-  payload: unknown,
-  prefix = "",
-  output = new Map<string, number>(),
-): Map<string, number> {
-  if (Array.isArray(payload)) {
-    for (const [index, entry] of payload.entries()) {
-      flattenNumericValues(entry, `${prefix}[${index}]`, output);
-    }
-    return output;
-  }
-
-  if (isRecord(payload)) {
-    for (const [key, value] of EffectRecord.toEntries(payload)) {
-      const path = prefix ? `${prefix}.${key}` : key;
-      if (typeof value === "number" && Number.isFinite(value)) {
-        output.set(path.toLowerCase(), value);
-      } else {
-        flattenNumericValues(value, path, output);
-      }
-    }
-  }
-
-  return output;
-}
-
-function pickByTokens(
-  values: Map<string, number>,
-  tokens: readonly string[],
-): number | undefined {
-  const matched = [...values.entries()].filter(([key]) =>
-    tokens.some((token) => key.includes(token)),
-  );
-
-  if (matched.length === 0) {
-    return undefined;
-  }
-
-  return matched.reduce((max, [, value]) => Math.max(max, value), 0);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object";
 }

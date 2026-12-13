@@ -19,29 +19,31 @@ const getLiveShopData = (shop: Shop) =>
     getLiveShopDataEffect(shop).pipe(Effect.provide(mockHttpClient)),
   );
 
-await test("live stock requests include cancellation and normalize category counts", async (t) => {
+await test("RaveAlts stock counts cookies as NFA and ignores other products", async (t) => {
   const shop = getShopBySlug("ravealts");
   assert.ok(shop);
 
-  mockFetch(t, (_url, init) => {
+  mockFetch(t, (url, init) => {
+    assert.equal(url, "https://ravealts.com/api/store/products");
     assert.ok(init.signal instanceof AbortSignal);
-    return Promise.resolve(Response.json({ mfa: 8 }));
+    return Promise.resolve(
+      Response.json({
+        success: true,
+        data: [
+          {
+            name: "Not BanChecked Cookies",
+            category: "Cookies",
+            stockCount: 87,
+          },
+          { name: "100m Donut money", category: "DonutSMP", stockCount: 5 },
+        ],
+      }),
+    );
   });
 
-  const result = await getLiveShopData(shop);
-  assert.deepEqual(result.stockByCategory, { "mfa-accounts": 8 });
-});
-
-await test("NFA stock never counts as MFA stock", async (t) => {
-  const shop = getShopBySlug("ravealts");
-  assert.ok(shop);
-
-  mockFetch(t, () => Promise.resolve(Response.json({ nfa: 50, mfa: 0 })));
-
-  const result = await getLiveShopData(shop);
-  assert.deepEqual(result.stockByCategory, {
-    "nfa-accounts": 50,
-    "mfa-accounts": 0,
+  // MFA stock stays unknown until RaveAlts lists MFA products again.
+  assert.deepEqual(await getLiveShopData(shop), {
+    stockByCategory: { "nfa-accounts": 87 },
   });
 });
 
