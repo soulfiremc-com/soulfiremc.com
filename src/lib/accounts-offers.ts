@@ -62,6 +62,19 @@ const altsmcProductsSchema = Schema.Struct({
   }),
 });
 
+const localtsProductsSchema = Schema.Struct({
+  products: Schema.Array(
+    Schema.Struct({ category: Schema.String, stock: Schema.Finite }),
+  ),
+});
+
+// Localts names its account categories exactly. Other categories, such as
+// VPNs and Skyblock coins, are not accounts.
+const LOCALTS_CATEGORIES: Readonly<Record<string, Category>> = {
+  "Minecraft (Non-Full Access)": "nfa-accounts",
+  "Minecraft (Full Access)": "mfa-accounts",
+};
+
 const nicealtsStockSchema = Schema.Struct({
   stock: Schema.Record(Schema.String, Schema.Finite),
 });
@@ -145,28 +158,21 @@ function loadStockByCategory(slug: LiveStockShop, options: RequestOptions) {
       options,
     ).pipe(Effect.map(parseZzxgpStockByCategory));
   }
-  const isRavealts = slug === "ravealts";
+  if (slug === "localts") {
+    return loadLocaltsStockByCategory(options);
+  }
   return requestJson(
-    HttpClientRequest.get(
-      isRavealts ? RAVEALTS_STOCK_URL : LOCALTS_PRODUCTS_URL,
-      { headers: { Accept: "application/json" } },
-    ),
+    HttpClientRequest.get(RAVEALTS_STOCK_URL, {
+      headers: { Accept: "application/json" },
+    }),
     Schema.Unknown,
     options,
-  ).pipe(
-    Effect.map((payload) =>
-      isRavealts
-        ? parseRavealtsStockByCategory(payload)
-        : parseLocaltsStockByCategory(payload),
-    ),
-  );
+  ).pipe(Effect.map(parseRavealtsStockByCategory));
 }
 
-const loadAltsmcStockByCategory = Effect.fn("Providers.altsmcStock")(function* (
-  options: RequestOptions,
-) {
-  // The AltsMC catalog needs a customer API key with the catalog:read scope.
-  const apiKey = yield* Config.String("ALTSMC_API_KEY").pipe(
+/** Reads a provider API key. A missing key leaves that shop's stock unknown. */
+const readApiKey = Effect.fn("Providers.readApiKey")(function* (name: string) {
+  const apiKey = yield* Config.String(name).pipe(
     Config.withDefault(""),
     Effect.provideService(
       ConfigProvider.ConfigProvider,
@@ -175,9 +181,34 @@ const loadAltsmcStockByCategory = Effect.fn("Providers.altsmcStock")(function* (
     Effect.orElseSucceed(() => ""),
   );
   if (!apiKey) {
-    yield* Effect.logWarning("AltsMC stock skipped: ALTSMC_API_KEY is not set");
-    return undefined;
+    yield* Effect.logWarning(`Live stock skipped: ${name} is not set`);
   }
+  return apiKey;
+});
+
+const loadLocaltsStockByCategory = Effect.fn("Providers.localtsStock")(
+  function* (options: RequestOptions) {
+    // Localts blocks requests without a valid key at its Cloudflare firewall.
+    const apiKey = yield* readApiKey("LOCALTS_API_KEY");
+    if (!apiKey) return undefined;
+
+    const payload = yield* requestJson(
+      HttpClientRequest.get(LOCALTS_PRODUCTS_URL, {
+        headers: { Accept: "application/json", "X-API-Key": apiKey },
+      }),
+      localtsProductsSchema,
+      options,
+    );
+    return parseLocaltsStockByCategory(payload);
+  },
+);
+
+const loadAltsmcStockByCategory = Effect.fn("Providers.altsmcStock")(function* (
+  options: RequestOptions,
+) {
+  // The AltsMC catalog needs a customer API key with the catalog:read scope.
+  const apiKey = yield* readApiKey("ALTSMC_API_KEY");
+  if (!apiKey) return undefined;
 
   const payload = yield* requestJson(
     HttpClientRequest.get(ALTSMC_PRODUCTS_URL, {
@@ -232,61 +263,17 @@ function parseZzxgpStockByCategory(
 }
 
 function parseLocaltsStockByCategory(
-  payload: unknown,
+  payload: typeof localtsProductsSchema.Type,
 ): LiveStockByCategory | undefined {
-  if (!isRecord(payload) || !Array.isArray(payload["products"])) {
-    return undefined;
+  const stock: LiveStockByCategory = {};
+  let hasAccounts = false;
+  for (const product of payload.products) {
+    const category = LOCALTS_CATEGORIES[product.category];
+    if (category === undefined) continue;
+    stock[category] = (stock[category] ?? 0) + Math.max(0, product.stock);
+    hasAccounts = true;
   }
-
-  let nfaStock = 0;
-  let mfaStock = 0;
-  let hasNfaMatch = false;
-  let hasMfaMatch = false;
-
-  for (const product of payload["products"]) {
-    if (!isRecord(product) || typeof product["stock"] !== "number") {
-      continue;
-    }
-
-    const searchableText = [
-      product["name"],
-      product["description"],
-      product["category"],
-      product["id"],
-      product["type"],
-    ]
-      .filter((value) => typeof value === "string")
-      .join(" ")
-      .toLowerCase();
-
-    if (includesAny(searchableText, ["mfa", "full access", "full-access"])) {
-      mfaStock += product["stock"];
-      hasMfaMatch = true;
-      continue;
-    }
-
-    if (
-      includesAny(searchableText, [
-        "nfa",
-        "cookie",
-        "token",
-        "gamepass",
-        "hypixel",
-      ])
-    ) {
-      nfaStock += product["stock"];
-      hasNfaMatch = true;
-    }
-  }
-
-  if (!hasNfaMatch && !hasMfaMatch) {
-    return undefined;
-  }
-
-  return {
-    ...(hasNfaMatch && { "nfa-accounts": nfaStock }),
-    ...(hasMfaMatch && { "mfa-accounts": mfaStock }),
-  };
+  return hasAccounts ? stock : undefined;
 }
 
 export function getListingOffer(
@@ -433,8 +420,4 @@ function pickByTokens(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object";
-}
-
-function includesAny(text: string, tokens: readonly string[]): boolean {
-  return tokens.some((token) => text.includes(token));
 }

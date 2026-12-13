@@ -226,6 +226,64 @@ await test("price sorting keeps unknown prices last in both directions", () => {
   );
 });
 
+await test("Localts stock groups products by account category", async (t) => {
+  const shop = getShopBySlug("localts");
+  assert.ok(shop);
+  t.after(() => {
+    delete process.env["LOCALTS_API_KEY"];
+  });
+  process.env["LOCALTS_API_KEY"] = "lc.test-key";
+
+  mockFetch(t, (url, init) => {
+    assert.equal(url, "https://localts.store/v1/products");
+    assert.equal(new Headers(init.headers).get("X-API-Key"), "lc.test-key");
+    return Promise.resolve(
+      Response.json({
+        success: true,
+        products: [
+          // "Non-Full Access" must not count as full access.
+          {
+            category: "Minecraft (Non-Full Access)",
+            name: "Hypixel Unbanned",
+            stock: 3534,
+          },
+          {
+            category: "Minecraft (Non-Full Access)",
+            name: "Hypixel Level 21+",
+            stock: 174,
+          },
+          {
+            category: "Minecraft (Full Access)",
+            name: "Full Access Account (No rank)",
+            stock: 827,
+          },
+          // Not accounts, even though the description mentions Hypixel.
+          {
+            category: "VPN",
+            name: "IPVanish VPN",
+            description: "Perfect for hypixel",
+            stock: 40,
+          },
+        ],
+      }),
+    );
+  });
+
+  assert.deepEqual(await getLiveShopData(shop), {
+    stockByCategory: { "nfa-accounts": 3708, "mfa-accounts": 827 },
+  });
+});
+
+await test("Localts stock stays unknown without an API key", async (t) => {
+  const shop = getShopBySlug("localts");
+  assert.ok(shop);
+  delete process.env["LOCALTS_API_KEY"];
+  const fetchMock = mockFetch(t, () => Promise.resolve(Response.json({})));
+
+  assert.deepEqual(await getLiveShopData(shop), {});
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
 await test("missing or failed stock lookups do not claim availability", async (t) => {
   const shop = getShopBySlug("localts");
   assert.ok(shop);
@@ -234,10 +292,15 @@ await test("missing or failed stock lookups do not claim availability", async (t
     undefined,
   );
   assert.equal(getShopAggregateOffer(shop)?.availability, undefined);
-  mockFetch(t, () =>
+  t.after(() => {
+    delete process.env["LOCALTS_API_KEY"];
+  });
+  process.env["LOCALTS_API_KEY"] = "lc.test-key";
+  const fetchMock = mockFetch(t, () =>
     Promise.resolve(new Response("Unavailable", { status: 503 })),
   );
   const liveData = await getLiveShopData(shop);
+  assert.equal(fetchMock.mock.callCount(), 1);
   assert.equal(
     getListingOffer(shop, "nfa-accounts", 0.12, liveData).availability,
     undefined,
