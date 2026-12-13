@@ -18,21 +18,24 @@ const LOCALTS_PRODUCTS_URL = "https://localts.store/v1/products";
 const ALTSMC_PRODUCTS_URL = "https://altsmc.com/v1/products";
 const NICEALTS_STOCK_URL = "https://app.nicealts.com/public/stock";
 const ZZXGP_STOCK_URL = "https://zzxgp.me/api/public/stock";
-// Nicealts keys stock by product ID. These are the IDs its own shop groups
-// into the Hypixel, DonutSMP and Banned token tabs.
-const NICEALTS_NFA_PRODUCT_IDS = [
-  "68",
-  "9",
-  "1",
-  "2",
-  "3",
-  "67",
-  "10",
-  "11",
-  "5",
-  "4",
-  "6",
-] as const;
+// Nicealts keys stock by product ID. The NFA IDs are the ones its shop groups
+// into the Hypixel, DonutSMP and Banned token tabs. 7 and 8 are its MFA
+// products. Other IDs are not listed in its shop.
+const NICEALTS_PRODUCT_CATEGORIES: Readonly<Record<string, Category>> = {
+  "1": "nfa-accounts",
+  "2": "nfa-accounts",
+  "3": "nfa-accounts",
+  "4": "nfa-accounts",
+  "5": "nfa-accounts",
+  "6": "nfa-accounts",
+  "9": "nfa-accounts",
+  "10": "nfa-accounts",
+  "11": "nfa-accounts",
+  "67": "nfa-accounts",
+  "68": "nfa-accounts",
+  "7": "mfa-accounts",
+  "8": "mfa-accounts",
+};
 const OUT_OF_STOCK_THRESHOLD = 0;
 const LIVE_SHOP_REQUEST_TIMEOUT_MS = 5000;
 const LIVE_STOCK_CACHE_KEY_BASE =
@@ -51,22 +54,30 @@ export type LiveShopData = {
   stockByCategory?: LiveStockByCategory;
 };
 
+// Feeds are decoded per product, so one malformed product is skipped instead
+// of hiding the whole shop's stock.
+const productListSchema = Schema.Array(Schema.Unknown);
+
 const altsmcProductsSchema = Schema.Struct({
-  data: Schema.Struct({
-    products: Schema.Array(
-      Schema.Struct({
-        available_quantity: Schema.Finite,
-        traits: Schema.Struct({ delivery_type: Schema.String }),
-      }),
-    ),
-  }),
+  data: Schema.Struct({ products: productListSchema }),
 });
 
-const localtsProductsSchema = Schema.Struct({
-  products: Schema.Array(
-    Schema.Struct({ category: Schema.String, stock: Schema.Finite }),
-  ),
-});
+const isAltsmcProduct = Schema.is(
+  Schema.Struct({
+    available_quantity: Schema.Finite,
+    purchasable: Schema.Boolean,
+    traits: Schema.Struct({
+      delivery_type: Schema.String,
+      edition: Schema.String,
+    }),
+  }),
+);
+
+const localtsProductsSchema = Schema.Struct({ products: productListSchema });
+
+const isLocaltsProduct = Schema.is(
+  Schema.Struct({ category: Schema.String, stock: Schema.Finite }),
+);
 
 // Localts names its account categories exactly. Other categories, such as
 // VPNs and Skyblock coins, are not accounts.
@@ -75,11 +86,11 @@ const LOCALTS_CATEGORIES: Readonly<Record<string, Category>> = {
   "Minecraft (Full Access)": "mfa-accounts",
 };
 
-const ravealtsProductsSchema = Schema.Struct({
-  data: Schema.Array(
-    Schema.Struct({ category: Schema.String, stockCount: Schema.Finite }),
-  ),
-});
+const ravealtsProductsSchema = Schema.Struct({ data: productListSchema });
+
+const isRavealtsProduct = Schema.is(
+  Schema.Struct({ category: Schema.String, stockCount: Schema.Finite }),
+);
 
 // RaveAlts sells NFA accounts as cookies. Other categories, such as DonutSMP
 // money, are not accounts.
@@ -88,10 +99,10 @@ const RAVEALTS_CATEGORIES: Readonly<Record<string, Category>> = {
 };
 
 const nicealtsStockSchema = Schema.Struct({
-  stock: Schema.Record(Schema.String, Schema.Finite),
+  stock: Schema.Record(Schema.String, Schema.Unknown),
 });
 
-const zzxgpStockSchema = Schema.Array(
+const isZzxgpProduct = Schema.is(
   Schema.Struct({ name: Schema.String, stock: Schema.Finite }),
 );
 
@@ -159,14 +170,25 @@ function loadStockByCategory(slug: LiveStockShop, options: RequestOptions) {
       }),
       nicealtsStockSchema,
       options,
-    ).pipe(Effect.map(parseNicealtsStockByCategory));
+    ).pipe(
+      Effect.map((payload) =>
+        sumStockByCategory(
+          EffectRecord.toEntries(payload.stock).flatMap(([id, stock]) =>
+            typeof stock === "number" && Number.isFinite(stock)
+              ? [{ category: id, stock }]
+              : [],
+          ),
+          NICEALTS_PRODUCT_CATEGORIES,
+        ),
+      ),
+    );
   }
   if (slug === "zzxgp") {
     return requestJson(
       HttpClientRequest.get(ZZXGP_STOCK_URL, {
         headers: { Accept: "application/json" },
       }),
-      zzxgpStockSchema,
+      productListSchema,
       options,
     ).pipe(Effect.map(parseZzxgpStockByCategory));
   }
@@ -182,10 +204,12 @@ function loadStockByCategory(slug: LiveStockShop, options: RequestOptions) {
   ).pipe(
     Effect.map((payload) =>
       sumStockByCategory(
-        payload.data.map((product) => ({
-          category: product.category,
-          stock: product.stockCount,
-        })),
+        payload.data
+          .filter((product) => isRavealtsProduct(product))
+          .map((product) => ({
+            category: product.category,
+            stock: product.stockCount,
+          })),
         RAVEALTS_CATEGORIES,
       ),
     ),
@@ -221,7 +245,10 @@ const loadLocaltsStockByCategory = Effect.fn("Providers.localtsStock")(
       localtsProductsSchema,
       options,
     );
-    return sumStockByCategory(payload.products, LOCALTS_CATEGORIES);
+    return sumStockByCategory(
+      payload.products.filter((product) => isLocaltsProduct(product)),
+      LOCALTS_CATEGORIES,
+    );
   },
 );
 
@@ -245,37 +272,31 @@ const loadAltsmcStockByCategory = Effect.fn("Providers.altsmcStock")(function* (
 function parseAltsmcStockByCategory(
   payload: typeof altsmcProductsSchema.Type,
 ): LiveStockByCategory | undefined {
-  const fullAccess = payload.data.products.filter(
-    (product) => product.traits.delivery_type === "full_access",
-  );
+  // The listing is for Java full-access accounts. Products in a cooldown stay
+  // listed with stock but cannot be bought, so they do not count.
+  const fullAccess = payload.data.products
+    .filter((product) => isAltsmcProduct(product))
+    .filter(
+      (product) =>
+        product.traits.delivery_type === "full_access" &&
+        product.traits.edition === "java",
+    );
   if (fullAccess.length === 0) return undefined;
   return {
-    "mfa-accounts": fullAccess.reduce(
-      (total, product) => total + product.available_quantity,
-      0,
+    "mfa-accounts": EffectNumber.sumAll(
+      fullAccess.map((product) =>
+        product.purchasable ? Math.max(0, product.available_quantity) : 0,
+      ),
     ),
   };
 }
 
-function parseNicealtsStockByCategory(
-  payload: typeof nicealtsStockSchema.Type,
-): LiveStockByCategory | undefined {
-  const counts = NICEALTS_NFA_PRODUCT_IDS.flatMap((id) => {
-    const count = payload.stock[id];
-    return count === undefined ? [] : [Math.max(0, count)];
-  });
-  if (counts.length === 0) return undefined;
-  return {
-    "nfa-accounts": EffectNumber.sumAll(counts),
-  };
-}
-
 function parseZzxgpStockByCategory(
-  payload: typeof zzxgpStockSchema.Type,
+  payload: typeof productListSchema.Type,
 ): LiveStockByCategory | undefined {
-  const nfaProducts = payload.filter((product) =>
-    product.name.toLowerCase().includes("nfa"),
-  );
+  const nfaProducts = payload
+    .filter((product) => isZzxgpProduct(product))
+    .filter((product) => product.name.toLowerCase().includes("nfa"));
   if (nfaProducts.length === 0) return undefined;
   return {
     "nfa-accounts": EffectNumber.sumAll(

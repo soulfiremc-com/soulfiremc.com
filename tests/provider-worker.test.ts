@@ -74,9 +74,20 @@ void test(
                 });
               if (url.hostname === "localts.store")
                 return Response.json({
-                  products: [{ name: "MFA", stock: 12 }],
+                  success: true,
+                  products: [
+                    { category: "Minecraft (Full Access)", stock: 12 },
+                  ],
                 });
-              if (url.hostname === "api.ravealts.com") return Response.json({});
+              if (url.hostname === "ravealts.com")
+                return Response.json({
+                  success: true,
+                  data: [{ category: "Cookies", stockCount: 87 }],
+                });
+              if (url.hostname === "app.nicealts.com")
+                return Response.json({ stock: { "9": 5, "7": 0 } });
+              if (url.hostname === "zzxgp.me")
+                return Response.json([{ name: "mctoken NFA", stock: 3 }]);
               return new Response(null, {
                 status: 302,
                 headers: { location: "https://discord.gg/regression" },

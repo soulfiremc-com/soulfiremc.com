@@ -65,18 +65,36 @@ await test("AltsMC stock counts full-access products with the configured API key
             {
               product_id: "regular-unbanned",
               available_quantity: 1369,
+              purchasable: true,
               traits: { edition: "java", delivery_type: "full_access" },
             },
             {
               product_id: "hypixel-vip",
               available_quantity: 0,
+              purchasable: false,
               traits: { edition: "java", delivery_type: "full_access" },
+            },
+            // In a cooldown: listed with stock, but not purchasable.
+            {
+              product_id: "caped",
+              available_quantity: 40,
+              purchasable: false,
+              traits: { edition: "java", delivery_type: "full_access" },
+            },
+            {
+              product_id: "bedrock",
+              available_quantity: 30,
+              purchasable: true,
+              traits: { edition: "bedrock", delivery_type: "full_access" },
             },
             {
               product_id: "token-only",
               available_quantity: 50,
+              purchasable: true,
               traits: { edition: "java", delivery_type: "token" },
             },
+            // Malformed products are skipped, not fatal.
+            { product_id: "broken", available_quantity: "lots" },
           ],
         },
       }),
@@ -98,7 +116,7 @@ await test("AltsMC stock stays unknown without an API key", async (t) => {
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
-await test("Nicealts stock sums its token products and ignores other IDs", async (t) => {
+await test("Nicealts stock groups product IDs into NFA and MFA", async (t) => {
   const shop = getShopBySlug("nicealts");
   assert.ok(shop);
 
@@ -107,15 +125,18 @@ await test("Nicealts stock sums its token products and ignores other IDs", async
     return Promise.resolve(
       Response.json({
         status: "success",
-        // 7 and 8 are not token products, so their stock must not count.
-        stock: { "1": 3, "4": 4, "6": 2, "10": 1, "7": 50, "8": 9 },
+        // 7 and 8 are MFA. 668 is not listed in the Nicealts shop.
+        stock: { "1": 3, "4": 4, "6": 2, "10": 1, "7": 50, "8": 9, "668": 44 },
         prices: { "1": 10 },
       }),
     );
   });
 
   const result = await getLiveShopData(shop);
-  assert.deepEqual(result.stockByCategory, { "nfa-accounts": 10 });
+  assert.deepEqual(result.stockByCategory, {
+    "nfa-accounts": 10,
+    "mfa-accounts": 59,
+  });
 });
 
 await test("ZZXGP stock counts NFA products", async (t) => {
@@ -259,6 +280,8 @@ await test("Localts stock groups products by account category", async (t) => {
             name: "Full Access Account (No rank)",
             stock: 827,
           },
+          // Malformed products are skipped, not fatal.
+          { category: "Minecraft (Full Access)", name: "Broken", stock: null },
           // Not accounts, even though the description mentions Hypixel.
           {
             category: "VPN",
