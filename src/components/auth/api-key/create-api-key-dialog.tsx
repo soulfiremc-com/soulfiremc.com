@@ -75,7 +75,7 @@ export function CreateApiKeyDialog({
           : String(keyExpiration.defaultInterval),
       name: "",
     },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const name = value.name.trim();
       const expirationDays =
         value.expiration !== "never" ? Number(value.expiration) : undefined;
@@ -91,7 +91,7 @@ export function CreateApiKeyDialog({
         ...(resolvedConfigId ? { configId: resolvedConfigId } : {}),
         ...(organizationId ? { organizationId } : {}),
       };
-      await createApiKey(
+      return createApiKey(
         Object.keys(payload).length > 0 ? payload : undefined,
         {
           onSuccess: (result) => {

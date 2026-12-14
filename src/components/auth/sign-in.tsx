@@ -1,7 +1,6 @@
 "use client"
 
 import {
-  getAuthErrorCode,
   getAuthLinkURL,
   authMutationKeys,
   validateEmailAddress,
@@ -17,6 +16,7 @@ import {
   useFetchOptions,
   useSignInEmail
 } from "@better-auth-ui/react"
+import { useAtomSet } from "@effect/atom-react"
 import { useIsMutating } from "@tanstack/react-query"
 import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
@@ -37,6 +37,7 @@ import {
   InputGroupButton,
   InputGroupInput
 } from "@/components/ui/input-group"
+import { passwordSignInAtom } from "@/lib/auth/auth-action"
 import { useSignInContinuation } from "@/lib/auth/use-sign-in-continuation"
 import { cn } from "@/lib/utils"
 import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form"
@@ -103,30 +104,31 @@ export function SignIn({
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const form = useAuthForm({
     defaultValues: { email: "", password: "", rememberMe: false },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const email = value.email.trim()
-      try {
-        await signInEmail({
-          email,
-          password: value.password,
-          ...(emailAndPassword?.rememberMe
-            ? { rememberMe: value.rememberMe }
-            : {}),
-          fetchOptions
-        })
-      } catch (error) {
-        if (getAuthErrorCode(error) !== "EMAIL_NOT_VERIFIED") throw error
-
-        sessionStorage.setItem("better-auth-ui.verify-email", email)
-        navigate({
-          to: getAuthLinkURL(
-            `${basePaths.auth}/${viewPaths.auth.verifyEmail}`,
-            redirectTo
-          )
-        })
-      }
+      return signIn({
+        signIn: () =>
+          signInEmail({
+            email,
+            password: value.password,
+            ...(emailAndPassword?.rememberMe
+              ? { rememberMe: value.rememberMe }
+              : {}),
+            fetchOptions
+          }),
+        onEmailNotVerified: () => {
+          sessionStorage.setItem("better-auth-ui.verify-email", email)
+          navigate({
+            to: getAuthLinkURL(
+              `${basePaths.auth}/${viewPaths.auth.verifyEmail}`,
+              redirectTo
+            )
+          })
+        }
+      })
     }
   })
+  const signIn = useAtomSet(passwordSignInAtom, { mode: "promise" })
 
   const showSeparator =
     emailAndPassword?.enabled && socialProviders && socialProviders.length > 0

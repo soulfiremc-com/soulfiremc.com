@@ -16,6 +16,7 @@ import {
   useFetchOptions,
   useSignUpEmail
 } from "@better-auth-ui/react"
+import { useAtomSet } from "@effect/atom-react"
 import { useIsMutating } from "@tanstack/react-query"
 import { Eye, EyeOff } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -35,6 +36,7 @@ import {
   InputGroupButton,
   InputGroupInput
 } from "@/components/ui/input-group"
+import { reportedAuthMutationAtom } from "@/lib/auth/auth-action"
 import { cn } from "@/lib/utils"
 import {
   getAuthAdditionalFieldValidators,
@@ -149,9 +151,9 @@ export function SignUp({
       name: "",
       password: ""
     },
-    onSubmit: async ({ value }) => {
-      try {
-        await signUpEmail({
+    onSubmit: ({ value }) =>
+      signUp(() =>
+        signUpEmail({
           name: emailAndPassword?.name === false ? "" : value.name,
           email: value.email.trim(),
           password: value.password,
@@ -161,10 +163,10 @@ export function SignUp({
           ),
           fetchOptions
         })
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
-    }
+      )
+  })
+  const signUp = useAtomSet(reportedAuthMutationAtom("signUp"), {
+    mode: "promise"
   })
 
   const showSeparator =

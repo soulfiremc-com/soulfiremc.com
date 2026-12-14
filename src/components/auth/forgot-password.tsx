@@ -74,8 +74,8 @@ export function ForgotPassword({ className }: ForgotPasswordProps) {
 
   const form = useAuthForm({
     defaultValues: { email: "" },
-    onSubmit: async ({ value }) =>
-      await requestPasswordReset({
+    onSubmit: ({ value }) =>
+      requestPasswordReset({
         email: value.email.trim(),
         // Keep the destination so signing in after the reset returns there.
         redirectTo: getAuthLinkURL(

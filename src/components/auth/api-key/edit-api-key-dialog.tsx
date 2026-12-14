@@ -43,8 +43,8 @@ export function EditApiKeyDialog({
   });
   const form = useAuthForm({
     defaultValues: { name: apiKey.name ?? "" },
-    onSubmit: async ({ value }) =>
-      await updateApiKey.mutateAsync({
+    onSubmit: ({ value }) =>
+      updateApiKey.mutateAsync({
         configId: apiKey.configId,
         keyId: apiKey.id,
         name: value.name.trim(),

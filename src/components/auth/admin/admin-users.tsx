@@ -35,6 +35,7 @@ import {
   useAdminUserSessions,
   useAdminUsers,
 } from "@better-auth-ui/react/plugins/admin";
+import { useAtomSet } from "@effect/atom-react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { keepPreviousData, useMutation } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
@@ -55,6 +56,7 @@ import {
   UserPlusIcon,
   UserRound,
 } from "lucide-react";
+import { Effect } from "effect";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/auth/user/user-avatar";
@@ -121,7 +123,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { websiteRuntime } from "@/lib/atom-runtime";
 import { adminPlugin } from "@/lib/auth/admin-plugin";
+import { authRequest, reportedAuthMutationAtom } from "@/lib/auth/auth-action";
 import { localizedAuthErrorMessage } from "@/lib/auth/auth-error-messages";
 import type { Locale } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
@@ -150,6 +154,29 @@ export type AdminUsersProps = {
   onSelectedUserIdChange?: (userId: string | undefined) => void;
   selectedUserId?: string;
 };
+
+/**
+ * Sends the profile and role changes together, then closes the dialog. The
+ * mutations render their errors next to the form.
+ */
+const saveAdminUserAtom = websiteRuntime.fn(
+  Effect.fn("saveAdminUser")(
+    function* ({
+      mutations,
+      onSaved,
+    }: {
+      mutations: ReadonlyArray<() => Promise<unknown>>;
+      onSaved: () => void;
+    }) {
+      yield* Effect.forEach(mutations, authRequest, {
+        concurrency: "unbounded",
+        discard: true,
+      });
+      onSaved();
+    },
+    (saved) => Effect.ignore(saved),
+  ),
+);
 
 const formatDate = (value: Date | string | undefined | null) =>
   value
@@ -770,9 +797,9 @@ function CreateUserDialog({
       password: "",
       roles: [config.defaultRole],
     },
-    onSubmit: async ({ value }) => {
-      try {
-        await createUser.mutateAsync(
+    onSubmit: ({ value }) =>
+      create(() =>
+        createUser.mutateAsync(
           {
             data: {
               ...getAdditionalFieldSubmitValues(
@@ -789,11 +816,11 @@ function CreateUserDialog({
               : {}),
           },
           { onSuccess: close },
-        );
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
-    },
+        ),
+      ),
+  });
+  const create = useAtomSet(reportedAuthMutationAtom("adminCreateUser"), {
+    mode: "promise",
   });
 
   useEffect(() => {
@@ -1165,12 +1192,12 @@ function UserInspector({
   );
   const profileForm = useAuthForm({
     defaultValues: profileDefaults,
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       if (!user) return;
 
-      const mutations: Promise<unknown>[] = [];
+      const mutations: (() => Promise<unknown>)[] = [];
       if (canUpdate.data?.success) {
-        mutations.push(
+        mutations.push(() =>
           updateUser.mutateAsync({
             userId: user.id,
             data: {
@@ -1190,7 +1217,7 @@ function UserInspector({
         );
       }
       if (canSetRole.data?.success && !isSelf) {
-        mutations.push(
+        mutations.push(() =>
           setRoleMutation.mutateAsync({
             userId: user.id,
             role: asAdminRoles(value.roles),
@@ -1198,14 +1225,13 @@ function UserInspector({
         );
       }
 
-      try {
-        await Promise.all(mutations);
-        onOpenChange(false);
-      } catch {
-        // Mutation errors are rendered next to the form.
-      }
+      return saveProfile({
+        mutations,
+        onSaved: () => onOpenChange(false),
+      });
     },
   });
+  const saveProfile = useAtomSet(saveAdminUserAtom, { mode: "promise" });
 
   useEffect(() => {
     profileForm.reset(profileDefaults);

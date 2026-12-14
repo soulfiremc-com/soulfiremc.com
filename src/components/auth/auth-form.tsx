@@ -9,11 +9,13 @@ import {
   validateAdditionalFieldRequired,
   validateAdditionalFieldValue
 } from "@better-auth-ui/core"
+import { useAtomSet } from "@effect/atom-react"
 import {
   type AnyFormApi,
   createFormHook,
   createFormHookContexts
 } from "@tanstack/react-form"
+import { Effect } from "effect"
 import {
   type ComponentProps,
   type FormEvent,
@@ -30,6 +32,8 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { websiteRuntime } from "@/lib/atom-runtime"
+import { authErrorCause, authRequest } from "@/lib/auth/auth-action"
 import { authErrorMessageKey } from "@/lib/auth/auth-error-messages"
 import { useLocale } from "@/lib/i18n-react"
 import { type MessageKey, resolveMessage } from "@/lib/messages"
@@ -127,38 +131,88 @@ export function clearAuthFormFieldServerError(
   })
 }
 
-export async function runAuthFormAction(
+function failAuthForm(
   form: AnyFormApi,
-  action: () => Promise<unknown>,
-  serverErrorMessage = DEFAULT_AUTH_FORM_SERVER_ERROR
+  error: unknown,
+  serverErrorMessage: string
 ) {
-  clearAuthFormServerError(form)
-  try {
-    await action()
-    return true
-  } catch (error) {
+  return Effect.sync(() => {
     if (!form.state.errorMap.onServer) {
-      setAuthFormServerError(form, error, serverErrorMessage)
+      setAuthFormServerError(form, authErrorCause(error), serverErrorMessage)
     }
     return false
-  }
+  })
 }
 
-export async function submitAuthForm(
-  form: AnyFormApi,
+/** Runs one auth request and shows its failure on the form. */
+const runAuthFormAction = Effect.fn("runAuthFormAction")(function* ({
+  form,
+  action,
   serverErrorMessage = DEFAULT_AUTH_FORM_SERVER_ERROR
-) {
+}: {
+  form: AnyFormApi
+  action: () => PromiseLike<unknown>
+  serverErrorMessage?: string | undefined
+}) {
   clearAuthFormServerError(form)
-  try {
-    await form.handleSubmit()
-    return form.state.isValid
-  } catch (error) {
-    if (!form.state.errorMap.onServer) {
-      setAuthFormServerError(form, error, serverErrorMessage)
-    }
-    return false
-  }
-}
+  return yield* authRequest(action).pipe(
+    Effect.as(true),
+    Effect.catch((error) => failAuthForm(form, error, serverErrorMessage))
+  )
+})
+
+/** Submits the form and reports whether it passed validation. */
+const submitAuthForm = Effect.fn("submitAuthForm")(function* ({
+  form,
+  serverErrorMessage = DEFAULT_AUTH_FORM_SERVER_ERROR
+}: {
+  form: AnyFormApi
+  serverErrorMessage?: string | undefined
+}) {
+  clearAuthFormServerError(form)
+  return yield* authRequest(() => form.handleSubmit()).pipe(
+    Effect.map(() => form.state.isValid),
+    Effect.catch((error) => failAuthForm(form, error, serverErrorMessage))
+  )
+})
+
+/**
+ * Sends an auth request from a button outside the submit flow, such as
+ * "resend code", and shows its failure on the form. Forms share it, so runs
+ * do not cancel each other.
+ */
+export const authFormActionAtom = websiteRuntime.fn(runAuthFormAction, {
+  concurrent: true
+})
+
+/** Submits a form outside a submit event, such as after a code is complete. */
+export const submitAuthFormAtom = websiteRuntime.fn(submitAuthForm, {
+  concurrent: true
+})
+
+const submitAuthFormRootAtom = websiteRuntime.fn(
+  Effect.fn("submitAuthFormRoot")(function* ({
+    form,
+    formElement,
+    serverErrorMessage,
+    submitting
+  }: {
+    form: AnyFormApi
+    formElement: HTMLFormElement
+    serverErrorMessage: string
+    submitting: { current: boolean }
+  }) {
+    const isValid = yield* submitAuthForm({ form, serverErrorMessage }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          submitting.current = false
+        })
+      )
+    )
+    if (!isValid) focusFirstInvalidAuthFormControl(formElement)
+  }),
+  { concurrent: true }
+)
 
 type AuthFormRootProps = Omit<ComponentProps<"form">, "onSubmit"> & {
   onBeforeSubmit?: () => void
@@ -175,19 +229,20 @@ function AuthFormRoot({
   const form = useFormContext()
   const submittingRef = useRef(false)
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  const submitForm = useAtomSet(submitAuthFormRootAtom)
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submittingRef.current || form.state.isSubmitting) return
 
-    const formElement = event.currentTarget
     onBeforeSubmit?.()
     submittingRef.current = true
-    try {
-      const isValid = await submitAuthForm(form, serverErrorMessage)
-      if (!isValid) focusFirstInvalidAuthFormControl(formElement)
-    } finally {
-      submittingRef.current = false
-    }
+    submitForm({
+      form,
+      formElement: event.currentTarget,
+      serverErrorMessage,
+      submitting: submittingRef
+    })
   }
 
   return (

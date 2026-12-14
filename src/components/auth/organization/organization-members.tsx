@@ -282,21 +282,19 @@ export function OrganizationMembers({
   const selectedMembers = table.getSelectedRowModel().rows
   const showSelection = canDeleteMembers.data?.success === true
 
-  async function removeSelectedMembers() {
-    if (!activeOrganization) return
+  const removeSelectedMembers = () => {
+    if (!activeOrganization) return []
 
-    const results = await Promise.allSettled(
-      selectedMembers.map((row) =>
+    return selectedMembers.map(
+      (row) => () =>
         removeMembers.mutateAsync({
           memberIdOrEmail: row.original.id,
           organizationId: activeOrganization.id
         })
-      )
     )
-    const removedCount = results.filter(
-      (result) => result.status === "fulfilled"
-    ).length
+  }
 
+  function onMembersRemoved(removedCount: number) {
     if (removedCount > 0) {
       toast.success(
         organizationLocalization.membersRemoved.replace(
@@ -493,7 +491,8 @@ export function OrganizationMembers({
               organizationLocalization.removeSelectedMembersDescription
             }
             isPending={removeMembers.isPending}
-            onConfirm={removeSelectedMembers}
+            requests={removeSelectedMembers}
+            onSettled={onMembersRemoved}
             selectedLabel={organizationLocalization.selectedCount}
           />
         )}

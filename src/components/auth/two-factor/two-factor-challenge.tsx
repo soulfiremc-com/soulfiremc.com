@@ -13,7 +13,9 @@ import {
 } from "@better-auth-ui/core/plugins/two-factor";
 import { useAuth, useAuthPlugin, useSession } from "@better-auth-ui/react";
 import { useSendTwoFactorOtp } from "@better-auth-ui/react/plugins/two-factor";
+import { useAtomSet } from "@effect/atom-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Effect } from "effect";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,8 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { authRequest } from "@/lib/auth/auth-action";
 import { withInlineErrors } from "@/lib/auth/inline-errors";
 import {
   clearTwoFactorMethods,
@@ -45,10 +49,29 @@ import {
   useResendCooldown,
 } from "@/lib/auth/use-resend-cooldown";
 import { cn } from "@/lib/utils";
-import { runAuthFormAction, submitAuthForm, useAuthForm } from "../auth-form";
+import {
+  authFormActionAtom,
+  submitAuthFormAtom,
+  useAuthForm,
+} from "../auth-form";
 import { OtpField } from "../otp-field";
 import { useFocusRejectedPassword } from "../use-focus-rejected-password";
 import { useIsHydrated } from "../use-is-hydrated";
+
+/** Refreshes the session list, then resumes the original destination. */
+const finishTwoFactorSignInAtom = websiteRuntime.fn(
+  Effect.fn("finishTwoFactorSignIn")(function* ({
+    refreshSessions,
+    resume,
+  }: {
+    refreshSessions: () => Promise<void>;
+    resume: () => void;
+  }) {
+    clearTwoFactorMethods();
+    yield* authRequest(refreshSessions);
+    resume();
+  }),
+);
 
 /** Challenge surfaces the view can render, in the order they are offered. */
 type ChallengeMethod = TwoFactorMethod | "backup";
@@ -105,13 +128,19 @@ export function TwoFactorChallenge({ className }: TwoFactorChallengeProps) {
     setMethod(stored[0] ?? "totp");
   }, []);
 
-  const onVerified = async () => {
-    clearTwoFactorMethods();
-    await queryClient.invalidateQueries({
-      queryKey: authQueryKeys.listSessions(session.data?.user.id),
+  const finishSignIn = useAtomSet(finishTwoFactorSignInAtom, {
+    mode: "promise",
+  });
+  const onVerified = () =>
+    finishSignIn({
+      refreshSessions: () =>
+        queryClient.invalidateQueries({
+          queryKey: authQueryKeys.listSessions(session.data?.user.id),
+        }),
+      resume: () => navigate({ to: redirectTo }),
     });
-    navigate({ to: redirectTo });
-  };
+  const submitForm = useAtomSet(submitAuthFormAtom);
+  const runAction = useAtomSet(authFormActionAtom);
 
   const { mutateAsync: sendTwoFactorOtp, isPending: isSendingOtp } =
     useSendTwoFactorOtp(twoFactorClient, {
@@ -152,15 +181,14 @@ export function TwoFactorChallenge({ className }: TwoFactorChallengeProps) {
 
   const form = useAuthForm({
     defaultValues: { backupCode: "", code: "", trustDevice: false },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const trust = trustDeviceEnabled
         ? { trustDevice: value.trustDevice }
         : {};
       if (method === "backup") {
-        await verifyBackupCode({ code: value.backupCode.trim(), ...trust });
-        return;
+        return verifyBackupCode({ code: value.backupCode.trim(), ...trust });
       }
-      await verifyCode(value.code);
+      return verifyCode(value.code);
     },
   });
 
@@ -171,7 +199,7 @@ export function TwoFactorChallenge({ className }: TwoFactorChallengeProps) {
     setMethod(next);
   };
 
-  const verifyCode = async (completedCode: string) => {
+  const verifyCode = (completedCode: string) => {
     if (
       isPending ||
       needsOtpRequest ||
@@ -186,11 +214,10 @@ export function TwoFactorChallenge({ className }: TwoFactorChallengeProps) {
       : {};
 
     if (method === "otp") {
-      await verifyTwoFactorOtp({ code: completedCode, ...trust });
-      return;
+      return verifyTwoFactorOtp({ code: completedCode, ...trust });
     }
 
-    await verifyTotp({ code: completedCode, ...trust });
+    return verifyTotp({ code: completedCode, ...trust });
   };
 
   const description =
@@ -285,7 +312,7 @@ export function TwoFactorChallenge({ className }: TwoFactorChallengeProps) {
                       name={field.name}
                       value={field.state.value}
                       onChange={field.handleChange}
-                      onComplete={() => void submitAuthForm(form)}
+                      onComplete={() => submitForm({ form })}
                     />
                   )}
                 </form.AppField>
@@ -321,7 +348,7 @@ export function TwoFactorChallenge({ className }: TwoFactorChallengeProps) {
                     type="button"
                     disabled={isSendingOtp}
                     onClick={() =>
-                      void runAuthFormAction(form, () => sendTwoFactorOtp())
+                      runAction({ form, action: () => sendTwoFactorOtp() })
                     }
                   >
                     {isSendingOtp && <Spinner />}
@@ -350,7 +377,7 @@ export function TwoFactorChallenge({ className }: TwoFactorChallengeProps) {
                     variant="outline"
                     disabled={isPending || isCoolingDown}
                     onClick={() =>
-                      void runAuthFormAction(form, () => sendTwoFactorOtp())
+                      runAction({ form, action: () => sendTwoFactorOtp() })
                     }
                   >
                     {isCoolingDown

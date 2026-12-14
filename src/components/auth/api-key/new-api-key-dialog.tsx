@@ -57,10 +57,8 @@ export function NewApiKeyDialog({
     onOpenChange(nextOpen);
   };
 
-  const copySecretKey = async () => {
-    if (!secretKey) return;
-
-    await copy(secretKey);
+  const copySecretKey = () => {
+    if (secretKey) void copy(secretKey);
   };
 
   return (

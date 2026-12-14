@@ -11,14 +11,32 @@ import {
   usePasskeyAutoFill,
   useSignInPasskey,
 } from "@better-auth-ui/react/plugins/passkey";
+import { useAtomSet } from "@effect/atom-react";
 import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { Fingerprint } from "lucide-react";
+import { Effect } from "effect";
 import { useCallback, useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { authRequest } from "@/lib/auth/auth-action";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+
+/** Loads the new session, then resumes the original destination. */
+const finishPasskeySignInAtom = websiteRuntime.fn(
+  Effect.fn("finishPasskeySignIn")(function* ({
+    refreshSession,
+    resume,
+  }: {
+    refreshSession: () => Promise<void>;
+    resume: () => void;
+  }) {
+    yield* authRequest(refreshSession);
+    resume();
+  }),
+);
 
 export type PasskeyButtonProps = {
   /** @remarks `AuthView` */
@@ -38,13 +56,21 @@ export function PasskeyButton({ view }: PasskeyButtonProps) {
   const t = useT();
   const queryClient = useQueryClient();
 
-  const handleSuccess = useCallback(async () => {
-    await queryClient.invalidateQueries(
-      { queryKey: authQueryKeys.session },
-      { cancelRefetch: false },
-    );
-    navigate({ to: redirectTo });
-  }, [navigate, queryClient, redirectTo]);
+  const finishSignIn = useAtomSet(finishPasskeySignInAtom, {
+    mode: "promise",
+  });
+  const handleSuccess = useCallback(
+    () =>
+      finishSignIn({
+        refreshSession: () =>
+          queryClient.invalidateQueries(
+            { queryKey: authQueryKeys.session },
+            { cancelRefetch: false },
+          ),
+        resume: () => navigate({ to: redirectTo }),
+      }),
+    [finishSignIn, navigate, queryClient, redirectTo],
+  );
   const fetchOptions = useMemo(
     () => ({ onSuccess: handleSuccess }),
     [handleSuccess],

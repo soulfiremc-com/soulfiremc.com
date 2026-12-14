@@ -69,8 +69,8 @@ export function ForgotPasswordOtp({ className }: ForgotPasswordOtpProps) {
 
   const form = useAuthForm({
     defaultValues: { email: "" },
-    onSubmit: async ({ value }) =>
-      await requestPasswordResetOtp({
+    onSubmit: ({ value }) =>
+      requestPasswordResetOtp({
         email: value.email.trim(),
         fetchOptions
       })

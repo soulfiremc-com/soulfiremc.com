@@ -138,16 +138,13 @@ export function OrganizationInvitations({
   const selectedInvitations = table.getSelectedRowModel().rows
   const showSelection = canCancel.data?.success === true
 
-  async function cancelSelectedInvitations() {
-    const results = await Promise.allSettled(
-      selectedInvitations.map((row) =>
+  const cancelSelectedInvitations = () =>
+    selectedInvitations.map(
+      (row) => () =>
         cancelInvitations.mutateAsync({ invitationId: row.original.id })
-      )
     )
-    const canceledCount = results.filter(
-      (result) => result.status === "fulfilled"
-    ).length
 
+  function onInvitationsCanceled(canceledCount: number) {
     if (canceledCount > 0) {
       toast.success(
         organizationLocalization.invitationsCanceled.replace(
@@ -402,7 +399,8 @@ export function OrganizationInvitations({
               organizationLocalization.cancelSelectedInvitationsDescription
             }
             isPending={cancelInvitations.isPending}
-            onConfirm={cancelSelectedInvitations}
+            requests={cancelSelectedInvitations}
+            onSettled={onInvitationsCanceled}
             selectedLabel={organizationLocalization.selectedCount}
           />
         )}

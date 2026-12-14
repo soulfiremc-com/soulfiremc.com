@@ -67,15 +67,14 @@ export function UserProfile({ className }: UserProfileProps) {
 
   const form = useAuthForm({
     defaultValues: savedValues,
-    onSubmit: async ({ value }) => {
-      await updateUser({
+    onSubmit: ({ value }) =>
+      updateUser({
         name: value.name,
         ...getAdditionalFieldSubmitValues(
           profileFields,
           value.additionalFields,
         ),
-      });
-    },
+      }),
   });
 
   // Session refetches (for example on window focus) return new objects with

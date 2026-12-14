@@ -21,6 +21,7 @@ import {
   useRequestPasswordReset,
   useSession,
 } from "@better-auth-ui/react";
+import { useAtomSet } from "@effect/atom-react";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -36,6 +37,7 @@ import {
 } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { reportedAuthMutationAtom } from "@/lib/auth/auth-action";
 import { useAuthErrorMessage } from "@/lib/auth/use-auth-error-message";
 import { cn } from "@/lib/utils";
 import { isAuthFormFieldInvalid, useAuthForm } from "../../auth-form";
@@ -262,17 +264,17 @@ function ChangePasswordForm({
       currentPassword: "",
       newPassword: "",
     },
-    onSubmit: async ({ value }) => {
-      try {
-        await changePassword({
+    onSubmit: ({ value }) =>
+      savePassword(() =>
+        changePassword({
           currentPassword: value.currentPassword,
           newPassword: value.newPassword,
           revokeOtherSessions: true,
-        });
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
-    },
+        }),
+      ),
+  });
+  const savePassword = useAtomSet(reportedAuthMutationAtom("changePassword"), {
+    mode: "promise",
   });
 
   return (

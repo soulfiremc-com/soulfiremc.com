@@ -12,6 +12,7 @@ import {
   useAuthPlugin,
   useCopyToClipboard,
 } from "@better-auth-ui/react";
+import { useAtomSet } from "@effect/atom-react";
 import { useMutation } from "@tanstack/react-query";
 import { Check, Copy, Mail, ShieldCheck, Smartphone } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -38,7 +39,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { withInlineErrors } from "@/lib/auth/inline-errors";
 import { twoFactorPlugin } from "@/lib/auth/two-factor-plugin";
 import { useTwoFactorPasswordRequirement } from "@/lib/auth/use-two-factor-password";
-import { submitAuthForm, useAuthForm } from "../auth-form";
+import { submitAuthFormAtom, useAuthForm } from "../auth-form";
 import { OtpField } from "../otp-field";
 import { useFocusRejectedPassword } from "../use-focus-rejected-password";
 import { BackupCodes } from "./backup-codes";
@@ -106,10 +107,8 @@ export function EnableTwoFactorDialog({
     }
   }, [totpUri]);
 
-  const copySetupKey = async () => {
-    if (!setupKey) return;
-
-    await copySetupKeyValue(setupKey);
+  const copySetupKey = () => {
+    if (setupKey) void copySetupKeyValue(setupKey);
   };
 
   const {
@@ -151,27 +150,25 @@ export function EnableTwoFactorDialog({
 
   const form = useAuthForm({
     defaultValues: { code: "", password: "" },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       if (step === "backupCodes") {
         handleOpenChange(false);
         return;
       }
-      if (step === "verify") {
-        await verifyCode(value.code);
-        return;
-      }
-      await enableTwoFactor(
+      if (step === "verify") return verifyCode(value.code);
+      return enableTwoFactor(
         requiresPassword ? { method, password: value.password } : { method },
       );
     },
   });
+  const submitForm = useAtomSet(submitAuthFormAtom);
 
-  const verifyCode = async (completedCode: string) => {
+  const verifyCode = (completedCode: string) => {
     if (isPending || step !== "verify" || completedCode.length !== codeLength) {
       return;
     }
 
-    await verifyTotp({ code: completedCode });
+    return verifyTotp({ code: completedCode });
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -358,7 +355,7 @@ export function EnableTwoFactorDialog({
                       name={field.name}
                       value={field.state.value}
                       onChange={field.handleChange}
-                      onComplete={() => void submitAuthForm(form)}
+                      onComplete={() => submitForm({ form })}
                     />
                   )}
                 </form.AppField>

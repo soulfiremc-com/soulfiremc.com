@@ -7,6 +7,7 @@ import {
 } from "@better-auth-ui/core/plugins/email-otp";
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react";
 import { useSendVerificationOtp } from "@better-auth-ui/react/plugins/email-otp";
+import { useAtomSet } from "@effect/atom-react";
 import { useSelector } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -34,7 +35,11 @@ import {
   useResendCooldown,
 } from "@/lib/auth/use-resend-cooldown";
 import { cn } from "@/lib/utils";
-import { runAuthFormAction, submitAuthForm, useAuthForm } from "../auth-form";
+import {
+  authFormActionAtom,
+  submitAuthFormAtom,
+  useAuthForm,
+} from "../auth-form";
 import { OpenEmailButton } from "../open-email-button";
 import { OtpField } from "../otp-field";
 import { useIsHydrated } from "../use-is-hydrated";
@@ -111,25 +116,21 @@ export function VerifyEmailOtp({ className }: VerifyEmailOtpProps) {
 
   const isPending = isSending || isVerifying;
 
-  const verifyCode = async (completedCode: string) => {
-    if (isPending || !email) return;
-
-    await verifyEmailOtp({ email, otp: completedCode });
-  };
-
   const form = useAuthForm({
     defaultValues: { code: "", email: "" },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       if (!email) {
-        await sendVerificationOtp({
+        return sendVerificationOtp({
           email: value.email,
           type: "email-verification",
         });
-        return;
       }
-      await verifyCode(value.code);
+      if (isPending) return;
+      return verifyEmailOtp({ email, otp: value.code });
     },
   });
+  const submitForm = useAtomSet(submitAuthFormAtom);
+  const runAction = useAtomSet(authFormActionAtom);
   const codeComplete = useSelector(
     form.store,
     (state) => state.values.code.length === otpLength,
@@ -164,7 +165,7 @@ export function VerifyEmailOtp({ className }: VerifyEmailOtpProps) {
                       name="otp"
                       value={field.state.value}
                       onChange={field.handleChange}
-                      onComplete={() => void submitAuthForm(form)}
+                      onComplete={() => submitForm({ form })}
                     />
                   )}
                 </form.AppField>
@@ -217,12 +218,14 @@ export function VerifyEmailOtp({ className }: VerifyEmailOtpProps) {
                     variant="outline"
                     disabled={isPending || isCoolingDown}
                     onClick={() =>
-                      void runAuthFormAction(form, () =>
-                        sendVerificationOtp({
-                          email,
-                          type: "email-verification",
-                        }),
-                      )
+                      runAction({
+                        form,
+                        action: () =>
+                          sendVerificationOtp({
+                            email,
+                            type: "email-verification",
+                          }),
+                      })
                     }
                   >
                     {isCoolingDown

@@ -12,6 +12,7 @@ import {
 import { getSsoFallbackEmail } from "@better-auth-ui/core/plugins/sso"
 import { useAuth, useAuthPlugin, useFetchOptions } from "@better-auth-ui/react"
 import { useSendVerificationOtp } from "@better-auth-ui/react/plugins/email-otp"
+import { useAtomSet } from "@effect/atom-react"
 import { useSelector } from "@tanstack/react-form"
 import { useIsMutating, useMutation } from "@tanstack/react-query"
 import { useId, useState } from "react"
@@ -39,8 +40,8 @@ import { useSignInContinuation } from "@/lib/auth/use-sign-in-continuation"
 import { cn } from "@/lib/utils"
 import {
   isAuthFormFieldInvalid,
-  runAuthFormAction,
-  submitAuthForm,
+  authFormActionAtom,
+  submitAuthFormAtom,
   useAuthForm
 } from "../auth-form"
 import { OpenEmailButton } from "../open-email-button"
@@ -93,6 +94,8 @@ export function EmailOtp({
   const { cooldown, isCoolingDown, startCooldown } = useResendCooldown()
 
   const [codeSent, setCodeSent] = useState(false)
+  const submitForm = useAtomSet(submitAuthFormAtom)
+  const runAction = useAtomSet(authFormActionAtom)
 
   const { mutateAsync: sendVerificationOtp, isPending: isSending } =
     useSendVerificationOtp(otpClient, {
@@ -122,36 +125,24 @@ export function EmailOtp({
   })
   const isPending = signInMutating + signUpMutating > 0 || isSending
 
-  const sendCode = async () =>
-    await sendVerificationOtp({
+  const sendCode = () =>
+    sendVerificationOtp({
       email: form.state.values.email,
       type: "sign-in",
       fetchOptions
     })
-  const verifyCode = async (completedCode: string) => {
-    if (isPending || isSigningIn) return
-
-    await signInEmailOtp({
-      email: form.state.values.email,
-      otp: completedCode,
-      fetchOptions
-    })
-  }
+  const verifyCode = (completedCode: string) =>
+    isPending || isSigningIn
+      ? undefined
+      : signInEmailOtp({
+          email: form.state.values.email,
+          otp: completedCode,
+          fetchOptions
+        })
 
   const form = useAuthForm({
     defaultValues: { code: "", email: getSsoFallbackEmail() },
-    onSubmit: async ({ value }) => {
-      if (!codeSent) {
-        await sendVerificationOtp({
-          email: value.email,
-          type: "sign-in",
-          fetchOptions
-        })
-        return
-      }
-
-      await verifyCode(value.code)
-    }
+    onSubmit: ({ value }) => (codeSent ? verifyCode(value.code) : sendCode())
   })
   const codeComplete = useSelector(
     form.store,
@@ -204,7 +195,7 @@ export function EmailOtp({
                         name={field.name}
                         value={field.state.value}
                         onChange={field.handleChange}
-                        onComplete={() => void submitAuthForm(form)}
+                        onComplete={() => submitForm({ form })}
                       />
                     )}
                   </form.AppField>
@@ -279,7 +270,7 @@ export function EmailOtp({
                         type="button"
                         variant="outline"
                         disabled={isPending || isSigningIn || isCoolingDown}
-                        onClick={() => void runAuthFormAction(form, sendCode)}
+                        onClick={() => runAction({ form, action: sendCode })}
                       >
                         {isCoolingDown
                           ? localization.auth.resendIn.replace(

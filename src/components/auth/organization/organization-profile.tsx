@@ -67,9 +67,9 @@ export function OrganizationProfile({
       name: "",
       slug: "",
     },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       if (!activeOrganization || !canUpdate.data?.success) return;
-      await commitOrganizationUpdate({
+      return commitOrganizationUpdate({
         data: {
           ...getAdditionalFieldSubmitValues(
             additionalFields,

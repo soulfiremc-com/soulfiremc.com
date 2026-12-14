@@ -22,6 +22,7 @@ import {
   useRemoveTeamMember,
   useUpdateTeam,
 } from "@better-auth-ui/react/plugins/organization";
+import { useAtomSet } from "@effect/atom-react";
 import {
   Pencil,
   Plus,
@@ -65,6 +66,7 @@ import {
   SelectGroup,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { reportedAuthMutationAtom } from "@/lib/auth/auth-action";
 import { organizationPlugin } from "@/lib/auth/organization-plugin";
 import {
   getAuthAdditionalFieldValidators,
@@ -280,7 +282,7 @@ function TeamDialog({
       additionalFields: getAdditionalFieldDefaultValues(configuredTeamFields),
       name: team?.name ?? "",
     },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const name = value.name.trim();
       if (!name || !organizationId || (!team && teamLimitReached)) return;
       if (team && !canUpdate.data?.success) return;
@@ -294,13 +296,15 @@ function TeamDialog({
         organizationId,
       };
 
-      try {
-        if (team) await updateTeam.mutateAsync({ teamId: team.id, data });
-        else await createTeam.mutateAsync(data);
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
+      return saveTeam(() =>
+        team
+          ? updateTeam.mutateAsync({ teamId: team.id, data })
+          : createTeam.mutateAsync(data),
+      );
     },
+  });
+  const saveTeam = useAtomSet(reportedAuthMutationAtom("saveTeam"), {
+    mode: "promise",
   });
 
   useEffect(() => {

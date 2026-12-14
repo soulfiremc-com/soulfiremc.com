@@ -20,6 +20,7 @@ import {
   useListRoles,
   useListTeams,
 } from "@better-auth-ui/react/plugins/organization";
+import { useAtomSet } from "@effect/atom-react";
 import { ChevronDown, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
@@ -49,6 +50,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { reportedAuthMutationAtom } from "@/lib/auth/auth-action";
 import { organizationPlugin } from "@/lib/auth/organization-plugin";
 import { cn } from "@/lib/utils";
 import {
@@ -133,7 +135,7 @@ export function InviteMemberDialog({
       roles: [] as string[],
       teamId: "",
     },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       if (
         !activeOrganizationId ||
         !canInvite.data?.success ||
@@ -146,8 +148,8 @@ export function InviteMemberDialog({
         ? value.teamId
         : undefined;
 
-      try {
-        await inviteMember({
+      return invite(() =>
+        inviteMember({
           ...getAdditionalFieldSubmitValues(
             invitationFields,
             value.additionalFields,
@@ -156,11 +158,12 @@ export function InviteMemberDialog({
           organizationId: activeOrganizationId,
           role: value.roles as Parameters<typeof inviteMember>[0]["role"],
           teamId,
-        });
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
+        }),
+      );
     },
+  });
+  const invite = useAtomSet(reportedAuthMutationAtom("inviteMember"), {
+    mode: "promise",
   });
 
   useEffect(() => {

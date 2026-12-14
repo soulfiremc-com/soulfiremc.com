@@ -57,9 +57,7 @@ export function DeleteOrganizationDialog({
 
   const form = useAuthForm({
     defaultValues: {},
-    onSubmit: async () => {
-      await deleteOrganization({ organizationId: organization.id });
-    },
+    onSubmit: () => deleteOrganization({ organizationId: organization.id }),
   });
 
   return (

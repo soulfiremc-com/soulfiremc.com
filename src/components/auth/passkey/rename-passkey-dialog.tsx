@@ -35,9 +35,11 @@ export function RenamePasskeyDialog({
   });
   const form = useAuthForm({
     defaultValues: { name: passkey.name ?? "" },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const name = value.name.trim();
-      if (name) await updatePasskey.mutateAsync({ id: passkey.id, name });
+      return name
+        ? updatePasskey.mutateAsync({ id: passkey.id, name })
+        : undefined;
     },
   });
 

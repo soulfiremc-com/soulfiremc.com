@@ -73,8 +73,8 @@ export function DisableTwoFactorDialog({
 
   const form = useAuthForm({
     defaultValues: { password: "" },
-    onSubmit: async ({ value }) =>
-      await disableTwoFactor(
+    onSubmit: ({ value }) =>
+      disableTwoFactor(
         requiresPassword ? { password: value.password } : {},
       ),
   });

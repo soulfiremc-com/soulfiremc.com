@@ -7,7 +7,9 @@ import type {
 } from "@better-auth-ui/core/plugins/passkey";
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react";
 import { useAddPasskey } from "@better-auth-ui/react/plugins/passkey";
+import { useAtomSet } from "@effect/atom-react";
 import { Fingerprint } from "lucide-react";
+import { Effect } from "effect";
 import { useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -21,9 +23,33 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { authRequest } from "@/lib/auth/auth-action";
 import { passkeyPlugin } from "@/lib/auth/passkey-plugin";
 import { useAuthForm } from "../auth-form";
 import { ReauthenticationAction } from "../reauthentication";
+
+/**
+ * Registers a passkey. The passkey client returns WebAuthn failures instead
+ * of throwing them, so they are reported through `onCeremonyError`.
+ */
+const addPasskeyAtom = websiteRuntime.fn(
+  Effect.fn("addPasskey")(function* ({
+    add,
+    onCeremonyError,
+  }: {
+    add: () => Promise<{
+      error?: { code?: string | undefined; message?: string | undefined } | null;
+    } | null | undefined>;
+    onCeremonyError: (message: string | undefined) => void;
+  }) {
+    const result = yield* authRequest(add);
+    // A cancelled prompt needs no message.
+    if (result?.error && result.error.code !== "ERROR_CEREMONY_ABORTED") {
+      onCeremonyError(result.error.message);
+    }
+  }),
+);
 
 export type AddPasskeyDialogProps = {
   open: boolean;
@@ -43,7 +69,8 @@ export function AddPasskeyDialog({
   // that is already registered, instead of throwing them.
   const [ceremonyError, setCeremonyError] = useState<string | null>(null);
 
-  const submitRequest = async (
+  const register = useAtomSet(addPasskeyAtom, { mode: "promise" });
+  const submitRequest = (
     request: AddPasskeyParams<PasskeyAuthClient>,
   ) => {
     const requestWithCallbacks = {
@@ -54,23 +81,18 @@ export function AddPasskeyDialog({
       },
     };
     setCeremonyError(null);
-    const result = await addPasskey.mutateAsync(requestWithCallbacks);
-    // A cancelled prompt needs no message.
-    if (
-      result?.error &&
-      !(
-        "code" in result.error && result.error.code === "ERROR_CEREMONY_ABORTED"
-      )
-    ) {
-      setCeremonyError(result.error.message ?? localization.errors.generic);
-    }
+    return register({
+      add: () => addPasskey.mutateAsync(requestWithCallbacks),
+      onCeremonyError: (message) =>
+        setCeremonyError(message ?? localization.errors.generic),
+    });
   };
 
   const form = useAuthForm({
     defaultValues: { name: "" },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const name = value.name.trim();
-      await submitRequest({
+      return submitRequest({
         ...(name ? { name } : {}),
         ...(authenticatorAttachment ? { authenticatorAttachment } : {}),
       } as AddPasskeyParams<PasskeyAuthClient>);

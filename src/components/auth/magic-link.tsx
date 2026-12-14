@@ -85,8 +85,8 @@ export function MagicLink({
 
   const form = useAuthForm({
     defaultValues: { email: getSsoFallbackEmail() },
-    onSubmit: async ({ value }) =>
-      await signInMagicLink({
+    onSubmit: ({ value }) =>
+      signInMagicLink({
         callbackURL: getAuthCallbackURL(baseURL, redirectTo),
         email: value.email
       })

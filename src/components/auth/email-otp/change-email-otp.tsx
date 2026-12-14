@@ -9,6 +9,7 @@ import {
   useRequestEmailChangeOtp,
   useSendVerificationOtp,
 } from "@better-auth-ui/react/plugins/email-otp";
+import { useAtomSet } from "@effect/atom-react";
 import { useSelector } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useReducer } from "react";
@@ -22,7 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { emailOtpPlugin } from "@/lib/auth/email-otp-plugin";
 import { withInlineErrors } from "@/lib/auth/inline-errors";
 import { cn } from "@/lib/utils";
-import { submitAuthForm, useAuthForm } from "../auth-form";
+import { submitAuthFormAtom, useAuthForm } from "../auth-form";
 import { OpenEmailButton } from "../open-email-button";
 import { OtpField } from "../otp-field";
 
@@ -115,46 +116,42 @@ export function ChangeEmailOtp({ className }: ChangeEmailOtpProps) {
 
   const isPending = isSending || isRequesting || isChanging;
 
-  const submitCode = async (completedCode: string) => {
+  const submitCode = (completedCode: string) => {
     if (isPending || state.step === "email") return;
 
     if (state.step === "currentCode") {
-      await requestEmailChangeOtp({
+      return requestEmailChangeOtp({
         newEmail: state.newEmail,
         otp: completedCode,
       });
-      return;
     }
 
-    await changeEmailOtp({ newEmail: state.newEmail, otp: completedCode });
+    return changeEmailOtp({ newEmail: state.newEmail, otp: completedCode });
   };
 
   const form = useAuthForm({
     defaultValues: { code: "", email: "" },
-    onSubmit: async ({ value }) => {
-      if (state.step === "email") {
-        const newEmail = value.email;
+    onSubmit: ({ value }) => {
+      if (state.step !== "email") return submitCode(value.code);
 
-        if (verifyCurrentEmail && currentEmail) {
-          // Better Auth checks the current-address code under the
-          // email-verification type and rejects "change-email" on this
-          // endpoint.
-          await sendVerificationOtp(
-            { email: currentEmail, type: "email-verification" },
-            {
-              onSuccess: () =>
-                dispatch({ type: "currentEmailChallenged", newEmail }),
-            },
-          );
-          return;
-        }
-
-        await requestEmailChangeOtp({ newEmail });
-        return;
+      const newEmail = value.email;
+      if (verifyCurrentEmail && currentEmail) {
+        // Better Auth checks the current-address code under the
+        // email-verification type and rejects "change-email" on this
+        // endpoint.
+        return sendVerificationOtp(
+          { email: currentEmail, type: "email-verification" },
+          {
+            onSuccess: () =>
+              dispatch({ type: "currentEmailChallenged", newEmail }),
+          },
+        );
       }
-      await submitCode(value.code);
+
+      return requestEmailChangeOtp({ newEmail });
     },
   });
+  const submitForm = useAtomSet(submitAuthFormAtom);
   const codeComplete = useSelector(
     form.store,
     (formState) => formState.values.code.length === otpLength,
@@ -249,7 +246,7 @@ export function ChangeEmailOtp({ className }: ChangeEmailOtpProps) {
                         name="otp"
                         value={field.state.value}
                         onChange={field.handleChange}
-                        onComplete={() => void submitAuthForm(form)}
+                        onComplete={() => submitForm({ form })}
                       />
                     )}
                   </form.AppField>

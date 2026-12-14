@@ -108,11 +108,9 @@ function CopyButton({
     },
   });
 
-  async function handleCopy() {
+  function handleCopy() {
     const value = getValue();
-    if (!value) return;
-
-    await copy(value);
+    if (value) void copy(value);
   }
 
   return (

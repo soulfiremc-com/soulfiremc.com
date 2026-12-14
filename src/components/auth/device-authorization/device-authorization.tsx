@@ -176,7 +176,7 @@ export function DeviceAuthorization({ className }: DeviceAuthorizationProps) {
   );
 
   const submitCode = useCallback(
-    async (completedCode: string) => {
+    (completedCode: string) => {
       const normalizedCode = normalizeDeviceCode(completedCode);
 
       if (
@@ -197,7 +197,7 @@ export function DeviceAuthorization({ className }: DeviceAuthorizationProps) {
         return;
       }
 
-      await verifyDeviceCode({
+      return verifyDeviceCode({
         query: { user_code: normalizedCode },
       });
     },
@@ -215,7 +215,7 @@ export function DeviceAuthorization({ className }: DeviceAuthorizationProps) {
   );
 
   const handleSubmit = useCallback(
-    async (code: string) => {
+    (code: string) => {
       const normalizedCode = normalizeDeviceCode(code);
       if (normalizedCode.length !== userCodeLength) {
         dispatch({
@@ -224,7 +224,7 @@ export function DeviceAuthorization({ className }: DeviceAuthorizationProps) {
         });
         return;
       }
-      await submitCode(normalizedCode);
+      return submitCode(normalizedCode);
     },
     [localization.invalidDeviceCode, submitCode, userCodeLength],
   );
@@ -290,7 +290,7 @@ type DeviceCodeFormProps = {
   initialUserCode: string;
   userCodeLength: number;
   onCodeChange: (value: string) => void;
-  onSubmitCode: (code: string) => Promise<void>;
+  onSubmitCode: (code: string) => Promise<unknown> | undefined;
 };
 
 function DeviceCodeForm({
@@ -311,9 +311,7 @@ function DeviceCodeForm({
   const errorId = "device-code-error";
   const form = useAuthForm({
     defaultValues: { userCode: initialUserCode },
-    onSubmit: async ({ value }) => {
-      await onSubmitCode(value.userCode);
-    },
+    onSubmit: ({ value }) => onSubmitCode(value.userCode),
   });
   const userCodeComplete = useSelector(
     form.store,
@@ -323,7 +321,7 @@ function DeviceCodeForm({
   useEffect(() => {
     form.setFieldValue("userCode", initialUserCode);
     if (initialUserCode.length === userCodeLength) {
-      void onSubmitCode(initialUserCode).catch(() => undefined);
+      void onSubmitCode(initialUserCode)?.catch(() => undefined);
     }
   }, [form.setFieldValue, initialUserCode, onSubmitCode, userCodeLength]);
 
@@ -369,7 +367,7 @@ function DeviceCodeForm({
                         field.handleChange(nextCode);
                         onCodeChange(nextCode);
                         if (nextCode.length === userCodeLength)
-                          void onSubmitCode(nextCode).catch(() => undefined);
+                          void onSubmitCode(nextCode)?.catch(() => undefined);
                       }}
                     >
                       <InputOTPGroup>

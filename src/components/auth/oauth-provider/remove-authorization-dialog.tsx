@@ -6,7 +6,9 @@ import type {
 } from "@better-auth-ui/core/plugins/oauth-provider";
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react";
 import { useDeleteOAuthConsent } from "@better-auth-ui/react/plugins/oauth-provider";
+import { useAtomSet } from "@effect/atom-react";
 import { ShieldOff } from "lucide-react";
+import { Effect } from "effect";
 import { useState } from "react";
 
 import {
@@ -21,6 +23,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { authRequest } from "@/lib/auth/auth-action";
 import { oauthProviderPlugin } from "@/lib/auth/oauth-provider-plugin";
 
 export type RemoveAuthorizationDialogProps = {
@@ -30,6 +34,36 @@ export type RemoveAuthorizationDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
+
+/**
+ * Deletes the consent records one by one, so a mid-list failure leaves a
+ * predictable server state that the refetched list reflects accurately. The
+ * error toaster reports a failure, and the dialog stays open so the remaining
+ * records can be retried.
+ */
+const removeAuthorizationAtom = websiteRuntime.fn(
+  Effect.fn("removeAuthorization")(
+    function* ({
+      consentIds,
+      deleteConsent,
+      onRemoved,
+    }: {
+      consentIds: readonly string[];
+      deleteConsent: (id: string) => Promise<unknown>;
+      onRemoved: () => void;
+      onSettled: () => void;
+    }) {
+      yield* Effect.forEach(
+        consentIds,
+        (id) => authRequest(() => deleteConsent(id)),
+        { discard: true },
+      );
+      onRemoved();
+    },
+    (removal, { onSettled }) =>
+      removal.pipe(Effect.ignore, Effect.ensuring(Effect.sync(onSettled))),
+  ),
+);
 
 /**
  * Confirmation for removing every consent record tied to one OAuth client.
@@ -53,23 +87,15 @@ export function RemoveAuthorizationDialog({
     authClient as OAuthProviderAuthClient,
   );
 
-  const removeAuthorization = async () => {
+  const remove = useAtomSet(removeAuthorizationAtom);
+  const removeAuthorization = () => {
     setIsRemoving(true);
-
-    try {
-      // Sequential so a mid-list failure leaves a predictable server state
-      // that the refetched list reflects accurately.
-      for (const id of application.consentIds) {
-        await deleteConsent({ id });
-      }
-
-      onOpenChange(false);
-    } catch {
-      // The error toaster reports the failure; the dialog stays open so the
-      // remaining records can be retried.
-    } finally {
-      setIsRemoving(false);
-    }
+    remove({
+      consentIds: application.consentIds,
+      deleteConsent: (id) => deleteConsent({ id }),
+      onRemoved: () => onOpenChange(false),
+      onSettled: () => setIsRemoving(false),
+    });
   };
 
   return (

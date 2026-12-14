@@ -35,8 +35,8 @@ export function ChangeEmail({ className }: ChangeEmailProps) {
 
   const form = useAuthForm({
     defaultValues: { email: "" },
-    onSubmit: async ({ value }) =>
-      await changeEmail({
+    onSubmit: ({ value }) =>
+      changeEmail({
         callbackURL: getViewURL(
           baseURL,
           basePaths.settings,

@@ -5,6 +5,7 @@ import type { OrganizationAuthClient } from "@better-auth-ui/core/plugins/organi
 import { parseMemberRoles } from "@better-auth-ui/core/plugins/organization";
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react";
 import { useUpdateMemberRole } from "@better-auth-ui/react/plugins/organization";
+import { useAtomSet } from "@effect/atom-react";
 import { ShieldCheck } from "lucide-react";
 import { useEffect } from "react";
 import { toast } from "sonner";
@@ -29,6 +30,7 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { reportedAuthMutationAtom } from "@/lib/auth/auth-action";
 import { organizationPlugin } from "@/lib/auth/organization-plugin";
 import { useAuthForm } from "../auth-form";
 
@@ -91,19 +93,20 @@ export function EditMemberRolesDialog({
         protectedRole,
       ),
     },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       if (value.roles.length === 0) return;
 
-      try {
-        await updateMemberRole({
+      return saveRoles(() =>
+        updateMemberRole({
           memberId: member.id,
           organizationId,
           role: value.roles,
-        });
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
+        }),
+      );
     },
+  });
+  const saveRoles = useAtomSet(reportedAuthMutationAtom("editMemberRoles"), {
+    mode: "promise",
   });
 
   useEffect(() => {

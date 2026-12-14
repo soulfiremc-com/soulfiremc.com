@@ -11,6 +11,7 @@ import {
 } from "@better-auth-ui/core/plugins/siwe";
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react";
 import { useSignInSiwe } from "@better-auth-ui/react/plugins/siwe";
+import { useAtomSet } from "@effect/atom-react";
 import { useIsMutating } from "@tanstack/react-query";
 import { Wallet } from "lucide-react";
 import { useState } from "react";
@@ -30,8 +31,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { siwePlugin } from "@/lib/auth/siwe-plugin";
 import { cn } from "@/lib/utils";
 import {
+  authFormActionAtom,
   isAuthFormFieldInvalid,
-  runAuthFormAction,
   useAuthForm,
 } from "../auth-form";
 
@@ -56,21 +57,19 @@ export function SignInEthereumButton({ view }: SignInEthereumButtonProps) {
       useIsMutating({ mutationKey: siweMutationKeys.all }) >
     0;
 
-  const complete = async (email?: string) => {
-    await signIn.mutateAsync(email ? { email } : undefined, {
+  const complete = (email?: string) =>
+    signIn.mutateAsync(email ? { email } : undefined, {
       onSuccess: () => {
         setOpen(false);
         navigate({ to: redirectTo });
       },
     });
-  };
 
   const form = useAuthForm({
     defaultValues: { email: "" },
-    onSubmit: async ({ value }) => {
-      await complete(value.email.trim() || undefined);
-    },
+    onSubmit: ({ value }) => complete(value.email.trim() || undefined),
   });
+  const runAction = useAtomSet(authFormActionAtom);
 
   if (view === "signUp") return null;
 
@@ -83,7 +82,7 @@ export function SignInEthereumButton({ view }: SignInEthereumButtonProps) {
         className={cn("w-full", isPending && "pointer-events-none opacity-50")}
         onClick={() => {
           if (plugin.email === "none") {
-            void runAuthFormAction(form, () => complete());
+            runAction({ form, action: () => complete() });
             return;
           }
           setOpen(true);

@@ -76,8 +76,8 @@ export function DeleteAccount({ className }: DeleteAccountProps) {
 
   const form = useAuthForm({
     defaultValues: { password: "" },
-    onSubmit: async ({ value }) => {
-      await deleteUser.mutateAsync(
+    onSubmit: ({ value }) =>
+      deleteUser.mutateAsync(
         needsPassword ? { password: value.password } : {},
         {
           onSuccess: () => {
@@ -97,7 +97,6 @@ export function DeleteAccount({ className }: DeleteAccountProps) {
           }
         }
       )
-    }
   })
 
   const handleDialogOpenChange = (open: boolean) => {

@@ -17,7 +17,9 @@ import {
   useListRoles,
   useUpdateRole,
 } from "@better-auth-ui/react/plugins/organization";
+import { useAtomSet } from "@effect/atom-react";
 import { Filter, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Effect } from "effect";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -67,6 +69,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { authRequest } from "@/lib/auth/auth-action";
 import { organizationPlugin } from "@/lib/auth/organization-plugin";
 import { cn } from "@/lib/utils";
 import {
@@ -122,6 +126,39 @@ const roleColumns = roleColumnHelper.columns([
 ]);
 const ROLE_COLUMN_IDS = ["role", "permissions", "permissionResources"] as const;
 const EMPTY_ROLES: Role[] = [];
+
+/**
+ * Saves a role after checking that the member holds every permission it
+ * grants. The mutations report their own errors through their handlers.
+ */
+const saveRoleAtom = websiteRuntime.fn(
+  Effect.fn("saveOrganizationRole")(
+    function* ({
+      checkAccess,
+      onAccessDenied,
+      save,
+    }: {
+      checkAccess:
+        | (() => Promise<{
+            data?: { success: boolean } | null;
+            error?: unknown;
+          }>)
+        | undefined;
+      onAccessDenied: () => void;
+      save: () => Promise<unknown>;
+    }) {
+      if (checkAccess) {
+        const access = yield* authRequest(checkAccess);
+        if (access.error || !access.data?.success) {
+          onAccessDenied();
+          return;
+        }
+      }
+      yield* authRequest(save);
+    },
+    (saved) => Effect.ignore(saved),
+  ),
+);
 
 export function OrganizationRoles({
   organizationId,
@@ -204,16 +241,13 @@ export function OrganizationRoles({
   const selectedRoles = table.getSelectedRowModel().rows;
   const showSelection = canDelete.data?.success === true;
 
-  async function deleteSelectedRoles() {
-    const results = await Promise.allSettled(
-      selectedRoles.map((row) =>
+  const deleteSelectedRoles = () =>
+    selectedRoles.map(
+      (row) => () =>
         deleteRoles.mutateAsync({ roleId: row.original.id, organizationId }),
-      ),
     );
-    const deletedCount = results.filter(
-      (result) => result.status === "fulfilled",
-    ).length;
 
+  function onRolesDeleted(deletedCount: number) {
     if (deletedCount > 0) {
       toast.success(
         localization.rolesDeleted.replace("{{count}}", String(deletedCount)),
@@ -335,7 +369,8 @@ export function OrganizationRoles({
           count={selectedRoles.length}
           description={localization.deleteSelectedRolesDescription}
           isPending={deleteRoles.isPending}
-          onConfirm={deleteSelectedRoles}
+          requests={deleteSelectedRoles}
+          onSettled={onRolesDeleted}
           selectedLabel={localization.selectedCount}
         />
       )}
@@ -644,54 +679,49 @@ function RoleDialog({
       name: role?.role ?? "",
       permission: role?.permission ?? ({} as Record<string, string[]>),
     },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const roleName = value.name.trim();
       if (!roleName) return;
 
-      try {
-        if (
-          Object.values(value.permission).some((actions) => actions.length > 0)
-        ) {
-          const access = await authClient.organization.hasPermission({
-            organizationId,
-            permissions: value.permission as Parameters<
-              OrganizationRolesAuthClient["organization"]["hasPermission"]
-            >[0]["permissions"],
-          });
-
-          if (access.error || !access.data?.success) {
-            toast.error(localization.permissionsLimitedDescription);
-            return;
-          }
-        }
-
-        const additionalFields = getAdditionalFieldSubmitValues(
-          configuredRoleFields,
-          value.additionalFields,
-        );
-        if (role) {
-          await updateRole.mutateAsync({
-            organizationId,
-            roleId: role.id,
-            data: {
-              ...additionalFields,
-              roleName,
-              permission: value.permission,
-            },
-          });
-        } else {
-          await createRole.mutateAsync({
-            organizationId,
-            role: roleName,
-            permission: value.permission,
-            additionalFields,
-          });
-        }
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
+      const additionalFields = getAdditionalFieldSubmitValues(
+        configuredRoleFields,
+        value.additionalFields,
+      );
+      return saveRole({
+        checkAccess: Object.values(value.permission).some(
+          (actions) => actions.length > 0,
+        )
+          ? () =>
+              authClient.organization.hasPermission({
+                organizationId,
+                permissions: value.permission as Parameters<
+                  OrganizationRolesAuthClient["organization"]["hasPermission"]
+                >[0]["permissions"],
+              })
+          : undefined,
+        onAccessDenied: () =>
+          toast.error(localization.permissionsLimitedDescription),
+        save: () =>
+          role
+            ? updateRole.mutateAsync({
+                organizationId,
+                roleId: role.id,
+                data: {
+                  ...additionalFields,
+                  roleName,
+                  permission: value.permission,
+                },
+              })
+            : createRole.mutateAsync({
+                organizationId,
+                role: roleName,
+                permission: value.permission,
+                additionalFields,
+              }),
+      });
     },
   });
+  const saveRole = useAtomSet(saveRoleAtom, { mode: "promise" });
 
   useEffect(() => {
     if (!open) return;

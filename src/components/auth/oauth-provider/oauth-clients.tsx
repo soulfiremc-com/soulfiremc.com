@@ -26,6 +26,7 @@ import {
   useSetOAuthClientDisabled,
   useUpdateOAuthClient,
 } from "@better-auth-ui/react/plugins/oauth-provider";
+import { useAtomSet } from "@effect/atom-react";
 import {
   Check,
   Code2,
@@ -35,6 +36,7 @@ import {
   RotateCcwKey,
   Trash2,
 } from "lucide-react";
+import { Effect } from "effect";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -82,6 +84,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { authRequest } from "@/lib/auth/auth-action";
 import { oauthProviderPlugin } from "@/lib/auth/oauth-provider-plugin";
 import { cn } from "@/lib/utils";
 import { isAuthFormFieldInvalid, useAuthForm } from "../auth-form";
@@ -105,6 +109,29 @@ export type OAuthClientsProps = {
   ownerKey?: string | undefined;
   className?: string;
 };
+
+/**
+ * Creates or updates a client. The mutations keep their error state for the
+ * host application, so a failure leaves the editor open without a form error.
+ */
+const saveOAuthClientAtom = websiteRuntime.fn(
+  Effect.fn("saveOAuthClient")(
+    function* (save: {
+      update: (() => Promise<unknown>) | undefined;
+      create: () => Promise<ManagedOAuthClient>;
+      onSaved: (created?: ManagedOAuthClient) => void;
+    }) {
+      if (save.update) {
+        yield* authRequest(save.update);
+        save.onSaved();
+        return;
+      }
+      const created = yield* authRequest(save.create);
+      save.onSaved(created);
+    },
+    (save) => Effect.ignore(save),
+  ),
+);
 
 const uniqueLines = (value: string) =>
   Array.from(
@@ -154,7 +181,7 @@ export function OAuthClients({
   });
   const form = useAuthForm({
     defaultValues: getOAuthClientFormValues(),
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const clientUri = value.clientUri.trim();
       const logoUri = value.logoUri.trim();
       const scope = value.scope.trim();
@@ -167,24 +194,23 @@ export function OAuthClients({
         ...(scope ? { scope } : {}),
       };
 
-      try {
-        if (editingClient) {
-          await updateClient.mutateAsync({
-            clientId: editingClient.client_id,
-            update: input,
-          });
+      return saveClient({
+        update: editingClient
+          ? () =>
+              updateClient.mutateAsync({
+                clientId: editingClient.client_id,
+                update: input,
+              })
+          : undefined,
+        create: () => createClient.mutateAsync(input),
+        onSaved: (created) => {
           setEditorOpen(false);
-          return;
-        }
-
-        const client = await createClient.mutateAsync(input);
-        setEditorOpen(false);
-        setSecret(client);
-      } catch {
-        // The mutation keeps its error state for the host application.
-      }
+          if (created) setSecret(created);
+        },
+      });
     },
   });
+  const saveClient = useAtomSet(saveOAuthClientAtom, { mode: "promise" });
 
   const openCreate = () => {
     setEditingClient(undefined);

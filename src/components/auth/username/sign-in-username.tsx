@@ -1,7 +1,6 @@
 "use client"
 
 import {
-  getAuthErrorCode,
   getAuthLinkURL,
   authMutationKeys,
   validateEmailAddress,
@@ -20,6 +19,7 @@ import {
   useSignInEmail
 } from "@better-auth-ui/react"
 import { useSignInUsername } from "@better-auth-ui/react/plugins/username"
+import { useAtomSet } from "@effect/atom-react"
 import { useIsMutating } from "@tanstack/react-query"
 import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
@@ -43,6 +43,7 @@ import {
   InputGroupButton,
   InputGroupInput
 } from "@/components/ui/input-group"
+import { passwordSignInAtom } from "@/lib/auth/auth-action"
 import { useSignInContinuation } from "@/lib/auth/use-sign-in-continuation"
 import { usernamePlugin } from "@/lib/auth/username-plugin"
 import { cn } from "@/lib/utils"
@@ -122,39 +123,38 @@ export function SignInUsername({
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const form = useAuthForm({
     defaultValues: { identifier: "", password: "", rememberMe: false },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const identifier = value.identifier.trim()
       const isEmail = identifier.includes("@")
-      try {
-        const params = {
-          password: value.password,
-          ...(emailAndPassword?.rememberMe
-            ? { rememberMe: value.rememberMe }
-            : {}),
-          fetchOptions
-        }
-        if (isEmail) {
-          await signInEmail({ ...params, email: identifier })
-        } else {
-          await signInUsername({ ...params, username: identifier })
-        }
-      } catch (error) {
-        if (getAuthErrorCode(error) !== "EMAIL_NOT_VERIFIED") throw error
-
-        if (isEmail) {
-          sessionStorage.setItem("better-auth-ui.verify-email", identifier)
-        } else {
-          sessionStorage.removeItem("better-auth-ui.verify-email")
-        }
-        navigate({
-          to: getAuthLinkURL(
-            `${basePaths.auth}/${viewPaths.auth.verifyEmail}`,
-            redirectTo
-          )
-        })
+      const params = {
+        password: value.password,
+        ...(emailAndPassword?.rememberMe
+          ? { rememberMe: value.rememberMe }
+          : {}),
+        fetchOptions
       }
+      return signIn({
+        signIn: () =>
+          isEmail
+            ? signInEmail({ ...params, email: identifier })
+            : signInUsername({ ...params, username: identifier }),
+        onEmailNotVerified: () => {
+          if (isEmail) {
+            sessionStorage.setItem("better-auth-ui.verify-email", identifier)
+          } else {
+            sessionStorage.removeItem("better-auth-ui.verify-email")
+          }
+          navigate({
+            to: getAuthLinkURL(
+              `${basePaths.auth}/${viewPaths.auth.verifyEmail}`,
+              redirectTo
+            )
+          })
+        }
+      })
     }
   })
+  const signIn = useAtomSet(passwordSignInAtom, { mode: "promise" })
 
   const showSeparator =
     emailAndPassword?.enabled && socialProviders && socialProviders.length > 0

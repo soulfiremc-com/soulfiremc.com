@@ -8,7 +8,9 @@ import {
 import type { OrganizationAuthClient } from "@better-auth-ui/core/plugins/organization";
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react";
 import { useCreateOrganization } from "@better-auth-ui/react/plugins/organization";
+import { useAtomSet } from "@effect/atom-react";
 import { Briefcase } from "lucide-react";
+import { Effect } from "effect";
 import { useEffect, useRef, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -22,6 +24,8 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { authRequest } from "@/lib/auth/auth-action";
 import { organizationPlugin } from "@/lib/auth/organization-plugin";
 import {
   getAuthAdditionalFieldValidators,
@@ -36,6 +40,19 @@ export type CreateOrganizationDialogProps = {
   onOpenChange: (open: boolean) => void;
   hideSlug?: boolean;
 };
+
+const createOrganizationAtom = websiteRuntime.fn(
+  Effect.fn("createOrganization")(function* ({
+    create,
+    onCreated,
+  }: {
+    create: () => Promise<unknown>;
+    onCreated: () => void;
+  }) {
+    yield* authRequest(create);
+    onCreated();
+  }),
+);
 
 export function CreateOrganizationDialog({
   open,
@@ -62,20 +79,27 @@ export function CreateOrganizationDialog({
       name: "",
       slug: "",
     },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const generation = submissionAttemptGeneration.current;
       if (generation !== submissionGeneration.current) return;
-      await createOrganization({
-        ...getAdditionalFieldSubmitValues(
-          additionalFields,
-          value.additionalFields,
-        ),
-        name: value.name,
-        ...(hideSlug ? {} : { slug: value.slug }),
+      return create({
+        create: () =>
+          createOrganization({
+            ...getAdditionalFieldSubmitValues(
+              additionalFields,
+              value.additionalFields,
+            ),
+            name: value.name,
+            ...(hideSlug ? {} : { slug: value.slug }),
+          }),
+        // Closing or reopening the dialog meanwhile starts a new generation.
+        onCreated: () => {
+          if (generation === submissionGeneration.current) onOpenChange(false);
+        },
       });
-      if (generation === submissionGeneration.current) onOpenChange(false);
     },
   });
+  const create = useAtomSet(createOrganizationAtom, { mode: "promise" });
 
   useEffect(() => {
     if (!open) {

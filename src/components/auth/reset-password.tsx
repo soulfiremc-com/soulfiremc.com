@@ -7,6 +7,7 @@ import {
   validateStringLength,
 } from "@better-auth-ui/core";
 import { useAuth, useResetPassword } from "@better-auth-ui/react";
+import { useAtomSet } from "@effect/atom-react";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -25,6 +26,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { reportedAuthMutationAtom } from "@/lib/auth/auth-action";
 import { cn } from "@/lib/utils";
 import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form";
 import { PasswordStrengthMeter } from "./password-strength-meter";
@@ -92,7 +94,7 @@ export function ResetPassword({ className }: ResetPasswordProps) {
 
   const form = useAuthForm({
     defaultValues: { confirmPassword: "", password: "" },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       const searchParams = new URLSearchParams(window.location.search);
       const token = searchParams.get("token") as string;
 
@@ -102,12 +104,11 @@ export function ResetPassword({ className }: ResetPasswordProps) {
         return;
       }
 
-      try {
-        await resetPassword({ token, newPassword: value.password });
-      } catch {
-        // The mutation reports the error through its configured handler.
-      }
+      return reset(() => resetPassword({ token, newPassword: value.password }));
     },
+  });
+  const reset = useAtomSet(reportedAuthMutationAtom("resetPassword"), {
+    mode: "promise",
   });
 
   return (

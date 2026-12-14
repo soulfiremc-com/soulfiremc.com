@@ -75,12 +75,12 @@ export function RegenerateBackupCodesDialog({
 
   const form = useAuthForm({
     defaultValues: { password: "" },
-    onSubmit: async ({ value }) => {
+    onSubmit: ({ value }) => {
       if (codes.length) {
         handleOpenChange(false);
         return;
       }
-      await generateBackupCodes(
+      return generateBackupCodes(
         requiresPassword ? { password: value.password } : {},
       );
     },

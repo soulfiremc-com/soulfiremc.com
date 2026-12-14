@@ -8,6 +8,7 @@ import {
   useHasPermission,
   useUpdateOrganization,
 } from "@better-auth-ui/react/plugins/organization";
+import { useAtomSet } from "@effect/atom-react";
 import { Trash2, Upload } from "lucide-react";
 import { type ChangeEvent, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import { deleteImageAtom, uploadImageAtom } from "@/lib/auth/image-actions";
 import { organizationPlugin } from "@/lib/auth/organization-plugin";
 import { cn } from "@/lib/utils";
 import { OrganizationLogo } from "./organization-logo";
@@ -51,66 +53,61 @@ export function ChangeOrganizationLogo({
 
   const isPending = updatePending || isUploading || isDeleting;
 
-  async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+  const uploadImage = useAtomSet(uploadImageAtom);
+  const deleteImage = useAtomSet(deleteImageAtom);
+
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !activeOrganization || !canUpdate.data?.success) return;
 
     e.target.value = "";
 
     setIsUploading(true);
-
-    try {
-      const resized =
-        (await logo.resize?.(file, logo.size, logo.extension)) || file;
-
-      const image =
-        (await logo.upload?.(resized)) || (await fileToBase64(resized));
-
-      updateOrganization(
-        { data: { logo: image } },
-        {
-          onSuccess: () =>
-            toast.success(organizationLocalization.logoChangedSuccess),
-          onSettled: () => setIsUploading(false),
-        },
-      );
-    } catch (error) {
-      setIsUploading(false);
-      console.error("[Better Auth UI] Image operation failed", error);
-      toast.error(localization.errors.imageUploadFailed);
-    }
+    uploadImage({
+      file,
+      config: logo,
+      encode: fileToBase64,
+      onUploaded: (image) =>
+        updateOrganization(
+          { data: { logo: image } },
+          {
+            onSuccess: () =>
+              toast.success(organizationLocalization.logoChangedSuccess),
+            onSettled: () => setIsUploading(false),
+          },
+        ),
+      onFailed: () => {
+        setIsUploading(false);
+        toast.error(localization.errors.imageUploadFailed);
+      },
+    });
   }
 
-  async function handleDelete() {
+  function handleDelete() {
     if (!canUpdate.data?.success) return;
     const currentLogo = activeOrganization?.logo;
 
     updateOrganization(
       { data: { logo: "" } },
       {
-        onSuccess: async () => {
+        onSuccess: () => {
           if (!currentLogo) {
             toast.success(organizationLocalization.logoDeletedSuccess);
             return;
           }
 
           setIsDeleting(true);
-          try {
-            await logo.delete?.(currentLogo);
-            toast.success(organizationLocalization.logoDeletedSuccess);
-          } catch (error) {
-            console.error("[Better Auth UI] Image operation failed", error);
-            toast.error(localization.errors.imageDeleteFailed);
-          } finally {
-            setIsDeleting(false);
-          }
+          deleteImage({
+            url: currentLogo,
+            remove: logo.delete,
+            onDeleted: () =>
+              toast.success(organizationLocalization.logoDeletedSuccess),
+            onFailed: () => toast.error(localization.errors.imageDeleteFailed),
+            onSettled: () => setIsDeleting(false),
+          });
         },
       },
     );
-  }
-
-  if (!logo.enabled) {
-    return null;
   }
 
   return (

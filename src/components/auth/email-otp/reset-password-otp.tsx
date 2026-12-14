@@ -10,6 +10,7 @@ import {
 import type { EmailOtpAuthClient } from "@better-auth-ui/core/plugins/email-otp";
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react";
 import { useResetPasswordOtp } from "@better-auth-ui/react/plugins/email-otp";
+import { useAtomSet } from "@effect/atom-react";
 import { useSelector } from "@tanstack/react-form";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -40,7 +41,7 @@ import { cn } from "@/lib/utils";
 import {
   isAuthFormFieldInvalid,
   setAuthFormServerError,
-  submitAuthForm,
+  submitAuthFormAtom,
   useAuthForm,
 } from "../auth-form";
 import { OpenEmailButton } from "../open-email-button";
@@ -137,14 +138,14 @@ export function ResetPasswordOtp({ className }: ResetPasswordOtpProps) {
       email: initialEmail,
       password: "",
     },
-    onSubmit: async ({ value }) => {
-      await resetPasswordOtp({
+    onSubmit: ({ value }) =>
+      resetPasswordOtp({
         email: value.email.trim(),
         otp: value.code,
         password: value.password,
-      });
-    },
+      }),
   });
+  const submitForm = useAtomSet(submitAuthFormAtom);
   const email = useSelector(form.store, (state) => state.values.email);
 
   useEffect(() => {
@@ -218,7 +219,7 @@ export function ResetPasswordOtp({ className }: ResetPasswordOtpProps) {
                     name="otp"
                     value={field.state.value}
                     onChange={field.handleChange}
-                    onComplete={() => void submitAuthForm(form)}
+                    onComplete={() => submitForm({ form })}
                   />
                 )}
               </form.AppField>

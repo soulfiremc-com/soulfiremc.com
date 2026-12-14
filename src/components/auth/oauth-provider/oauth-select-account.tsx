@@ -16,7 +16,9 @@ import {
   useOAuthContinue,
   usePublicOAuthClient,
 } from "@better-auth-ui/react/plugins/oauth-provider";
+import { useAtomSet } from "@effect/atom-react";
 import { ShieldCheck } from "lucide-react";
+import { Effect } from "effect";
 import { useEffect, useState } from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -40,6 +42,8 @@ import {
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { authRequest } from "@/lib/auth/auth-action";
 import { oauthProviderPlugin } from "@/lib/auth/oauth-provider-plugin";
 import { cn } from "@/lib/utils";
 import { UserAvatar } from "../user/user-avatar";
@@ -47,6 +51,23 @@ import { UserAvatar } from "../user/user-avatar";
 export type OAuthSelectAccountProps = {
   className?: string;
 };
+
+/** Switches to the chosen session when needed, then continues the OAuth flow. */
+const selectOAuthAccountAtom = websiteRuntime.fn(
+  Effect.fn("selectOAuthAccount")(function* ({
+    activate,
+    continueOAuth,
+  }: {
+    activate: (() => Promise<unknown>) | undefined;
+    continueOAuth: () => Promise<unknown>;
+    onFailed: () => void;
+  }) {
+    if (activate) yield* authRequest(activate);
+    yield* authRequest(continueOAuth);
+  }, (selected, { onFailed }) =>
+    selected.pipe(Effect.catch(() => Effect.sync(onFailed))),
+  ),
+);
 
 const interpolateClient = (template: string, clientName: string) =>
   template.replace("{{client}}", clientName);
@@ -97,24 +118,24 @@ export function OAuthSelectAccount({ className }: OAuthSelectAccountProps) {
       publicClient.isError ||
       (!publicClient.isPending && session && !client));
 
-  const selectAccount = async (
+  const continueWith = useAtomSet(selectOAuthAccountAtom);
+  const selectAccount = (
     deviceSession: ListDeviceSession<OAuthProviderMultiSessionAuthClient>,
   ) => {
     setPendingSessionId(deviceSession.session.id);
-
-    try {
-      if (deviceSession.session.id !== session?.session.id) {
-        await setActiveSession.mutateAsync({
-          sessionToken: deviceSession.session.token,
-        });
-      }
-
-      await oauthContinue.mutateAsync({ selected: true });
-    } catch {
+    continueWith({
+      activate:
+        deviceSession.session.id === session?.session.id
+          ? undefined
+          : () =>
+              setActiveSession.mutateAsync({
+                sessionToken: deviceSession.session.token,
+              }),
+      continueOAuth: () => oauthContinue.mutateAsync({ selected: true }),
       // The error toaster surfaces the failure; re-enable the rows so the
       // user can pick again.
-      setPendingSessionId(undefined);
-    }
+      onFailed: () => setPendingSessionId(undefined),
+    });
   };
 
   if (invalidRequest) {
