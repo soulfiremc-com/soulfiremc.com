@@ -55,3 +55,25 @@ await test("route redirects and not-found results reach the router unchanged", a
     { message: "Request failed" },
   );
 });
+
+await test("an abort interrupts the program and rejects with the signal's reason", async () => {
+  const events: string[] = [];
+  const controller = new AbortController();
+  const reason = new Error("navigation left the page");
+  const result = runWebsiteEffect(
+    Effect.sync(() => {
+      events.push("started");
+    }).pipe(
+      Effect.andThen(Effect.never),
+      Effect.ensuring(
+        Effect.sync(() => {
+          events.push("finalized");
+        }),
+      ),
+    ),
+    controller.signal,
+  );
+  controller.abort(reason);
+  await assert.rejects(result, (error) => error === reason);
+  assert.deepEqual(events, ["started", "finalized"]);
+});

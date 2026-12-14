@@ -1,4 +1,4 @@
-import { Option, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import type { PostHog, Properties } from "posthog-js";
 import type {
   AnalyticsEventCatalog,
@@ -163,17 +163,41 @@ export function captureAnalyticsException(
   );
 }
 
-function whenIdle(callback: () => void) {
+/** Waits until the page has loaded and the browser is idle. */
+const pageIdle: Effect.Effect<void> = Effect.callback((resume) => {
+  let idle: number | undefined;
   const schedule = () => {
     if ("requestIdleCallback" in globalThis) {
-      globalThis.requestIdleCallback(callback, { timeout: 3000 });
+      idle = globalThis.requestIdleCallback(
+        () => {
+          resume(Effect.void);
+        },
+        { timeout: 3000 },
+      );
     } else {
-      setTimeout(callback, 1000);
+      resume(Effect.sleep("1 second"));
     }
   };
   if (document.readyState === "complete") schedule();
   else window.addEventListener("load", schedule, { once: true });
-}
+  return Effect.sync(() => {
+    window.removeEventListener("load", schedule);
+    if (idle !== undefined) globalThis.cancelIdleCallback(idle);
+  });
+});
+
+/**
+ * Loads posthog-js for returning visitors, who already chose, after the page
+ * settles so analytics does not compete with hydration. First visits wait for
+ * the banner. The browser entry point runs this once.
+ */
+export const preloadPostHog = Effect.gen(function* () {
+  if (!isPostHogConfigured || typeof window === "undefined") return;
+  if (readAnalyticsConsent() === "pending") return;
+  yield* pageIdle;
+  // loadPostHog resolves with null when the chunk fails to load.
+  yield* Effect.promise(loadPostHog);
+});
 
 if (isPostHogConfigured && typeof window !== "undefined") {
   // PostHog's exception autocapture starts only after the lazy load, so keep
@@ -181,8 +205,4 @@ if (isPostHogConfigured && typeof window !== "undefined") {
   earlyExceptions = [];
   globalThis.addEventListener("error", onEarlyError);
   globalThis.addEventListener("unhandledrejection", onEarlyRejection);
-
-  // Returning visitors already chose. Load after the page settles so analytics
-  // does not compete with hydration. First visits wait for the banner.
-  if (readAnalyticsConsent() !== "pending") whenIdle(() => void loadPostHog());
 }

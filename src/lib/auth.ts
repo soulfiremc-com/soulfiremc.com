@@ -193,6 +193,7 @@ const authEnvConfig = Config.all({
 });
 
 // Better Auth builds its options when this module loads, so the Worker reads them once here.
+// oxlint-disable-next-line eslint/no-restricted-properties -- Better Auth needs its options synchronously at module load, before any request Effect runs.
 const authEnv = Effect.runSync(authEnvConfig.parse(ConfigProvider.fromEnv()));
 
 export const auth = betterAuth({

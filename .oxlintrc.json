@@ -53,6 +53,68 @@
     "src/routeTree.gen.ts"
   ],
   "rules": {
+    // Effect migration coverage. Application code runs async control flow and logging through Effect.
+    "effecttsgo/async-function": "error",
+    "effecttsgo/global-console": "error",
+    // Run Effects only at the application entry point. Mark each entry point with a line exception.
+    "eslint/no-restricted-properties": [
+      "error",
+      {
+        "object": "Effect",
+        "property": "runPromise",
+        "message": "Compose effects and run once at the runtime boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runPromiseExit",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runPromiseWith",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runSync",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runFork",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runSyncExit",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runCallback",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runForkWith"
+      },
+      {
+        "object": "Effect",
+        "property": "runSyncWith"
+      },
+      {
+        "object": "Effect",
+        "property": "runPromiseExitWith"
+      },
+      {
+        "object": "Effect",
+        "property": "runSyncExitWith"
+      },
+      {
+        "object": "Effect",
+        "property": "runCallbackWith"
+      }
+    ],
     // Disabled or configured rules.
     "eslint/no-duplicate-imports": [
       "error",
@@ -717,11 +779,7 @@
     },
     {
       // Browser UI code uses DOM timers and Math.random outside any Effect program.
-      "files": [
-        "src/components/**/*.tsx",
-        "src/lib/integrations/posthog.ts",
-        "src/routes/**/get-accounts/index.tsx"
-      ],
+      "files": ["src/components/**/*.tsx"],
       "rules": {
         "effecttsgo/global-random": "off",
         "effecttsgo/global-timers": "off"
@@ -751,6 +809,46 @@
       "files": ["scripts/**/*.ts", "*.config.ts"],
       "rules": {
         "effecttsgo/schema-sync": "off"
+      }
+    },
+    {
+      // Match the Effect lint coverage in .oxlint-effect.json. Tests, configs, generated and plain
+      // JavaScript files may use async functions, the console and Effect.run*.
+      "files": [
+        "**/*.d.ts",
+        "**/*.gen.ts",
+        "**/generated/**",
+        "**/vendor/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__tests__/**",
+        "**/tests/**",
+        "**/dist/**",
+        "**/build/**",
+        "**/node_modules/**",
+        "**/.repos/**",
+        "**/.source/**",
+        "**/.next/**",
+        "**/.output/**",
+        "**/.wrangler/**",
+        "**/.cloudflare/**",
+        "**/*.config.*",
+        "**/coverage/**",
+        "**/target/**",
+        "**/components/ui/**",
+        "**/fixtures/**",
+        "**/*.min.js",
+        "**/public/**",
+        "**/.agents/**",
+        "**/.github/**",
+        "**/*.js",
+        "**/*.mjs",
+        "**/*.cjs"
+      ],
+      "rules": {
+        "effecttsgo/async-function": "off",
+        "effecttsgo/global-console": "off",
+        "eslint/no-restricted-properties": "off"
       }
     }
   ],

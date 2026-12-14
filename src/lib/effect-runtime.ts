@@ -4,7 +4,7 @@ import {
   isRedirect,
   type NotFoundError,
 } from "@tanstack/react-router";
-import { Cause, Effect, Exit, Option, Schema } from "effect";
+import { Cause, Effect, Option, Schema } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 
 const GENERIC_MESSAGE = "Request failed";
@@ -50,12 +50,32 @@ function publicMessage(failure: unknown): string {
     : GENERIC_MESSAGE;
 }
 
+/**
+ * Ends the program with the signal's abort reason once the caller's signal
+ * aborts. The reason is a host value, so it ends the run as a defect.
+ */
+function abortedBy(signal: AbortSignal) {
+  return Effect.callback<never>((resume) => {
+    const abort = () => {
+      resume(Effect.die(signal.reason));
+    };
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+    return Effect.sync(() => {
+      signal.removeEventListener("abort", abort);
+    });
+  });
+}
+
 /** Run at framework, HTTP, or SDK callbacks; compose Effects inside services. */
-export async function runWebsiteEffect<A, E>(
+export function runWebsiteEffect<A, E>(
   program: Effect.Effect<A, E, HttpClient.HttpClient>,
   signal?: AbortSignal,
 ): Promise<A> {
-  const exit = await Effect.runPromiseExit(
+  // The promise rejects with the value the run ends with. An abort interrupts
+  // the program and rejects with the signal's reason.
+  // oxlint-disable-next-line eslint/no-restricted-properties -- runWebsiteEffect is the site's Promise boundary for TanStack, HTTP and SDK callbacks.
+  return Effect.runPromise(
     program.pipe(
       // The thrown error drops causes, so keep them in the Worker logs.
       // Typed failures, such as a rejected sign-in or an unavailable
@@ -68,16 +88,19 @@ export async function runWebsiteEffect<A, E>(
           ? Effect.logError("Website effect failed", cause)
           : Effect.logWarning("Website effect failed", cause);
       }),
+      Effect.catchCause((cause) => {
+        const failure = findFailure(cause);
+        // TanStack Router follows its redirect and not-found values only
+        // when they are thrown as they are. Framework serializers copy Error
+        // properties, including private cause trees, so other failures keep
+        // only their public message.
+        return Effect.die(
+          routeControl(failure) ?? new Error(publicMessage(failure)),
+        );
+      }),
+      (run) =>
+        signal === undefined ? run : Effect.raceFirst(run, abortedBy(signal)),
       Effect.provide(FetchHttpClient.layer),
     ),
-    { signal },
   );
-  if (Exit.isSuccess(exit)) return exit.value;
-  signal?.throwIfAborted();
-  const failure = findFailure(exit.cause);
-  const control = routeControl(failure);
-  // oxlint-disable-next-line typescript/only-throw-error -- TanStack Router follows its redirect and not-found values only when they are thrown as they are
-  if (control) throw control;
-  // Framework serializers copy Error properties, including private cause trees.
-  throw new Error(publicMessage(failure));
 }

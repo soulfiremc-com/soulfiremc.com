@@ -24,6 +24,7 @@ const securityHeaders = [
 ] as const;
 
 const server = {
+  // oxlint-disable-next-line effecttsgo/async-function -- Cloudflare Worker fetch entry point; TanStack Start's handler and the D1 request scope are Promise APIs.
   fetch: async (request: Request, env: Cloudflare.Env) => {
     const sessions = createRequestSessions(env.DB, request);
     const originalResponse = await runWithD1Database(sessions, () =>

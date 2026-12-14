@@ -210,6 +210,7 @@ export function staticDocsMetadata(): Plugin {
     buildApp: {
       order: "post",
       handler: (builder) =>
+        // oxlint-disable-next-line eslint/no-restricted-properties -- Vite's buildApp hook must return a Promise, so the docs snapshot runs as its own program here.
         Effect.runPromise(
           snapshotDocsMetadata(builder).pipe(
             Effect.provide(Layer.merge(FetchHttpClient.layer, scriptLayer)),

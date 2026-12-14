@@ -21,7 +21,7 @@ export function createRecoverableErrorHandler(
       }
     }
 
-    // oxlint-disable-next-line eslint/no-console -- without a reporter, React's recoverable errors still need to reach the console
+    // oxlint-disable-next-line eslint/no-console, effecttsgo/global-console -- React calls onRecoverableError synchronously outside any Effect runtime; without a reporter, the error still needs to reach the console
     console.error(error);
   };
 }
