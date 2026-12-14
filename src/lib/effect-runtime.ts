@@ -51,11 +51,11 @@ function publicMessage(failure: unknown): string {
 }
 
 /** Run at framework, HTTP, or SDK callbacks; compose Effects inside services. */
-export function runWebsiteEffect<A, E>(
+export async function runWebsiteEffect<A, E>(
   program: Effect.Effect<A, E, HttpClient.HttpClient>,
   signal?: AbortSignal,
 ): Promise<A> {
-  return Effect.runPromiseExit(
+  const exit = await Effect.runPromiseExit(
     program.pipe(
       // The thrown error drops causes, so keep them in the Worker logs.
       // Typed failures, such as a rejected sign-in or an unavailable
@@ -71,14 +71,13 @@ export function runWebsiteEffect<A, E>(
       Effect.provide(FetchHttpClient.layer),
     ),
     { signal },
-  ).then((exit) => {
-    if (Exit.isSuccess(exit)) return exit.value;
-    signal?.throwIfAborted();
-    const failure = findFailure(exit.cause);
-    const control = routeControl(failure);
-    // oxlint-disable-next-line typescript/only-throw-error -- TanStack Router follows its redirect and not-found values only when they are thrown as they are
-    if (control) throw control;
-    // Framework serializers copy Error properties, including private cause trees.
-    throw new Error(publicMessage(failure));
-  });
+  );
+  if (Exit.isSuccess(exit)) return exit.value;
+  signal?.throwIfAborted();
+  const failure = findFailure(exit.cause);
+  const control = routeControl(failure);
+  // oxlint-disable-next-line typescript/only-throw-error -- TanStack Router follows its redirect and not-found values only when they are thrown as they are
+  if (control) throw control;
+  // Framework serializers copy Error properties, including private cause trees.
+  throw new Error(publicMessage(failure));
 }

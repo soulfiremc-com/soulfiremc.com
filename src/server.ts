@@ -24,26 +24,22 @@ const securityHeaders = [
 ] as const;
 
 const server = {
-  fetch: (request: Request, env: Cloudflare.Env) =>
-    Promise.resolve().then(() => {
-      const sessions = createRequestSessions(env.DB, request);
-      return Promise.resolve(
-        runWithD1Database(sessions, () =>
-          runWithDiscordLookupScope(() => handler.fetch(request)),
-        ),
-      ).then((originalResponse) => {
-        const response = new Response(originalResponse.body, originalResponse);
-        setReviewBookmark(request, response, sessions.reviews);
+  fetch: async (request: Request, env: Cloudflare.Env) => {
+    const sessions = createRequestSessions(env.DB, request);
+    const originalResponse = await runWithD1Database(sessions, () =>
+      runWithDiscordLookupScope(() => handler.fetch(request)),
+    );
+    const response = new Response(originalResponse.body, originalResponse);
+    setReviewBookmark(request, response, sessions.reviews);
 
-        for (const [key, value] of securityHeaders) {
-          if (!response.headers.has(key)) {
-            response.headers.set(key, value);
-          }
-        }
+    for (const [key, value] of securityHeaders) {
+      if (!response.headers.has(key)) {
+        response.headers.set(key, value);
+      }
+    }
 
-        return response;
-      });
-    }),
+    return response;
+  },
 };
 
 export default server;

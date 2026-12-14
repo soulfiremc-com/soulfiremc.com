@@ -20,7 +20,7 @@ import {
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { emailHarmony } from "better-auth-harmony";
 import { eq } from "drizzle-orm";
-import { Effect, Random, Schema } from "effect";
+import { Config, ConfigProvider, Effect, Random, Schema } from "effect";
 import { CAPTCHA_ENDPOINTS } from "@/lib/auth/captcha-endpoints";
 import { db } from "@/lib/db";
 import * as generatedAuthSchema from "@/lib/db/auth-schema";
@@ -189,10 +189,27 @@ const prepareUserCreate = Effect.fn("prepareUserCreate")(function* <
 // here, so betterAuth() still infers the other plugins' types.
 const emailHarmonyPlugin: BetterAuthPlugin = emailHarmony();
 
+const optionalSecret = (name: string) =>
+  Config.String(name).pipe(Config.withDefault(""));
+
+const authEnvConfig = Config.all({
+  BETTER_AUTH_SECRET: optionalSecret("BETTER_AUTH_SECRET"),
+  GOOGLE_CLIENT_ID: optionalSecret("GOOGLE_CLIENT_ID"),
+  GOOGLE_CLIENT_SECRET: optionalSecret("GOOGLE_CLIENT_SECRET"),
+  DISCORD_CLIENT_ID: optionalSecret("DISCORD_CLIENT_ID"),
+  DISCORD_CLIENT_SECRET: optionalSecret("DISCORD_CLIENT_SECRET"),
+  GITHUB_CLIENT_ID: optionalSecret("GITHUB_CLIENT_ID"),
+  GITHUB_CLIENT_SECRET: optionalSecret("GITHUB_CLIENT_SECRET"),
+  TURNSTILE_SECRET_KEY: optionalSecret("TURNSTILE_SECRET_KEY"),
+});
+
+// Better Auth builds its options when this module loads, so the Worker reads them once here.
+const authEnv = Effect.runSync(authEnvConfig.parse(ConfigProvider.fromEnv()));
+
 export const auth = betterAuth({
   appName: "SoulFire",
   baseURL: "https://soulfiremc.com",
-  secret: process.env["BETTER_AUTH_SECRET"] ?? "",
+  secret: authEnv.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, {
     provider: "sqlite",
     transaction: false,
@@ -247,16 +264,16 @@ export const auth = betterAuth({
   },
   socialProviders: {
     google: {
-      clientId: process.env["GOOGLE_CLIENT_ID"] ?? "",
-      clientSecret: process.env["GOOGLE_CLIENT_SECRET"] ?? "",
+      clientId: authEnv.GOOGLE_CLIENT_ID,
+      clientSecret: authEnv.GOOGLE_CLIENT_SECRET,
     },
     discord: {
-      clientId: process.env["DISCORD_CLIENT_ID"] ?? "",
-      clientSecret: process.env["DISCORD_CLIENT_SECRET"] ?? "",
+      clientId: authEnv.DISCORD_CLIENT_ID,
+      clientSecret: authEnv.DISCORD_CLIENT_SECRET,
     },
     github: {
-      clientId: process.env["GITHUB_CLIENT_ID"] ?? "",
-      clientSecret: process.env["GITHUB_CLIENT_SECRET"] ?? "",
+      clientId: authEnv.GITHUB_CLIENT_ID,
+      clientSecret: authEnv.GITHUB_CLIENT_SECRET,
     },
   },
   emailAndPassword: {
@@ -322,7 +339,7 @@ export const auth = betterAuth({
     haveIBeenPwned(),
     captcha({
       provider: "cloudflare-turnstile",
-      secretKey: process.env["TURNSTILE_SECRET_KEY"] ?? "",
+      secretKey: authEnv.TURNSTILE_SECRET_KEY,
       endpoints: CAPTCHA_ENDPOINTS,
     }),
     dash({
