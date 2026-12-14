@@ -1,8 +1,6 @@
 import { docFileInfo, i18n, localizePath, locales } from "../src/lib/i18n";
 import { SHOPS } from "../src/lib/accounts-data";
 import { PROVIDERS as proxyProviders } from "../src/lib/proxies-data";
-import { access, readdir, readFile } from "node:fs/promises";
-import path from "node:path";
 import { docsRedirects } from "../src/lib/docs/redirects";
 import { loader, type VirtualFile } from "fumadocs-core/source";
 import type { Node as PageTreeNode } from "fumadocs-core/page-tree";
@@ -15,14 +13,15 @@ import {
 } from "next-validate-link";
 import { remark } from "remark";
 import remarkMdx from "remark-mdx";
-import { Effect, Schema } from "effect";
+import { Console, Effect, FileSystem, Path, Schema } from "effect";
 import { decodeDocsMeta } from "./lib/docs-meta";
-import { printLine } from "./lib/output";
+import { listFiles } from "./lib/files";
 import { runMain } from "./lib/run-main";
 
-const PUBLIC_DIR = path.join(process.cwd(), "public");
-const DOCS_DIR = path.join(process.cwd(), "content", "docs");
-const BLOG_DIR = path.join(process.cwd(), "content", "blog");
+// Relative to the working directory, like the rest of the build scripts.
+const PUBLIC_DIR = "public";
+const DOCS_DIR = "content/docs";
+const BLOG_DIR = "content/blog";
 const REDIRECT_URLS = ["/demo-video", "/discord", "/donate", "/github"];
 
 type AstNode = {
@@ -59,7 +58,10 @@ const tryPromise = <A>(run: () => PromiseLike<A>) =>
   Effect.tryPromise({ try: run, catch: toValidateLinksError });
 
 const readText = (filePath: string) =>
-  tryPromise(() => readFile(filePath, "utf8"));
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.readFileString(filePath)),
+    Effect.mapError(toValidateLinksError),
+  );
 
 const readDocsMeta = (filePath: string) =>
   readText(filePath).pipe(
@@ -143,6 +145,8 @@ const checkLinks = Effect.fn("checkLinks")(function* () {
 });
 
 const checkNavigation = Effect.fn("checkNavigation")(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const metadataFiles = yield* walkFiles(DOCS_DIR, (filePath) =>
     /^meta(?:\.(en|de|pl|ru))?\.json$/u.test(path.basename(filePath)),
   );
@@ -159,17 +163,16 @@ const checkNavigation = Effect.fn("checkNavigation")(function* () {
     if (metadata.pagesIndex) {
       const indexPath = path.resolve(directory, metadata.pagesIndex);
       const matches = yield* Effect.all(
-        [
-          Effect.isSuccess(tryPromise(() => access(`${indexPath}.mdx`))),
-          Effect.isSuccess(tryPromise(() => access(`${indexPath}.md`))),
-        ],
+        [fs.exists(`${indexPath}.mdx`), fs.exists(`${indexPath}.md`)],
         { concurrency: "unbounded" },
       );
       if (!matches.some(Boolean)) {
         return yield* fail(`Missing section overview in ${filePath}`);
       }
     }
-    const entries = yield* tryPromise(() => readdir(path.dirname(filePath)));
+    const entries = yield* fs
+      .readDirectory(path.dirname(filePath))
+      .pipe(Effect.mapError(toValidateLinksError));
     for (const page of metadata.pages) {
       // Fumadocs expands virtual sources and rest entries at load time.
       if (page.startsWith("...")) continue;
@@ -186,14 +189,14 @@ const checkNavigation = Effect.fn("checkNavigation")(function* () {
   const pageFiles = yield* walkMdxFiles(DOCS_DIR);
   const files: VirtualFile[] = pageFiles.map((filePath) => ({
     type: "page",
-    path: toPosixPath(path.relative(DOCS_DIR, filePath)),
+    path: relativePath(path, DOCS_DIR, filePath),
     // Ownership and URL checks need file paths, not compiled MDX content.
     data: { title: path.basename(filePath, ".mdx") },
   }));
   for (const filePath of metadataFiles) {
     files.push({
       type: "meta",
-      path: toPosixPath(path.relative(DOCS_DIR, filePath)),
+      path: relativePath(path, DOCS_DIR, filePath),
       data: yield* readDocsMeta(filePath),
     });
   }
@@ -231,11 +234,9 @@ const checkNavigation = Effect.fn("checkNavigation")(function* () {
       );
     }
   }
-  return yield* Effect.sync(() => {
-    printLine(
-      `Checked sidebar ownership for ${pageFiles.length} documentation pages.`,
-    );
-  });
+  return yield* Console.log(
+    `Checked sidebar ownership for ${pageFiles.length} documentation pages.`,
+  );
 });
 
 const getFiles = Effect.fn("getFiles")(function* () {
@@ -248,14 +249,16 @@ const getFiles = Effect.fn("getFiles")(function* () {
 });
 
 const getPublicUrls = Effect.fn("getPublicUrls")(function* () {
+  const path = yield* Path.Path;
   const files = yield* walkFiles(PUBLIC_DIR);
 
   return files.map(
-    (filePath) => `/${toPosixPath(path.relative(PUBLIC_DIR, filePath))}`,
+    (filePath) => `/${relativePath(path, PUBLIC_DIR, filePath)}`,
   );
 });
 
 const getDocsFiles = Effect.fn("getDocsFiles")(function* () {
+  const path = yield* Path.Path;
   const files = yield* walkMdxFiles(DOCS_DIR);
 
   return yield* Effect.forEach(
@@ -263,7 +266,9 @@ const getDocsFiles = Effect.fn("getDocsFiles")(function* () {
     (filePath) =>
       readText(filePath).pipe(
         Effect.map((content): RouteFile => {
-          const slugs = getDocsSlugs(filePath);
+          const slugs = docFileInfo(
+            relativePath(path, DOCS_DIR, filePath),
+          ).slugs;
 
           return {
             path: filePath,
@@ -280,6 +285,7 @@ const getDocsFiles = Effect.fn("getDocsFiles")(function* () {
 });
 
 const getBlogFiles = Effect.fn("getBlogFiles")(function* () {
+  const path = yield* Path.Path;
   const files = yield* walkMdxFiles(BLOG_DIR);
 
   return yield* Effect.forEach(
@@ -287,7 +293,10 @@ const getBlogFiles = Effect.fn("getBlogFiles")(function* () {
     (filePath) =>
       readText(filePath).pipe(
         Effect.map((content): RouteFile => {
-          const slug = getBlogSlug(filePath);
+          const slug = relativePath(path, BLOG_DIR, filePath).replace(
+            /\.mdx$/u,
+            "",
+          );
 
           return {
             path: filePath,
@@ -354,57 +363,28 @@ function walk(node: AstNode, visit: (node: AstNode) => void) {
   }
 }
 
-function getDocsSlugs(filePath: string): string[] {
-  return docFileInfo(toPosixPath(path.relative(DOCS_DIR, filePath))).slugs;
-}
-
-function getBlogSlug(filePath: string): string {
-  return toPosixPath(path.relative(BLOG_DIR, filePath)).replace(/\.mdx$/u, "");
-}
-
 function toDocsUrl(slugs: string[]): string {
   return slugs.length === 0 ? "/docs" : `/docs/${slugs.join("/")}`;
 }
 
-function toPosixPath(value: string): string {
-  return value.split(path.sep).join("/");
+/** The path of a file below a directory, with `/` separators. */
+function relativePath(path: Path.Path, directory: string, file: string) {
+  return path.relative(path.resolve(directory), file).split(path.sep).join("/");
 }
 
 function walkMdxFiles(dir: string) {
   return walkFiles(dir, (filePath) => filePath.endsWith(".mdx"));
 }
 
-const walkFiles: (
+const walkFiles = Effect.fn("walkFiles")(function* (
   dir: string,
-  predicate?: (filePath: string) => boolean,
-) => Effect.Effect<string[], ValidateLinksError> = Effect.fn("walkFiles")(
-  function* (
-    dir: string,
-    predicate: (filePath: string) => boolean = () => true,
-  ) {
-    const entries = yield* tryPromise(() =>
-      readdir(dir, { withFileTypes: true }),
-    );
-    const nested = yield* Effect.forEach(
-      entries,
-      (entry) => {
-        const fullPath = path.join(dir, entry.name);
-
-        if (entry.isDirectory()) {
-          return walkFiles(fullPath, predicate);
-        }
-
-        if (entry.isFile() && predicate(fullPath)) {
-          return Effect.succeed([fullPath]);
-        }
-
-        return Effect.succeed([]);
-      },
-      { concurrency: "unbounded" },
-    );
-
-    return nested.flat().toSorted();
-  },
-);
+  predicate: (filePath: string) => boolean = () => true,
+) {
+  const path = yield* Path.Path;
+  const files = yield* listFiles(path.resolve(dir)).pipe(
+    Effect.mapError(toValidateLinksError),
+  );
+  return files.filter((file) => predicate(file)).toSorted();
+});
 
 runMain(checkLinks());

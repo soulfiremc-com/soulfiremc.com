@@ -1,25 +1,18 @@
-import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
-import { join, relative } from "node:path";
 import { blurhashToDataUri } from "@unpic/placeholder";
 import { encode } from "blurhash";
 import {
   Schema,
   Effect,
+  FileSystem,
+  Path,
   Array as EffectArray,
   Number as EffectNumber,
   Record as EffectRecord,
 } from "effect";
+import { Digest } from "effect/crypto";
 import sharp from "sharp";
 import type { StaticImageManifest } from "../../src/lib/static-images";
-import {
-  access,
-  mkdir,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { listFiles } from "./files";
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
 class StaticImageError extends Schema.TaggedError<
@@ -37,6 +30,8 @@ const widths: EffectArray.NonEmptyReadonlyArray<number> = [
   48, 96, 192, 384, 768, 1280, 1920,
 ];
 const outputName = "_images";
+// Part of each variant's content hash. Change it when the encoder settings change.
+const hashVersion = new TextEncoder().encode("static-webp-v1-quality85");
 
 export function generateStaticImages({
   publicDirectory,
@@ -48,27 +43,36 @@ export function generateStaticImages({
   preserveSources?: readonly string[];
 }) {
   return Effect.gen(function* () {
-    const directory = fileURLToPath(publicDirectory);
-    const output = join(directory, outputName);
-    const files = (yield* listFiles(directory))
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const digest = yield* Digest.Digest;
+    const relative = (from: string, to: string) =>
+      path.relative(from, to).replaceAll("\\", "/");
+    const directory = yield* path.fromFileUrl(publicDirectory);
+    const output = path.join(directory, outputName);
+    const files = (yield* operation("list images", listFiles(directory)))
       .filter((file) => {
-        const source = relative(directory, file).replaceAll("\\", "/");
+        const source = relative(directory, file);
         return (
           !source.startsWith(`${outputName}/`) &&
           /\.(png|jpe?g|webp|gif|avif|svg)$/iu.test(source)
         );
       })
       .toSorted();
-    yield* makeDirectory(output);
+    yield* operation(
+      "create image directory",
+      fs.makeDirectory(output, { recursive: true }),
+    );
     const generated = new Set<string>();
     const entries = yield* Effect.forEach(
       files,
       (file) =>
         Effect.gen(function* () {
-          const source = `/${relative(directory, file).replaceAll("\\", "/")}`;
-          const bytes = yield* readBytes(file);
-          const info = yield* operation(`read image metadata: ${source}`, () =>
-            sharp(bytes).metadata(),
+          const source = `/${relative(directory, file)}`;
+          const bytes = yield* operation("read image", fs.readFile(file));
+          const info = yield* sharpOperation(
+            `read image metadata: ${source}`,
+            () => sharp(bytes).metadata(),
           );
           const rotated =
             info.orientation !== undefined &&
@@ -91,18 +95,20 @@ export function generateStaticImages({
           const animated = (info.pages ?? 1) > 1;
           const opaque =
             !animated &&
-            (yield* operation(`inspect transparency: ${source}`, () =>
+            (yield* sharpOperation(`inspect transparency: ${source}`, () =>
               sharp(bytes).stats(),
             )).isOpaque;
           if (opaque) {
             const placeholder = `generate placeholder: ${source}`;
-            const { data, info: pixels } = yield* operation(placeholder, () =>
-              sharp(bytes)
-                .rotate()
-                .resize(32, 32, { fit: "inside", withoutEnlargement: true })
-                .ensureAlpha()
-                .raw()
-                .toBuffer({ resolveWithObject: true }),
+            const { data, info: pixels } = yield* sharpOperation(
+              placeholder,
+              () =>
+                sharp(bytes)
+                  .rotate()
+                  .resize(32, 32, { fit: "inside", withoutEnlargement: true })
+                  .ensureAlpha()
+                  .raw()
+                  .toBuffer({ resolveWithObject: true }),
             );
             metadata.background = yield* Effect.try({
               try: () =>
@@ -119,11 +125,10 @@ export function generateStaticImages({
                 StaticImageError.make({ operation: placeholder, cause }),
             });
           }
-          const hash = createHash("sha256")
-            .update(bytes)
-            .update("static-webp-v1-quality85")
-            .digest("hex")
-            .slice(0, 20);
+          const hash = (yield* digest.digestHex(
+            Digest.sha256,
+            concatBytes(bytes, hashVersion),
+          )).slice(0, 20);
           const sizes = [
             ...new Set([
               ...widths.filter((size) => size < width),
@@ -138,10 +143,13 @@ export function generateStaticImages({
             (size) =>
               Effect.gen(function* () {
                 const name = `${hash}-${size}.webp`;
-                const target = join(output, name);
+                const target = path.join(output, name);
                 generated.add(name);
-                if (!(yield* exists(target))) {
-                  const buffer = yield* operation(
+                const exists = yield* fs
+                  .exists(target)
+                  .pipe(Effect.orElseSucceed(() => false));
+                if (!exists) {
+                  const buffer = yield* sharpOperation(
                     `resize image: ${source} (${size}px)`,
                     () =>
                       sharp(bytes, { animated })
@@ -150,7 +158,10 @@ export function generateStaticImages({
                         .webp({ quality: 85, effort: 4 })
                         .toBuffer(),
                   );
-                  yield* writeBytes(target, buffer);
+                  yield* operation(
+                    "write image",
+                    fs.writeFile(target, new Uint8Array(buffer)),
+                  );
                 }
                 return { width: size, src: `/${outputName}/${name}` };
               }),
@@ -171,51 +182,48 @@ export function generateStaticImages({
         }),
       ),
     );
-    yield* writeText(fileURLToPath(metadataFile), `${manifestJson}\n`);
-    const stale = (yield* listFiles(output)).filter(
+    yield* operation(
+      "write image metadata",
+      path
+        .fromFileUrl(metadataFile)
+        .pipe(
+          Effect.flatMap((file) =>
+            fs.writeFileString(file, `${manifestJson}\n`),
+          ),
+        ),
+    );
+    const stale = (yield* operation("list images", listFiles(output))).filter(
       (file) => !generated.has(relative(output, file)),
     );
-    yield* Effect.forEach(stale, removeFile, { concurrency: 4 });
+    yield* Effect.forEach(
+      stale,
+      (file) => operation("remove stale image", fs.remove(file)),
+      { concurrency: 4 },
+    );
     return { images: entries.length, variants: generated.size };
   });
 }
 
-// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
-class StaticImageAccessError extends Schema.TaggedError<
-  StaticImageAccessError,
-  { readonly brand: unique symbol }
->()("StaticImageAccessError", { cause: Schema.Unknown }) {}
+function concatBytes(first: Uint8Array, second: Uint8Array) {
+  const bytes = new Uint8Array(first.length + second.length);
+  bytes.set(first);
+  bytes.set(second, first.length);
+  return bytes;
+}
 
-function operation<A>(name: string, work: () => PromiseLike<A>) {
+/** Runs a sharp step. sharp cannot cancel its native work once it starts. */
+function sharpOperation<A>(name: string, work: () => PromiseLike<A>) {
   return Effect.tryPromise({
     try: () => work(),
     catch: (cause) => StaticImageError.make({ operation: name, cause }),
   }).pipe(Effect.uninterruptible);
 }
-const readBytes = (file: string) =>
-  operation("read image", () => readFile(file));
-const writeBytes = (file: string, bytes: Uint8Array) =>
-  operation("write image", () => writeFile(file, bytes));
-const writeText = (file: string, text: string) =>
-  operation("write image metadata", () => writeFile(file, text));
-const makeDirectory = (directory: string) =>
-  operation("create image directory", () =>
-    mkdir(directory, { recursive: true }),
-  );
-const exists = (file: string) =>
-  Effect.tryPromise({
-    try: () => access(file),
-    catch: (cause) => StaticImageAccessError.make({ cause }),
-  }).pipe(Effect.isSuccess);
-const removeFile = (file: string) =>
-  operation("remove stale image", () => rm(file));
-const listFiles = (directory: string) =>
-  operation("list images", () =>
-    readdir(directory, { recursive: true, withFileTypes: true }),
-  ).pipe(
-    Effect.map((entries) =>
-      entries
-        .filter((entry) => entry.isFile())
-        .map((entry) => join(entry.parentPath, entry.name)),
+
+/** Names a file system step in its error. */
+function operation<A, E, R>(name: string, effect: Effect.Effect<A, E, R>) {
+  return effect.pipe(
+    Effect.mapError((cause) =>
+      StaticImageError.make({ operation: name, cause }),
     ),
   );
+}

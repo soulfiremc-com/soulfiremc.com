@@ -1,15 +1,8 @@
-import * as fs from "node:fs";
-import * as path from "node:path";
 import { Generator, getConfig } from "@tanstack/router-generator";
+import { Effect, FileSystem, Path } from "effect";
+import { runMain } from "./lib/run-main";
+import { tryPromise } from "./lib/script-error";
 
-const root = process.cwd();
-
-const config = getConfig();
-const generator = new Generator({ config, root });
-
-await generator.run();
-
-const routeTreePath = path.join(root, "src/routeTree.gen.ts");
 const registrationSnippet = `
 import type { getRouter } from './router.tsx'
 declare module '@tanstack/react-start' {
@@ -20,8 +13,22 @@ declare module '@tanstack/react-start' {
 }
 `;
 
-const generated = fs
-  .readFileSync(routeTreePath, "utf8")
-  .replace(registrationSnippet, "");
+const generateRoutes = Effect.fn("generateRoutes")(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = path.resolve();
+  const generator = new Generator({ config: getConfig(), root });
+  yield* tryPromise(() => generator.run());
 
-fs.writeFileSync(routeTreePath, `${generated}${registrationSnippet}`);
+  const routeTreePath = path.join(root, "src/routeTree.gen.ts");
+  const generated = (yield* fs.readFileString(routeTreePath)).replace(
+    registrationSnippet,
+    "",
+  );
+  yield* fs.writeFileString(
+    routeTreePath,
+    `${generated}${registrationSnippet}`,
+  );
+});
+
+runMain(generateRoutes());

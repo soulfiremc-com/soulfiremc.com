@@ -1,9 +1,10 @@
 #!/usr/bin/env tsx
-import { execFileSync } from "node:child_process";
+import { Effect } from "effect";
+import { runCommand } from "./lib/command";
+import { runMain } from "./lib/run-main";
 
-execFileSync(
-  "bunx",
-  [
+const generateAuthSchema = Effect.fn("generateAuthSchema")(function* () {
+  yield* runCommand("bunx", [
     "auth@1.7.3",
     "generate",
     "--config",
@@ -11,9 +12,12 @@ execFileSync(
     "--output",
     "./src/lib/db/auth-schema.ts",
     "--yes",
-  ],
-  { stdio: "inherit" },
-);
-execFileSync("bunx", ["oxfmt", "--write", "./src/lib/db/auth-schema.ts"], {
-  stdio: "inherit",
+  ]);
+  yield* runCommand("bunx", [
+    "oxfmt",
+    "--write",
+    "./src/lib/db/auth-schema.ts",
+  ]);
 });
+
+runMain(generateAuthSchema());

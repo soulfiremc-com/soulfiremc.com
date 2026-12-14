@@ -1,16 +1,9 @@
-import { execFileSync } from "node:child_process";
-import { mkdir, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { Client, GatewayIntentBits } from "discord.js";
-import { Config, Console, Effect } from "effect";
+import { Config, Console, Effect, FileSystem, Path } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
+import { commandOutput } from "./lib/command";
 import { runMain } from "./lib/run-main";
-import {
-  ScriptError,
-  scriptError,
-  tryPromise,
-  trySync,
-} from "./lib/script-error";
+import { ScriptError, scriptError, tryPromise } from "./lib/script-error";
 
 const downloadIcon = Effect.fn("downloadIcon")(function* (
   url: string,
@@ -23,24 +16,24 @@ const downloadIcon = Effect.fn("downloadIcon")(function* (
     );
   }
   const buffer = yield* response.arrayBuffer;
-  return yield* tryPromise(() => writeFile(outputPath, new Uint8Array(buffer)));
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.writeFile(outputPath, new Uint8Array(buffer));
 });
 
 const optimizeGif = Effect.fn("optimizeGif")(function* (filePath: string) {
   const tmpPath = `${filePath}.tmp.gif`;
-  yield* trySync(() =>
-    execFileSync("ffmpeg", [
-      "-y",
-      "-i",
-      filePath,
-      "-filter_complex",
-      "[0:v] fps=15,scale=128:128:flags=lanczos,split [a][b];[a] palettegen=max_colors=128:stats_mode=diff [p];[b][p] paletteuse=dither=bayer:bayer_scale=3",
-      "-loop",
-      "0",
-      tmpPath,
-    ]),
-  );
-  return yield* tryPromise(() => rename(tmpPath, filePath));
+  yield* commandOutput("ffmpeg", [
+    "-y",
+    "-i",
+    filePath,
+    "-filter_complex",
+    "[0:v] fps=15,scale=128:128:flags=lanczos,split [a][b];[a] palettegen=max_colors=128:stats_mode=diff [p];[b][p] paletteuse=dither=bayer:bayer_scale=3",
+    "-loop",
+    "0",
+    tmpPath,
+  ]);
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.rename(tmpPath, filePath);
 });
 
 /** Logs in for the scope and destroys the client when the scope closes. */
@@ -60,6 +53,7 @@ const saveGuildIcon = Effect.fn("saveGuildIcon")(function* (
   outputName: string,
   outputDir: string,
 ) {
+  const path = yield* Path.Path;
   const client = yield* discordClient(token);
   yield* Console.log(`Fetching invite: ${inviteCode}`);
   const invite = yield* tryPromise(() => client.fetchInvite(inviteCode));
@@ -103,8 +97,10 @@ const fetchDiscordIcons = Effect.fn("fetchDiscordIcons")(function* () {
     );
   }
 
-  const outputDir = path.join(process.cwd(), "public", "accounts");
-  yield* tryPromise(() => mkdir(outputDir, { recursive: true }));
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const outputDir = path.resolve("public", "accounts");
+  yield* fs.makeDirectory(outputDir, { recursive: true });
 
   yield* saveGuildIcon(token, inviteCode, outputName, outputDir).pipe(
     Effect.mapError((error) =>

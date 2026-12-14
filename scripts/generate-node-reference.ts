@@ -1,8 +1,12 @@
-import { Console, Effect, Record as EffectRecord } from "effect";
-import { readFileSync, readdirSync, rmSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import {
+  Console,
+  Effect,
+  FileSystem,
+  Path,
+  Record as EffectRecord,
+} from "effect";
 import { sdkRepository, sdkRevision, sdkSource } from "./sdk-source";
-import { docsOutput } from "./lib/docs-output";
+import { checkOnly, docsOutput } from "./lib/docs-output";
 import {
   builderCalls,
   javaString,
@@ -10,7 +14,12 @@ import {
   type NodePort,
 } from "./lib/java-metadata";
 import { runMain } from "./lib/run-main";
-import { encodeJson, encodePrettyJson, trySync } from "./lib/script-error";
+import {
+  encodeJson,
+  encodePrettyJson,
+  scriptError,
+  trySync,
+} from "./lib/script-error";
 import { itemAt } from "../src/lib/item-at";
 
 type Node = {
@@ -26,36 +35,76 @@ type Node = {
   source: string;
 };
 
-/** Reads the registered nodes and categories from the Java source. Throws on unsupported metadata. */
-function readNodeMetadata(checkout: string) {
-  const scriptDir = join(
+type NodeSource = { className: string; file: string; source: string };
+
+/** Reads the registered node classes and the Java sources that describe them. */
+const readNodeSources = Effect.fn("readNodeSources")(function* (
+  checkout: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const scriptDir = path.join(
     checkout,
     "mod/src/main/java/com/soulfiremc/server/script",
   );
-  const nodesDir = join(scriptDir, "nodes");
-  const registry = readFileSync(join(nodesDir, "NodeRegistry.java"), "utf8");
+  const nodesDir = path.join(scriptDir, "nodes");
+  const registry = yield* fs.readFileString(
+    path.join(nodesDir, "NodeRegistry.java"),
+  );
   const registered = [...registry.matchAll(/register\((\w+)\.METADATA,/gu)].map(
-    (match) => match[1],
+    (match) => itemAt(match, 1),
   );
   if (registered.length === 0 || new Set(registered).size !== registered.length)
-    throw new Error("Invalid node registry");
-  const files = readdirSync(nodesDir, { recursive: true }).filter(
-    (file): file is string =>
-      typeof file === "string" && file.endsWith(".java"),
+    return yield* scriptError("Invalid node registry");
+  const files = (yield* fs.readDirectory(nodesDir, { recursive: true })).filter(
+    (file) => file.endsWith(".java"),
   );
+  const nodes = yield* Effect.forEach(
+    registered,
+    (className) =>
+      Effect.gen(function* () {
+        const filename = files.find(
+          (file) =>
+            file.endsWith(`/${className}.java`) || file === `${className}.java`,
+        );
+        if (!filename)
+          return yield* scriptError(`Missing node source: ${className}`);
+        const file = path.join(nodesDir, filename);
+        const source = yield* fs.readFileString(file);
+        return { className, file: path.relative(checkout, file), source };
+      }),
+    { concurrency: 4 },
+  );
+  return {
+    nodes,
+    standardPorts: yield* fs.readFileString(
+      path.join(scriptDir, "StandardPorts.java"),
+    ),
+    categoryRegistry: yield* fs.readFileString(
+      path.join(scriptDir, "CategoryRegistry.java"),
+    ),
+  };
+});
+
+/** Parses the registered nodes and categories. Throws on unsupported metadata. */
+function parseNodeMetadata({
+  nodes: sources,
+  standardPorts,
+  categoryRegistry,
+}: {
+  nodes: readonly NodeSource[];
+  standardPorts: string;
+  categoryRegistry: string;
+}) {
   const constants = EffectRecord.fromEntries(
-    [
-      ...readFileSync(join(scriptDir, "StandardPorts.java"), "utf8").matchAll(
-        /String (\w+) = ("[^"]+")/gu,
-      ),
-    ].map((match) => {
+    [...standardPorts.matchAll(/String (\w+) = ("[^"]+")/gu)].map((match) => {
       const name = match[1];
       if (name === undefined) throw new Error("Invalid StandardPorts constant");
       return [name, javaString(match[2])] as const;
     }),
   );
   const categories = [
-    ...readFileSync(join(scriptDir, "CategoryRegistry.java"), "utf8").matchAll(
+    ...categoryRegistry.matchAll(
       /(\w+) = register\(\s*NodeCategory.of\("([^"]+)", "([^"]+)"/gu,
     ),
   ].map((match) => ({
@@ -63,14 +112,7 @@ function readNodeMetadata(checkout: string) {
     id: itemAt(match, 2),
     name: itemAt(match, 3),
   }));
-  const nodes: Node[] = registered.map((className) => {
-    const filename = files.find(
-      (file) =>
-        file.endsWith(`/${className}.java`) || file === `${className}.java`,
-    );
-    if (!filename) throw new Error(`Missing node source: ${className}`);
-    const path = join(nodesDir, filename);
-    const source = readFileSync(path, "utf8");
+  const nodes: Node[] = sources.map(({ className, file, source }) => {
     const metadata =
       /METADATA\s*=\s*NodeMetadata.builder\(\)([\s\S]*?)\.build\(\);/u.exec(
         source,
@@ -86,7 +128,7 @@ function readNodeMetadata(checkout: string) {
       keywords: [],
       inputs: [],
       outputs: [],
-      source: `${sdkRepository}/blob/${sdkRevision}/${relative(checkout, path)}`,
+      source: `${sdkRepository}/blob/${sdkRevision}/${file}`,
     };
     for (const call of builderCalls(itemAt(metadata, 1))) {
       switch (call.name) {
@@ -205,15 +247,13 @@ const nodeSection = Effect.fn("nodeSection")(function* (node: Node) {
   const outputs = yield* portsTable(node.outputs, false);
   return `## ${node.name}\n\n\`${node.type}\`${node.trigger ? " (trigger)" : ""}${node.expensive ? " (expensive operation)" : ""}\n\n${escape(node.description)}${aliases(node)}\n\n**Inputs**\n\n${inputs}\n\n**Outputs**\n\n${outputs}\n\n[Implementation](${node.source})`;
 });
-const write = (path: string, content: string) =>
-  trySync(() => {
-    docsOutput(path, content);
-  });
-
 const generateNodeReference = Effect.fn("generateNodeReference")(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const checkout = yield* sdkSource();
+  const sources = yield* readNodeSources(checkout);
   const { categories, nodes } = yield* trySync(() =>
-    readNodeMetadata(checkout),
+    parseNodeMetadata(sources),
   );
   const categoryPages = categories
     .map((category) => ({
@@ -224,26 +264,23 @@ const generateNodeReference = Effect.fn("generateNodeReference")(function* () {
         .toSorted((a, b) => a.name.localeCompare(b.name, "en")),
     }))
     .filter((page) => page.items.length > 0);
-  const outputDir = resolve(
+  const outputDir = path.resolve(
     "content/docs/(main)/(automation)/scripting/node-reference",
   );
   // One page per category keeps each page short enough to scan. Remove pages
   // for categories that no longer exist before writing the new set.
-  if (!process.argv.includes("--check"))
-    yield* trySync(() => {
-      rmSync(outputDir, { recursive: true, force: true });
-    });
+  if (!checkOnly) yield* fs.remove(outputDir, { recursive: true, force: true });
   const generatedNote = `Generated from the [pinned SoulFire source](${sdkRepository}/tree/${sdkRevision}). Regenerate these pages with \`bun run generate-node-reference\`.`;
-  yield* write(
-    join(outputDir, "index.mdx"),
+  yield* docsOutput(
+    path.join(outputDir, "index.mdx"),
     `---\ntitle: Node reference\ndescription: Built-in node IDs, input defaults, output ports, and source links.\nicon: Workflow\n---\n\nThis snapshot contains ${nodes.length} built-in nodes in ${categoryPages.length} categories. Plugins can add other nodes. The connected server's palette is authoritative for its installed version.\n\nInput defaults are JSON values. An execution wire selects when an action runs. A data wire supplies a value. An optional bot input overrides the bot in execution context. Read [execution and data](/docs/scripting/execution-and-data) before wiring a graph.\n\nThe SDK and node reference use the [documented source baseline](/docs/sdk/compatibility). ${generatedNote}\n\n## Categories\n\n${categoryPages.map((page) => `- [${page.category.name}](/docs/scripting/node-reference/${page.slug}): ${page.items.length} ${page.items.length === 1 ? "node" : "nodes"}`).join("\n")}\n`,
   );
   for (const page of categoryPages) {
     const sections = yield* Effect.forEach(page.items, nodeSection, {
       concurrency: 1,
     });
-    yield* write(
-      join(outputDir, `${page.slug}.mdx`),
+    yield* docsOutput(
+      path.join(outputDir, `${page.slug}.mdx`),
       `---\ntitle: ${page.category.name}\ndescription: Inputs, outputs, and defaults of the ${page.items.length} built-in ${page.items.length === 1 ? "node" : "nodes"} in the ${page.category.name} category.\n---\n\n${generatedNote}\n\n${sections.join("\n\n")}\n`,
     );
   }
@@ -255,13 +292,13 @@ const generateNodeReference = Effect.fn("generateNodeReference")(function* () {
     ".ru": "Справочник узлов",
   };
   for (const [suffix, title] of EffectRecord.toEntries(folderTitles)) {
-    yield* write(
-      join(outputDir, `meta${suffix}.json`),
+    yield* docsOutput(
+      path.join(outputDir, `meta${suffix}.json`),
       `${yield* encodePrettyJson({ title, defaultOpen: false, pages: metaPages })}\n`,
     );
   }
-  yield* write(
-    resolve("public/docs/node-catalog.json"),
+  yield* docsOutput(
+    path.resolve("public/docs/node-catalog.json"),
     `${yield* encodePrettyJson({ revision: sdkRevision, categories, nodes })}\n`,
   );
   return yield* Console.log(

@@ -1,9 +1,6 @@
-import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { Config, Effect, Schema } from "effect";
+import { Config, Console, Effect, FileSystem, Path, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { printError, printLine } from "./lib/output";
+import { commandOutput } from "./lib/command";
 import { runMain } from "./lib/run-main";
 
 /**
@@ -14,7 +11,6 @@ import { runMain } from "./lib/run-main";
  * Set SOULFIRE_SDK_VERSION to choose a release. Without network access the
  * committed release stays in use.
  */
-const releaseFile = resolve("src/lib/sdk-release.json");
 const repository = "https://github.com/soulfiremc-com/SoulFire";
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
@@ -39,17 +35,12 @@ const decodeDistTags = Schema.decodeUnknownEffect(
 
 const fail = (message: string) => SyncSdkVersionError.make({ message });
 
-/** Keeps the message of a thrown error, which the fallback warning prints. */
-const toSyncError = (cause: unknown) =>
-  fail(cause instanceof Error ? cause.message : String(cause));
-
 const optionalEnv = (name: string) =>
   Config.String(name).pipe(Config.withDefault(""));
 
-const readCurrentRelease = Effect.try({
-  try: () => readFileSync(releaseFile, "utf8"),
-  catch: toSyncError,
-}).pipe(Effect.flatMap(Schema.decodeUnknownEffect(SdkReleaseJson)));
+const releaseFile = Path.Path.pipe(
+  Effect.map((path) => path.resolve("src/lib/sdk-release.json")),
+);
 
 /** Reads a text response with the same 15 second limit for each request. */
 const getText = Effect.fn("getText")(function* (url: string) {
@@ -75,15 +66,17 @@ const latestSdkVersion = Effect.fn("latestSdkVersion")(function* () {
 });
 
 const tagRevision = Effect.fn("tagRevision")(function* (version: string) {
-  const output = yield* Effect.try({
-    try: () =>
-      execFileSync(
-        "git",
-        ["ls-remote", "--tags", repository, `refs/tags/${version}`],
-        { encoding: "utf8", timeout: 30_000 },
-      ).trim(),
-    catch: toSyncError,
-  });
+  const output = yield* commandOutput("git", [
+    "ls-remote",
+    "--tags",
+    repository,
+    `refs/tags/${version}`,
+  ]).pipe(
+    Effect.timeoutOrElse({
+      duration: "30 seconds",
+      orElse: () => fail("git ls-remote timed out after 30 seconds"),
+    }),
+  );
   const revision = output.split(/\s+/u)[0];
   if (!revision || !/^[0-9a-f]{40}$/u.test(revision))
     return yield* fail(`SoulFire has no ${version} tag`);
@@ -117,7 +110,11 @@ const resolveRelease = Effect.fn("resolveRelease")(function* (
 });
 
 const syncSdkVersion = Effect.fn("syncSdkVersion")(function* () {
-  const current = yield* readCurrentRelease;
+  const fs = yield* FileSystem.FileSystem;
+  const file = yield* releaseFile;
+  const current = yield* fs
+    .readFileString(file)
+    .pipe(Effect.flatMap(Schema.decodeUnknownEffect(SdkReleaseJson)));
   const requestedVersion = yield* optionalEnv("SOULFIRE_SDK_VERSION");
   const ci = yield* optionalEnv("CI");
 
@@ -126,33 +123,21 @@ const syncSdkVersion = Effect.fn("syncSdkVersion")(function* () {
     const releaseJson = yield* Schema.encodeEffect(SdkReleaseJson)(release);
     const currentJson = yield* Schema.encodeEffect(SdkReleaseJson)(current);
     if (releaseJson === currentJson) {
-      yield* Effect.sync(() => {
-        printLine(`SoulFire SDK ${release.version} is current.`);
-      });
-      return;
+      return yield* Console.log(`SoulFire SDK ${release.version} is current.`);
     }
     const contents = yield* Schema.encodeEffect(SdkReleaseFile)(release);
-    yield* Effect.try({
-      try: () => {
-        writeFileSync(releaseFile, `${contents}\n`);
-      },
-      catch: toSyncError,
-    });
-    yield* Effect.sync(() => {
-      printLine(
-        `SoulFire SDK ${current.version} -> ${release.version} (${release.revision}).`,
-      );
-    });
+    yield* fs.writeFileString(file, `${contents}\n`);
+    return yield* Console.log(
+      `SoulFire SDK ${current.version} -> ${release.version} (${release.revision}).`,
+    );
   }).pipe(
     Effect.catch((error) =>
       ci || requestedVersion
         ? Effect.fail(error)
-        : Effect.sync(() => {
-            printError(
-              `Could not check the latest SoulFire SDK, keeping ${current.version}:`,
-              error.message,
-            );
-          }),
+        : Console.error(
+            `Could not check the latest SoulFire SDK, keeping ${current.version}:`,
+            error.message,
+          ),
     ),
   );
 });

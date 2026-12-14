@@ -1,12 +1,11 @@
 import { locales, localizePath, splitLocalePath } from "../src/lib/i18n.ts";
-import { createHash } from "node:crypto";
-import { mkdir, readdir, writeFile } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
-import { Schema, Effect } from "effect";
+import { Console, Effect, FileSystem, Layer, Path, Schema } from "effect";
+import { Digest } from "effect/crypto";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { fromCrossJSON, type SerovalNode, toJSONAsync } from "seroval";
 import { type Plugin, preview, type ViteBuilder } from "vite";
-import { printLine } from "./lib/output.ts";
+import { listFiles } from "./lib/files.ts";
+import { scriptLayer } from "./lib/run-main.ts";
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
 class StaticDocsError extends Schema.TaggedError<
@@ -33,26 +32,6 @@ export function docsFunctionId(options: {
 
 const fail = (message: string) =>
   StaticDocsError.make({ cause: new Error(message) });
-
-const listFiles: (
-  directory: string,
-) => Effect.Effect<string[], StaticDocsError> = Effect.fn("listFiles")(
-  function* (directory: string) {
-    const entries = yield* Effect.tryPromise({
-      try: () => readdir(directory, { withFileTypes: true }),
-      catch: (cause) => StaticDocsError.make({ cause }),
-    });
-    const files = yield* Effect.forEach(
-      entries,
-      (entry) => {
-        const path = join(directory, entry.name);
-        return entry.isDirectory() ? listFiles(path) : Effect.succeed([path]);
-      },
-      { concurrency: "unbounded" },
-    );
-    return files.flat();
-  },
-);
 
 const encodeJson = (value: unknown) =>
   Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(value).pipe(
@@ -145,23 +124,24 @@ const writeSnapshot = Effect.fn("writeSnapshot")(function* (
   const hash = (yield* encodeSlugs(data))
     .replaceAll(/[/\\?%*:|"<>]/gu, "-")
     .replaceAll(/\s+/gu, "_");
-  const key = yield* Effect.try({
-    try: () =>
-      createHash("sha1")
-        .update(`${docsMetadataFunctionId}__${hash}`)
-        .digest("hex"),
-    catch: (cause) => StaticDocsError.make({ cause }),
-  });
-  const destination = join(output, "__tsr/staticServerFnCache", `${key}.json`);
+  const digest = yield* Digest.Digest;
+  const key = yield* digest.digestHex(
+    Digest.sha1,
+    new TextEncoder().encode(`${docsMetadataFunctionId}__${hash}`),
+  );
+  const fs = yield* FileSystem.FileSystem;
+  const pathService = yield* Path.Path;
+  const destination = pathService.join(
+    output,
+    "__tsr/staticServerFnCache",
+    `${key}.json`,
+  );
   const serialized = yield* toSerovalJson(response);
   const json = yield* encodeJson(serialized);
-  return yield* Effect.tryPromise({
-    try: () =>
-      mkdir(dirname(destination), { recursive: true }).then(() =>
-        writeFile(destination, json),
-      ),
-    catch: (cause) => StaticDocsError.make({ cause }),
+  yield* fs.makeDirectory(pathService.dirname(destination), {
+    recursive: true,
   });
+  return yield* fs.writeFileString(destination, json);
 });
 
 const snapshotDocsMetadata = Effect.fn("snapshotDocsMetadata")(function* (
@@ -184,12 +164,15 @@ const snapshotDocsMetadata = Effect.fn("snapshotDocsMetadata")(function* (
       Effect.gen(function* () {
         const origin = server.resolvedUrls?.local[0];
         if (!origin) return yield* fail("Metadata preview URL is unavailable");
+        const pathService = yield* Path.Path;
         const files = yield* listFiles(output);
         // Fallback URLs are excluded from SEO, but client navigation still
         // needs a static metadata response for every supported locale.
         const paths = new Set(
           files
-            .map((file) => relative(output, file).replaceAll("\\", "/"))
+            .map((file) =>
+              pathService.relative(output, file).replaceAll("\\", "/"),
+            )
             .filter((file) => file.endsWith(".html"))
             .map((file) => splitLocalePath(`/${file.slice(0, -5)}`).path)
             .filter((path) => path === "/docs" || path.startsWith("/docs/")),
@@ -208,9 +191,9 @@ const snapshotDocsMetadata = Effect.fn("snapshotDocsMetadata")(function* (
           (page) => writeSnapshot(origin, output, page),
           { concurrency: 4 },
         );
-        return yield* Effect.sync(() => {
-          printLine(`[static-docs] Wrote ${pages.length} metadata snapshots`);
-        });
+        return yield* Console.log(
+          `[static-docs] Wrote ${pages.length} metadata snapshots`,
+        );
       }),
     (server) => Effect.promise(() => server.close()),
   );
@@ -229,7 +212,7 @@ export function staticDocsMetadata(): Plugin {
       handler: (builder) =>
         Effect.runPromise(
           snapshotDocsMetadata(builder).pipe(
-            Effect.provide(FetchHttpClient.layer),
+            Effect.provide(Layer.merge(FetchHttpClient.layer, scriptLayer)),
           ),
         ),
     },

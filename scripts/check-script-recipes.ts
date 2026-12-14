@@ -1,28 +1,28 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve, join } from "node:path";
-import { Console, Effect, Schema } from "effect";
+import { Console, Effect, FileSystem, Path, Schema } from "effect";
 import { NodeCatalog, validateRecipe } from "./lib/script-recipes";
 import { runMain } from "./lib/run-main";
-import { decodeJson, scriptError, trySync } from "./lib/script-error";
+import { decodeJson, scriptError } from "./lib/script-error";
 
 const decodeCatalog = Schema.decodeUnknownEffect(
   Schema.fromJsonString(NodeCatalog),
 );
 
 const checkScriptRecipes = Effect.fn("checkScriptRecipes")(function* () {
-  const catalog = yield* trySync(() =>
-    readFileSync(resolve("public/docs/node-catalog.json"), "utf8"),
-  ).pipe(Effect.flatMap(decodeCatalog));
-  const directory = resolve("public/docs/scripts");
-  const files = (yield* trySync(() => readdirSync(directory))).filter((file) =>
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const catalog = yield* fs
+    .readFileString(path.resolve("public/docs/node-catalog.json"))
+    .pipe(Effect.flatMap(decodeCatalog));
+  const directory = path.resolve("public/docs/scripts");
+  const files = (yield* fs.readDirectory(directory)).filter((file) =>
     file.endsWith(".soulfire-script.json"),
   );
   if (files.length === 0)
     return yield* scriptError("No downloadable script recipes found");
   for (const file of files) {
-    const recipe = yield* trySync(() =>
-      readFileSync(join(directory, file), "utf8"),
-    ).pipe(Effect.flatMap(decodeJson));
+    const recipe = yield* fs
+      .readFileString(path.join(directory, file))
+      .pipe(Effect.flatMap(decodeJson));
     yield* validateRecipe(recipe, catalog.nodes);
   }
   return yield* Console.log(

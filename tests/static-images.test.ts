@@ -1,3 +1,4 @@
+import { scriptLayer } from "../scripts/lib/run-main";
 import assert from "node:assert/strict";
 import {
   mkdtemp,
@@ -223,6 +224,7 @@ effectTest(
         assert.equal(transform(src, { width: 48 }), src);
       }
     }),
+  { layer: scriptLayer },
 );
 
 void test("render static placeholders and responsive URLs while preserving remote and opt-out sources", () => {

@@ -1,5 +1,17 @@
 /** Parse the literal factory-call DSL used by Java node metadata, not arbitrary Java. */
+import { Result, Schema } from "effect";
 import { itemAt } from "../../src/lib/item-at";
+
+const decodeJavaString = Schema.decodeUnknownResult(
+  Schema.fromJsonString(Schema.String),
+);
+const decodeJson = Schema.decodeUnknownResult(
+  Schema.fromJsonString(Schema.Unknown),
+);
+// The metadata parser reports its first problem by throwing.
+const parseJavaString = (source: string) =>
+  Result.getOrThrow(decodeJavaString(source));
+const parseJson = (source: string) => Result.getOrThrow(decodeJson(source));
 
 export type JavaCall = { name: string; args: string[] };
 
@@ -75,8 +87,7 @@ export function javaString(source: string | undefined): string {
   if (source === undefined || !/^"(?:[^"\\]|\\.)*"$/su.test(source)) {
     throw new Error(`Expected a literal Java string: ${source}`);
   }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the source is a Java string literal, which parses to a string
-  return JSON.parse(source) as string;
+  return parseJavaString(source);
 }
 
 export type NodePort = {
@@ -188,7 +199,7 @@ export function parsePort(
     description: javaString(args.at(-1)),
     required: /input$/iu.test(factory) && factory !== "multiInput",
     ...(factory === "inputWithDefault" && javaString(args[3]) !== ""
-      ? { defaultValue: JSON.parse(javaString(args[3])) as unknown }
+      ? { defaultValue: parseJson(javaString(args[3])) }
       : {}),
     ...(factory === "multiInput" ? { multiInput: true } : {}),
   };

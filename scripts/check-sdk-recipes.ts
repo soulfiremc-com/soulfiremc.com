@@ -1,80 +1,58 @@
-import { execFileSync } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { join, resolve, basename } from "node:path";
 import { tmpdir } from "node:os";
-import { Config, Console, Effect, Option } from "effect";
+import { Config, Console, Effect, FileSystem, Option, Path } from "effect";
 import { buildSdk, sdkSource, sdkRevision } from "./sdk-source";
 import { sdkCodeExamples } from "../src/lib/sdk-code-examples";
 import { replaceSdkReleaseTokens } from "../src/lib/sdk-release";
+import { runCommand } from "./lib/command";
 import { docTestBlocks } from "./lib/doc-tests";
 import { runMain } from "./lib/run-main";
 import { encodeJson, scriptError, trySync } from "./lib/script-error";
 
-const run = (command: string, args: readonly string[], cwd?: string) =>
-  trySync(() =>
-    execFileSync(command, args, {
-      ...(cwd === undefined ? {} : { cwd }),
-      stdio: "inherit",
-    }),
-  );
-
-const write = (path: string, content: string) =>
-  trySync(() => {
-    writeFileSync(path, content);
-  });
-
 /** Creates a recipe directory in the SDK checkout and removes it afterwards. */
-const recipeDirectory = (source: string) =>
-  Effect.acquireRelease(
-    trySync(() => mkdtempSync(join(source, "sdk/typescript/.docs-recipes-"))),
-    (directory) =>
-      Effect.sync(() => {
-        rmSync(directory, { recursive: true, force: true });
-      }),
-  );
+const recipeDirectory = Effect.fn("recipeDirectory")(function* (
+  source: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return yield* fs.makeTempDirectoryScoped({
+    directory: path.join(source, "sdk/typescript"),
+    prefix: ".docs-recipes-",
+  });
+});
 
 const checkSdkRecipes = Effect.fn("checkSdkRecipes")(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const source = yield* sdkSource();
-  yield* trySync(() => {
-    buildSdk(source);
+  yield* buildSdk(source);
+  yield* runCommand("bun", ["run", "build"], {
+    cwd: path.join(source, "sdk/beat-game"),
   });
-  yield* run("bun", ["run", "build"], join(source, "sdk/beat-game"));
   const directory = yield* recipeDirectory(source);
   const typescriptFiles: string[] = [];
   const pythonFiles: string[] = [];
-  const documents = (yield* trySync(() =>
-    readdirSync(resolve("content/docs/(main)/(automation)/sdk"), {
-      recursive: true,
-    }),
-  )).filter(
-    (file): file is string => typeof file === "string" && file.endsWith(".mdx"),
-  );
+  const documents = (yield* fs.readDirectory(
+    path.resolve("content/docs/(main)/(automation)/sdk"),
+    { recursive: true },
+  )).filter((file) => file.endsWith(".mdx"));
 
-  const homepageTypescript = join(directory, "homepage.ts");
-  const homepagePython = join(directory, "homepage.py");
-  yield* write(homepageTypescript, sdkCodeExamples.typescript);
-  yield* write(homepagePython, sdkCodeExamples.python);
+  const homepageTypescript = path.join(directory, "homepage.ts");
+  const homepagePython = path.join(directory, "homepage.py");
+  yield* fs.writeFileString(homepageTypescript, sdkCodeExamples.typescript);
+  yield* fs.writeFileString(homepagePython, sdkCodeExamples.python);
   typescriptFiles.push(homepageTypescript);
   pythonFiles.push(homepagePython);
   for (const document of documents) {
-    const path = resolve("content/docs/(main)/(automation)/sdk", document);
-    const blocks = yield* trySync(() =>
-      docTestBlocks(readFileSync(path, "utf8")),
-    );
+    const file = path.resolve("content/docs/(main)/(automation)/sdk", document);
+    const mdx = yield* fs.readFileString(file);
+    const blocks = yield* trySync(() => docTestBlocks(mdx));
     if (
       document.startsWith("recipes/") &&
       document !== "recipes/index.mdx" &&
       blocks.length !== 2
     )
       return yield* scriptError(
-        `Recipe must contain two complete doc-test programs: ${path}`,
+        `Recipe must contain two complete doc-test programs: ${file}`,
       );
     for (const block of blocks) {
       const filename = /title="([^"]+)"/u.exec(block.meta)?.[1];
@@ -83,19 +61,19 @@ const checkSdkRecipes = Effect.fn("checkSdkRecipes")(function* () {
         !["ts", "python"].includes(block.lang ?? "") ||
         !/^[\w.-]+\.(ts|py)$/u.test(filename)
       )
-        return yield* scriptError(`Invalid doc-test block: ${path}`);
-      const output = join(
+        return yield* scriptError(`Invalid doc-test block: ${file}`);
+      const output = path.join(
         directory,
         `${typescriptFiles.length + pythonFiles.length}-${filename}`,
       );
-      yield* write(output, replaceSdkReleaseTokens(block.value));
+      yield* fs.writeFileString(output, replaceSdkReleaseTokens(block.value));
       if (block.lang === "ts") typescriptFiles.push(output);
       else pythonFiles.push(output);
     }
   }
   if (typescriptFiles.length === 0 || pythonFiles.length === 0)
     return yield* scriptError("No SDK examples found");
-  yield* run("bunx", [
+  yield* runCommand("bunx", [
     "tsc",
     "--ignoreConfig",
     "--noEmit",
@@ -111,32 +89,35 @@ const checkSdkRecipes = Effect.fn("checkSdkRecipes")(function* () {
     "node",
     ...typescriptFiles,
   ]);
-  const environment = join(tmpdir(), `soulfire-docs-python-${sdkRevision}`);
+  const environment = path.join(
+    tmpdir(),
+    `soulfire-docs-python-${sdkRevision}`,
+  );
   const configuredPython = yield* Config.option(
     Config.String("SOULFIRE_DOCS_PYTHON"),
   );
   const python = Option.getOrElse(configuredPython, () =>
-    join(environment, "bin/python"),
+    path.join(environment, "bin/python"),
   );
-  if (Option.isNone(configuredPython) && !existsSync(python))
-    yield* run("python3.14", ["-m", "venv", environment]);
-  yield* run(python, [
+  if (Option.isNone(configuredPython) && !(yield* fs.exists(python)))
+    yield* runCommand("python3.14", ["-m", "venv", environment]);
+  yield* runCommand(python, [
     "-m",
     "pip",
     "install",
     "--quiet",
     "-e",
-    join(source, "sdk/python"),
+    path.join(source, "sdk/python"),
     "pyright==1.1.411",
   ]);
-  const config = join(directory, "pyrightconfig.json");
+  const config = path.join(directory, "pyrightconfig.json");
   const pyrightConfig = yield* encodeJson({
-    include: pythonFiles.map((file) => basename(file)),
+    include: pythonFiles.map((file) => path.basename(file)),
     pythonVersion: "3.14",
     typeCheckingMode: "strict",
   });
-  yield* write(config, pyrightConfig);
-  yield* run(python, [
+  yield* fs.writeFileString(config, pyrightConfig);
+  yield* runCommand(python, [
     "-m",
     "pyright",
     "--pythonpath",
@@ -144,7 +125,7 @@ const checkSdkRecipes = Effect.fn("checkSdkRecipes")(function* () {
     "--project",
     config,
   ]);
-  yield* run(python, ["-m", "py_compile", ...pythonFiles]);
+  yield* runCommand(python, ["-m", "py_compile", ...pythonFiles]);
   return yield* Console.log(
     `Typechecked ${typescriptFiles.length} TypeScript and ${pythonFiles.length} Python programs from ${documents.length} SDK pages and the homepage.`,
   );
