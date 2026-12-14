@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { DateTime, Effect, Schema } from "effect";
-import { auth } from "@/lib/auth";
+import { AuthApi } from "@/lib/auth-api";
 import { hasAdminRole } from "@/lib/auth/roles";
 import { SHOPS } from "@/lib/accounts-data";
 import { getOutboundClickDailyCounts } from "@/lib/outbound-click-count";
@@ -54,14 +54,14 @@ const reportInputSchema = Schema.Struct({
 // The check reads the session from the database, so a removed role takes
 // effect at once instead of after the cookie cache expires.
 function readIsAdmin(request: Request) {
-  return Effect.tryPromise({
-    try: () =>
-      auth.api.getSession({
-        headers: request.headers,
-        query: { disableCookieCache: true },
-      }),
-    catch: (cause) => OutboundClickSessionError.make({ cause }),
-  }).pipe(Effect.map((session) => hasAdminRole(session?.user.role)));
+  return Effect.flatMap(AuthApi, (auth) =>
+    auth.getSession({ headers: request.headers, disableCookieCache: true }),
+  ).pipe(
+    Effect.mapBoth({
+      onFailure: (cause) => OutboundClickSessionError.make({ cause }),
+      onSuccess: (session) => hasAdminRole(session?.user.role),
+    }),
+  );
 }
 
 const getReport = Effect.fn("OutboundClicks.adminReport")(function* (

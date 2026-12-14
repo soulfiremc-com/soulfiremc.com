@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHost } from "@tanstack/react-start/server";
-import { DateTime, Effect, Schema } from "effect";
+import { type Context, DateTime, Effect, Schema } from "effect";
 import { HttpClient } from "effect/http";
 import { getShopBySlug } from "@/lib/accounts-data";
 import { getProviderBySlug } from "@/lib/proxies-data";
 import type { ItemType } from "@/lib/review-core";
-import { auth } from "@/lib/auth";
+import { AuthApi } from "@/lib/auth-api";
 import { reviewStore } from "@/lib/review-store";
 import { serverEffect } from "@/lib/server-effect";
 import {
@@ -109,15 +109,15 @@ function isReviewableItem(itemType: ItemType, itemSlug: string) {
   }
 }
 
-function readSessionUser(request: Request, disableCookieCache: boolean) {
-  return Effect.tryPromise({
-    try: () =>
-      auth.api.getSession({
-        headers: request.headers,
-        query: { disableCookieCache },
-      }),
-    catch: (cause) => ReviewSessionError.make({ operation: "session", cause }),
-  }).pipe(
+function readSessionUser(
+  auth: Context.Service.Shape<typeof AuthApi>,
+  request: Request,
+  disableCookieCache: boolean,
+) {
+  return auth.getSession({ headers: request.headers, disableCookieCache }).pipe(
+    Effect.mapError((cause) =>
+      ReviewSessionError.make({ operation: "session", cause }),
+    ),
     Effect.uninterruptible,
     Effect.map((session) =>
       session
@@ -143,12 +143,14 @@ function reviewWorkflow<A, E>(
   >,
   request: Request,
 ) {
-  return program.pipe(
-    Effect.provideService(ReviewStore, reviewStore),
-    Effect.provideService(ReviewSession, {
-      currentUser: readSessionUser(request, false),
-      freshUser: readSessionUser(request, true),
-    }),
+  return Effect.flatMap(AuthApi, (auth) =>
+    program.pipe(
+      Effect.provideService(ReviewStore, reviewStore),
+      Effect.provideService(ReviewSession, {
+        currentUser: readSessionUser(auth, request, false),
+        freshUser: readSessionUser(auth, request, true),
+      }),
+    ),
   );
 }
 

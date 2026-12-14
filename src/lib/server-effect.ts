@@ -1,25 +1,34 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { Effect } from "effect";
 import type { HttpClient } from "effect/http";
+import { auth } from "@/lib/auth";
+import { AuthApi, makeAuthApi } from "@/lib/auth-api";
 import { Database, database } from "@/lib/database";
 import { type RouteControl, runWebsiteEffect } from "@/lib/effect-runtime";
+
+const authApi = makeAuthApi({
+  getSession: (input) => auth.api.getSession(input),
+});
 
 /** Typed failures become public errors; route controls are rethrown as they are. */
 type ServerFailure = Error | RouteControl;
 
 /** The services that server functions and server routes can use. */
-export type ServerServices = HttpClient.HttpClient | Database;
+export type ServerServices = HttpClient.HttpClient | Database | AuthApi;
 
 /**
- * Runs a server-side program with the request's database. Failures become the
- * same public errors as `runWebsiteEffect`.
+ * Runs a server-side program with the request's database and Better Auth.
+ * Failures become the same public errors as `runWebsiteEffect`.
  */
 export function runServerEffect<A, E>(
   program: Effect.Effect<A, E, ServerServices>,
   signal?: AbortSignal,
 ) {
   return runWebsiteEffect(
-    program.pipe(Effect.provideService(Database, database)),
+    program.pipe(
+      Effect.provideService(Database, database),
+      Effect.provideService(AuthApi, authApi),
+    ),
     signal,
   );
 }
