@@ -91,21 +91,22 @@ export function generateStaticImages({
           const animated = (info.pages ?? 1) > 1;
           const opaque =
             !animated &&
-            (yield* operation(
-              `inspect transparency: ${source}`,
-              async () => (await sharp(bytes).stats()).isOpaque,
-            ));
+            (yield* operation(`inspect transparency: ${source}`, () =>
+              sharp(bytes).stats(),
+            )).isOpaque;
           if (opaque) {
-            metadata.background = yield* operation(
-              `generate placeholder: ${source}`,
-              async () => {
-                const { data, info: pixels } = await sharp(bytes)
-                  .rotate()
-                  .resize(32, 32, { fit: "inside", withoutEnlargement: true })
-                  .ensureAlpha()
-                  .raw()
-                  .toBuffer({ resolveWithObject: true });
-                return blurhashToDataUri(
+            const placeholder = `generate placeholder: ${source}`;
+            const { data, info: pixels } = yield* operation(placeholder, () =>
+              sharp(bytes)
+                .rotate()
+                .resize(32, 32, { fit: "inside", withoutEnlargement: true })
+                .ensureAlpha()
+                .raw()
+                .toBuffer({ resolveWithObject: true }),
+            );
+            metadata.background = yield* Effect.try({
+              try: () =>
+                blurhashToDataUri(
                   encode(
                     new Uint8ClampedArray(data),
                     pixels.width,
@@ -113,9 +114,10 @@ export function generateStaticImages({
                     4,
                     3,
                   ),
-                );
-              },
-            );
+                ),
+              catch: (cause) =>
+                StaticImageError.make({ operation: placeholder, cause }),
+            });
           }
           const hash = createHash("sha256")
             .update(bytes)
@@ -208,8 +210,12 @@ const exists = (file: string) =>
 const removeFile = (file: string) =>
   operation("remove stale image", () => rm(file));
 const listFiles = (directory: string) =>
-  operation("list images", async () =>
-    (await readdir(directory, { recursive: true, withFileTypes: true }))
-      .filter((entry) => entry.isFile())
-      .map((entry) => join(entry.parentPath, entry.name)),
+  operation("list images", () =>
+    readdir(directory, { recursive: true, withFileTypes: true }),
+  ).pipe(
+    Effect.map((entries) =>
+      entries
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name)),
+    ),
   );

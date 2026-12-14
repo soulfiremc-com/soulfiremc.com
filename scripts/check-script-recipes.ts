@@ -1,21 +1,33 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve, join } from "node:path";
-import { validateRecipe, type CatalogNode } from "./lib/script-recipes";
-import { printLine } from "./lib/output";
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- public/docs/node-catalog.json is generated from the server and has this shape
-const catalog = JSON.parse(
-  readFileSync(resolve("public/docs/node-catalog.json"), "utf8"),
-) as { nodes: CatalogNode[] };
-const directory = resolve("public/docs/scripts");
-const files = readdirSync(directory).filter((file) =>
-  file.endsWith(".soulfire-script.json"),
+import { Console, Effect, Schema } from "effect";
+import { NodeCatalog, validateRecipe } from "./lib/script-recipes";
+import { runMain } from "./lib/run-main";
+import { decodeJson, scriptError, trySync } from "./lib/script-error";
+
+const decodeCatalog = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(NodeCatalog),
 );
-if (files.length === 0) throw new Error("No downloadable script recipes found");
-for (const file of files)
-  validateRecipe(
-    JSON.parse(readFileSync(join(directory, file), "utf8")),
-    catalog.nodes,
+
+const checkScriptRecipes = Effect.fn("checkScriptRecipes")(function* () {
+  const catalog = yield* trySync(() =>
+    readFileSync(resolve("public/docs/node-catalog.json"), "utf8"),
+  ).pipe(Effect.flatMap(decodeCatalog));
+  const directory = resolve("public/docs/scripts");
+  const files = (yield* trySync(() => readdirSync(directory))).filter((file) =>
+    file.endsWith(".soulfire-script.json"),
   );
-printLine(
-  `Validated ${files.length} paused, importable graphs against the node catalog.`,
-);
+  if (files.length === 0)
+    return yield* scriptError("No downloadable script recipes found");
+  for (const file of files) {
+    const recipe = yield* trySync(() =>
+      readFileSync(join(directory, file), "utf8"),
+    ).pipe(Effect.flatMap(decodeJson));
+    yield* validateRecipe(recipe, catalog.nodes);
+  }
+  return yield* Console.log(
+    `Validated ${files.length} paused, importable graphs against the node catalog.`,
+  );
+});
+
+runMain(checkScriptRecipes());

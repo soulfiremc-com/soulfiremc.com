@@ -2,7 +2,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { Config, Effect } from "effect";
 import { sdkRelease } from "../src/lib/sdk-release";
+import { scriptError, trySync } from "./lib/script-error";
 
 export const sdkRepository = "https://github.com/soulfiremc-com/SoulFire";
 export const sdkRevision = sdkRelease.revision;
@@ -89,24 +91,28 @@ export function cachedCheckout(
  * selects your own checkout, which must already be at that revision. Without
  * it, the source is cached in the system temporary directory.
  */
-export function sdkSource() {
-  const configured = process.env["SOULFIRE_SDK_SOURCE"];
-  if (configured === undefined || configured === "")
-    return cachedCheckout(
-      join(tmpdir(), "soulfire-docs-sdk", sdkRevision),
-      sdkRepository,
-      sdkRevision,
+export const sdkSource = Effect.fn("sdkSource")(function* () {
+  const configured = yield* Config.String("SOULFIRE_SDK_SOURCE").pipe(
+    Config.withDefault(""),
+  );
+  if (configured === "")
+    return yield* trySync(() =>
+      cachedCheckout(
+        join(tmpdir(), "soulfire-docs-sdk", sdkRevision),
+        sdkRepository,
+        sdkRevision,
+      ),
     );
   const directory = resolve(configured);
-  const problem = checkoutProblem(directory, sdkRevision, {
-    requireClean: false,
-  });
+  const problem = yield* trySync(() =>
+    checkoutProblem(directory, sdkRevision, { requireClean: false }),
+  );
   if (problem !== undefined)
-    throw new Error(
+    return yield* scriptError(
       `SOULFIRE_SDK_SOURCE (${directory}) cannot be used: ${problem}.`,
     );
   return directory;
-}
+});
 
 export function buildSdk(directory: string) {
   execFileSync("bun", ["install", "--frozen-lockfile"], {

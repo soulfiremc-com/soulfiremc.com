@@ -64,10 +64,7 @@ const readText = (filePath: string) =>
 const readDocsMeta = (filePath: string) =>
   readText(filePath).pipe(
     Effect.flatMap((text) =>
-      Effect.try({
-        try: () => decodeDocsMeta(text),
-        catch: toValidateLinksError,
-      }),
+      decodeDocsMeta(text).pipe(Effect.mapError(toValidateLinksError)),
     ),
   );
 

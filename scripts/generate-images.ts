@@ -1,13 +1,16 @@
-import { Effect } from "effect";
+import { Console, Effect } from "effect";
 import { generateStaticImages } from "./lib/static-images";
-import { printLine } from "./lib/output";
+import { runMain } from "./lib/run-main";
 
-const result = await Effect.runPromise(
+runMain(
   generateStaticImages({
     publicDirectory: new URL("../public/", import.meta.url),
     metadataFile: new URL("../src/lib/image-metadata.json", import.meta.url),
-  }),
-);
-printLine(
-  `Generated ${result.variants} static image variants for ${result.images} images.`,
+  }).pipe(
+    Effect.flatMap((result) =>
+      Console.log(
+        `Generated ${result.variants} static image variants for ${result.images} images.`,
+      ),
+    ),
+  ),
 );

@@ -1,16 +1,12 @@
-import { Effect } from "effect";
+import { Config, Console, Effect } from "effect";
 import { FetchHttpClient, HttpBody, HttpClient } from "effect/http";
-import { printError, printLine } from "./lib/output";
-
-const DISCORD_BOT_TOKEN = process.env["DISCORD_BOT_TOKEN"];
-const DISCORD_CLIENT_ID = process.env["DISCORD_CLIENT_ID"];
-
-if (!DISCORD_BOT_TOKEN || !DISCORD_CLIENT_ID) {
-  printError(
-    "Error: DISCORD_BOT_TOKEN and DISCORD_CLIENT_ID environment variables are required",
-  );
-  process.exit(1);
-}
+import { runMain } from "./lib/run-main";
+import {
+  decodeJson,
+  encodeJson,
+  encodePrettyJson,
+  scriptError,
+} from "./lib/script-error";
 
 const metadata = [
   {
@@ -33,39 +29,41 @@ const metadata = [
   },
 ];
 
-async function main() {
-  const { status, body } = await Effect.runPromise(
-    HttpClient.put(
-      `https://discord.com/api/v10/applications/${DISCORD_CLIENT_ID}/role-connections/metadata`,
+const optionalEnv = (name: string) =>
+  Config.String(name).pipe(Config.withDefault(""));
+
+const registerDiscordMetadata = Effect.fn("registerDiscordMetadata")(
+  function* () {
+    const botToken = yield* optionalEnv("DISCORD_BOT_TOKEN");
+    const clientId = yield* optionalEnv("DISCORD_CLIENT_ID");
+    if (!botToken || !clientId) {
+      return yield* scriptError(
+        "DISCORD_BOT_TOKEN and DISCORD_CLIENT_ID environment variables are required",
+      );
+    }
+
+    const requestBody = yield* encodeJson(metadata);
+    const response = yield* HttpClient.put(
+      `https://discord.com/api/v10/applications/${clientId}/role-connections/metadata`,
       {
-        headers: { Authorization: `Bot ${DISCORD_BOT_TOKEN}` },
-        body: HttpBody.text(JSON.stringify(metadata), "application/json"),
+        headers: { Authorization: `Bot ${botToken}` },
+        body: HttpBody.text(requestBody, "application/json"),
       },
-    ).pipe(
-      Effect.flatMap((response) =>
-        Effect.map(response.text, (text) => ({
-          status: response.status,
-          body: text,
-        })),
-      ),
-      Effect.provide(FetchHttpClient.layer),
-    ),
-  );
+    );
+    const body = yield* response.text;
 
-  if (status < 200 || status >= 300) {
-    printError(`Failed to register metadata: ${status} ${body}`);
-    process.exit(1);
-  }
+    if (response.status < 200 || response.status >= 300) {
+      return yield* scriptError(
+        `Failed to register metadata: ${response.status} ${body}`,
+      );
+    }
 
-  printLine(
-    "Metadata registered successfully:",
-    JSON.stringify(JSON.parse(body), null, 2),
-  );
-}
+    const registered = yield* decodeJson(body).pipe(
+      Effect.flatMap(encodePrettyJson),
+    );
+    return yield* Console.log("Metadata registered successfully:", registered);
+  },
+);
 
-try {
-  await main();
-} catch (error) {
-  printError(error);
-  process.exitCode = 1;
-}
+// oxlint-disable-next-line effecttsgo/strict-effect-provide -- The script entry point provides its HTTP client once.
+runMain(registerDiscordMetadata().pipe(Effect.provide(FetchHttpClient.layer)));

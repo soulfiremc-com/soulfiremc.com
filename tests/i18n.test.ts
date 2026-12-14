@@ -1,4 +1,4 @@
-import { Record as EffectRecord } from "effect";
+import { Effect, Record as EffectRecord } from "effect";
 import { getRenderedPageSitemap } from "../src/lib/sitemap";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -116,7 +116,7 @@ function docsSource() {
         files.push({
           type: "meta",
           path: relative(root, path),
-          data: decodeDocsMeta(readFileSync(path, "utf8")),
+          data: Effect.runSync(decodeDocsMeta(readFileSync(path, "utf8"))),
         });
     }
   }

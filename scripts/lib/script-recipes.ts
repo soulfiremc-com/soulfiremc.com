@@ -1,12 +1,32 @@
-import { Schema, Record as EffectRecord } from "effect";
-import type { NodePort } from "./java-metadata";
+import { Effect, Schema, Record as EffectRecord } from "effect";
 
-export type CatalogNode = {
-  type: string;
-  trigger: boolean;
-  inputs: NodePort[];
-  outputs: NodePort[];
-};
+const NodePort = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  type: Schema.String,
+  description: Schema.String,
+  required: Schema.Boolean,
+  defaultValue: Schema.optionalKey(Schema.Unknown),
+  multiInput: Schema.optionalKey(Schema.Boolean),
+});
+const CatalogNodeSchema = Schema.Struct({
+  type: Schema.String,
+  trigger: Schema.Boolean,
+  inputs: Schema.Array(NodePort),
+  outputs: Schema.Array(NodePort),
+});
+export type CatalogNode = typeof CatalogNodeSchema.Type;
+
+/** The parts of `public/docs/node-catalog.json` that recipes are checked against. */
+export const NodeCatalog = Schema.Struct({
+  nodes: Schema.Array(CatalogNodeSchema),
+});
+
+// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
+export class RecipeError extends Schema.TaggedError<
+  RecipeError,
+  { readonly brand: unique symbol }
+>()("RecipeError", { message: Schema.String }) {}
 export const recipeSchema = Schema.Struct({
   version: Schema.Literal(1),
   name: Schema.String.check(Schema.isMinLength(1)),
@@ -32,9 +52,30 @@ export const recipeSchema = Schema.Struct({
   }).pipe(Schema.Array, Schema.mutable),
 });
 
+type Recipe = typeof recipeSchema.Type;
+
 /** Validate the structural contract of small, acyclic documentation recipes. */
-export function validateRecipe(value: unknown, catalog: CatalogNode[]) {
-  const recipe = Schema.decodeUnknownSync(recipeSchema)(value);
+export const validateRecipe = Effect.fn("validateRecipe")(function* (
+  value: unknown,
+  catalog: readonly CatalogNode[],
+) {
+  const recipe = yield* Schema.decodeUnknownEffect(recipeSchema)(value).pipe(
+    Effect.mapError((error) => RecipeError.make({ message: error.message })),
+  );
+  yield* Effect.try({
+    try: () => {
+      checkGraph(recipe, catalog);
+    },
+    catch: (cause) =>
+      RecipeError.make({
+        message: cause instanceof Error ? cause.message : String(cause),
+      }),
+  });
+  return recipe;
+});
+
+/** Throws on the first broken graph rule. validateRecipe turns it into a RecipeError. */
+function checkGraph(recipe: Recipe, catalog: readonly CatalogNode[]) {
   const nodes = new Map(recipe.nodes.map((node) => [node.id, node]));
   if (nodes.size !== recipe.nodes.length) throw new Error("Duplicate node ID");
   if (new Set(recipe.edges.map((edge) => edge.id)).size !== recipe.edges.length)
@@ -117,5 +158,4 @@ export function validateRecipe(value: unknown, catalog: CatalogNode[]) {
   for (const node of recipe.nodes) {
     visit(node.id);
   }
-  return recipe;
 }

@@ -17,6 +17,6 @@ const DocsMeta = Schema.Struct({
 /**
  * Parses the text of a fumadocs `meta.json` file.
  */
-export const decodeDocsMeta = Schema.decodeUnknownSync(
+export const decodeDocsMeta = Schema.decodeUnknownEffect(
   Schema.fromJsonString(DocsMeta),
 );
