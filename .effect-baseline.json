@@ -6,6 +6,5 @@
   "src/lib/effect-runtime.ts#runtime-execution": 1,
   "src/lib/integrations/posthog.ts#global-timers": 1,
   "src/lib/react-error-reporting.ts#global-console": 1,
-  "src/routes/{-$lang}/get-accounts/index.tsx#global-timers": 1,
   "src/server.ts#async-function": 1
 }

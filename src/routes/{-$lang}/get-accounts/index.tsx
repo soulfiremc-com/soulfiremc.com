@@ -10,14 +10,9 @@ import { TranslatedMessage } from "@/components/translated-message";
 import { ProviderFaq } from "@/components/provider-faq";
 import { ListYourShopCredenza } from "@/components/list-your-shop-credenza";
 import { createProviderFaqJsonLd } from "@/lib/provider-faq-data";
-import {
-  Clock,
-  DateTime,
-  Effect,
-  Number as EffectNumber,
-  Result,
-  Schema,
-} from "effect";
+import { useAtomValue } from "@effect/atom-react";
+import { Clock, Effect, Number as EffectNumber, Result, Schema } from "effect";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { usePartnerListViewed } from "@/hooks/use-partner-list-viewed";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
@@ -45,7 +40,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { CouponCode, LinkDiscountNotice } from "@/components/coupon-code";
 import { Image } from "@/components/image";
@@ -97,6 +91,7 @@ import {
   type ReviewSummary,
   type ReviewSummaryStatus,
 } from "@/lib/review-core";
+import { makePromotionTimeAtom } from "@/lib/promotion-time";
 import { reviewsQueryOptions } from "@/lib/reviews-query";
 import { getCanonicalLinks, getPageMeta } from "@/lib/seo";
 import { partnerLinkProps } from "@/lib/outbound-links";
@@ -472,41 +467,25 @@ const promotionDeadlines = PROVIDERS.flatMap(({ promotedUntil }) =>
 
 const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
 
-function getPromotionTime() {
-  const now = DateTime.toEpochMillis(DateTime.nowUnsafe());
-  return promotionDeadlines.findLast((deadline) => deadline <= now) ?? 0;
-}
+/** The latest promotion deadline that has passed. */
+const promotionTimeAtom = makePromotionTimeAtom(promotionDeadlines);
 
-function subscribeToPromotionTime(onChange: () => void) {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  const schedule = () => {
-    const now = DateTime.toEpochMillis(DateTime.nowUnsafe());
-    const nextDeadline = promotionDeadlines.find((deadline) => deadline > now);
-    if (nextDeadline === undefined) return;
-    // A timer cannot represent delays longer than a signed 32-bit integer.
-    timeout = globalThis.setTimeout(
-      () => {
-        onChange();
-        schedule();
-      },
-      Math.min(nextDeadline - now, 2_147_483_647),
-    );
-  };
-  schedule();
-  return () => {
-    globalThis.clearTimeout(timeout);
-  };
-}
+/** Stands in for the promotion time until hydration, so no timer runs on the server. */
+const promotionTimeBeforeHydrationAtom = Atom.make(
+  AsyncResult.initial<number>(),
+);
 
 function MainContent() {
   const t = useT();
   const { renderedAt } = Route.useLoaderData();
   const hydrated = useHydrated();
-  const now = useSyncExternalStore(
-    subscribeToPromotionTime,
-    getPromotionTime,
-    () => renderedAt,
+  const promotionTime = useAtomValue(
+    hydrated ? promotionTimeAtom : promotionTimeBeforeHydrationAtom,
   );
+  // The prerendered markup and the hydration render use the render time.
+  const now = hydrated
+    ? AsyncResult.getOrElse(promotionTime, () => renderedAt)
+    : renderedAt;
   const providers = PROVIDERS;
   const slugs = useMemo(() => [...new Set(PROVIDERS.map((p) => p.slug))], []);
   const { summaries, summaryStatus } = useReviews("account", slugs);
