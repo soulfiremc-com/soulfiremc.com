@@ -123,7 +123,10 @@ function make<RS, ES>(services: Services<RS, ES>) {
     return register(services, test.each([...cases]));
   }
   return Object.assign(register<RS, ES, []>(services, test), {
-    only: register<RS, ES, []>(services, test.only),
+    // Bun throws when `test.only` is read in CI, so read it only when a test uses `.only`.
+    only: register<RS, ES, []>(services, (name, fn, timeout) => {
+      test.only(name, fn, timeout);
+    }),
     skip: register<RS, ES, []>(services, test.skip),
     /** Registers one test for each case, with names formatted like `test.each`. */
     each,

@@ -32,7 +32,7 @@ class Boom extends Schema.TaggedError<
   message: Schema.String,
 }) {}
 
-// The fixture tests pass in a normal run. The last test runs this file again with
+// The fixture tests pass in a normal run. The second-to-last test runs this file again with
 // EFFECT_TEST_FIXTURE=true, where they fail, and checks how Bun reports them.
 const fixture = Config.Boolean("EFFECT_TEST_FIXTURE").pipe(
   Config.withDefault(false),
@@ -237,17 +237,32 @@ effectDescribe("fixture block", database, (it) => {
   it("fixture uses the layer", () => Effect.void);
 });
 
-test("names each case and fails the tests of a layer that cannot build", () => {
+// Runs the fixture tests of this file in a child `bun test` with extra environment variables.
+function runFixtures(env: Readonly<Record<string, string>>) {
   const child = spawnSync(
     process.execPath,
     ["test", import.meta.filename, "--test-name-pattern", "fixture"],
-    { encoding: "utf8", env: { ...process.env, EFFECT_TEST_FIXTURE: "true" } },
+    {
+      encoding: "utf8",
+      env: { ...process.env, EFFECT_TEST_FIXTURE: "false", ...env },
+    },
   );
-  const report = `${child.stdout}${child.stderr}`;
-  expect(child.status).toBe(1);
+  return { status: child.status, report: `${child.stdout}${child.stderr}` };
+}
+
+test("names each case and fails the tests of a layer that cannot build", () => {
+  const { status, report } = runFixtures({ EFFECT_TEST_FIXTURE: "true" });
+  expect(status).toBe(1);
   expect(report).toContain("(fail) fixture case survival");
   expect(report).toContain("(fail) fixture case creative");
   expect(report).toContain("(fail) fixture block > fixture uses the layer");
   expect(report).toContain("error: the database is offline");
   expect(report).toContain("3 fail");
+});
+
+// Bun throws when a module reads `test.only` while CI=true, which GitHub Actions sets.
+test("loads in CI", () => {
+  const { status, report } = runFixtures({ CI: "true" });
+  expect(report).toContain("3 pass");
+  expect(status).toBe(0);
 });
