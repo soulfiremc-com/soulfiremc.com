@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { Effect, Record as EffectRecord } from "effect";
 import { Miniflare } from "miniflare";
+import { Database, database as requestDatabase } from "@/lib/database";
 import { runWithD1Database } from "@/lib/db";
 import {
   getOutboundClickDailyCounts,
@@ -261,7 +262,7 @@ void test("D1 keeps one daily total per partner and placement", async () => {
           ]);
           const futureTotals = yield* getOutboundClickDailyCounts("9999-01-01");
           assert.deepEqual(futureTotals, []);
-        }),
+        }).pipe(Effect.provideService(Database, requestDatabase)),
       ),
     );
 

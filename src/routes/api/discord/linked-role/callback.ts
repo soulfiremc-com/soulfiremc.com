@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { deleteCookie, getCookie } from "@tanstack/react-start/server";
 import { and, eq } from "drizzle-orm";
-import { DateTime, Schema, Effect } from "effect";
-import { db } from "@/lib/db";
+import { DateTime, Effect } from "effect";
+import { query } from "@/lib/database";
 import { account, user } from "@/lib/db/auth-schema";
 import {
   checkLinkedRoleCallback,
@@ -16,13 +16,7 @@ import {
   getDiscordUserEffect,
   pushLinkedRoleMetadataEffect,
 } from "@/lib/discord";
-import { runWebsiteEffect } from "@/lib/effect-runtime";
-
-// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
-class DiscordAccountLookupError extends Schema.TaggedError<
-  DiscordAccountLookupError,
-  { readonly brand: unique symbol }
->()("DiscordAccountLookupError", { cause: Schema.Unknown }) {}
+import { runServerEffect } from "@/lib/server-effect";
 
 export const Route = createFileRoute("/api/discord/linked-role/callback")({
   server: {
@@ -44,7 +38,7 @@ export const Route = createFileRoute("/api/discord/linked-role/callback")({
         if ("status" in check) return showResult(check.status);
         const { code } = check;
 
-        return runWebsiteEffect(
+        return runServerEffect(
           Effect.gen(function* () {
             const tokens = yield* exchangeDiscordCodeEffect(
               code,
@@ -54,8 +48,9 @@ export const Route = createFileRoute("/api/discord/linked-role/callback")({
               tokens.access_token,
             );
 
-            const sfAccount = yield* Effect.tryPromise({
-              try: () =>
+            const sfAccount = yield* query(
+              "DiscordLinkedRole.findAccount",
+              (db) =>
                 db
                   .select({
                     userId: account.userId,
@@ -72,8 +67,7 @@ export const Route = createFileRoute("/api/discord/linked-role/callback")({
                     ),
                   )
                   .limit(1),
-              catch: (cause) => DiscordAccountLookupError.make({ cause }),
-            });
+            );
 
             const sfUser = sfAccount[0];
 

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Effect } from "effect";
 import { loadAvatar } from "@/lib/avatar-proxy";
-import { runWebsiteEffect } from "@/lib/effect-runtime";
+import { runServerEffect } from "@/lib/server-effect";
 
 const noStore = (status: number) =>
   new Response(null, { status, headers: { "cache-control": "no-store" } });
@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/avatar/$userId")({
       // Serving the image from our origin keeps the email hash on the server
       // and keeps visitors' IP addresses away from Gravatar.
       GET: ({ params, request }) =>
-        runWebsiteEffect(
+        runServerEffect(
           loadAvatar(params.userId).pipe(
             Effect.map((avatar) =>
               avatar

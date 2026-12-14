@@ -1,17 +1,11 @@
 import { eq } from "drizzle-orm";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { Hex } from "effect/encoding";
 import { ExternalRequestError, requestBytes } from "@/lib/backend-http";
-import { db } from "@/lib/db";
+import { query } from "@/lib/database";
 import { user } from "@/lib/db/auth-schema";
 
 const AVATAR_SIZE = 160;
-
-// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
-class AvatarLookupError extends Schema.TaggedError<
-  AvatarLookupError,
-  { readonly brand: unique symbol }
->()("AvatarLookupError", { cause: Schema.Unknown }) {}
 
 const sha256Hex = (value: string) =>
   Effect.promise(() =>
@@ -70,15 +64,13 @@ export const fetchAvatar = Effect.fn("Avatar.fetch")(function* (
 
 /** Loads a user's avatar. Succeeds with `null` for an unknown user. */
 export const loadAvatar = Effect.fn("Avatar.load")(function* (userId: string) {
-  const row = yield* Effect.tryPromise({
-    try: () =>
-      db
-        .select({ email: user.email })
-        .from(user)
-        .where(eq(user.id, userId))
-        .get(),
-    catch: (cause) => AvatarLookupError.make({ cause }),
-  });
+  const row = yield* query("Avatar.load", (db) =>
+    db
+      .select({ email: user.email })
+      .from(user)
+      .where(eq(user.id, userId))
+      .get(),
+  );
   if (!row) return null;
   return yield* fetchAvatar(row.email, userId);
 });

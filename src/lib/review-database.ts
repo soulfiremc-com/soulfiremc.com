@@ -1,22 +1,19 @@
-import { Context, Effect, Layer } from "effect";
-import { db, reviewDb } from "@/lib/db";
+import { type Context, Effect } from "effect";
+import { Database, type DatabaseError } from "@/lib/database";
 import { ReviewStoreError } from "@/lib/review-workflows";
 
-export class ReviewDatabase extends Context.Service<
-  ReviewDatabase,
-  { readonly primary: typeof db; readonly reviews: typeof reviewDb }
->()("soulfiremc.com/lib/review-database/ReviewDatabase") {}
-
-// These proxies resolve the current Worker's D1 sessions when each statement runs.
-export const reviewDatabaseLayer = Layer.succeed(ReviewDatabase, {
-  primary: db,
-  reviews: reviewDb,
-});
-
-/** An executing D1 statement must finish before the response publishes its bookmark. */
-export function reviewQuery<A>(operation: string, run: () => PromiseLike<A>) {
-  return Effect.tryPromise({
-    try: () => run(),
-    catch: (cause) => ReviewStoreError.make({ operation, cause }),
-  }).pipe(Effect.uninterruptible);
+/**
+ * Runs review queries on the given database. Review workflows match on
+ * `ReviewStoreError`, so database failures keep that tag and operation.
+ */
+export function provideReviewDatabase(
+  service: Context.Service.Shape<typeof Database>,
+) {
+  return <A>(program: Effect.Effect<A, DatabaseError, Database>) =>
+    program.pipe(
+      Effect.provideService(Database, service),
+      Effect.mapError(({ operation, cause }) =>
+        ReviewStoreError.make({ operation, cause }),
+      ),
+    );
 }

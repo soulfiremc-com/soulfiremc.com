@@ -1,7 +1,7 @@
 import { asc, gte, sql } from "drizzle-orm";
-import { DateTime, Effect, Schema } from "effect";
+import { DateTime, Effect } from "effect";
 import { SHOPS } from "@/lib/accounts-data";
-import { db } from "@/lib/db";
+import { query } from "@/lib/database";
 import { outboundClickCount } from "@/lib/db/schema";
 import {
   isPartnerLinkPlacement,
@@ -9,15 +9,6 @@ import {
   SPONSOR_PARTNER_IDS,
 } from "@/lib/outbound-links";
 import { PROVIDERS as PROXY_PROVIDERS } from "@/lib/proxies-data";
-
-// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
-export class OutboundClickStoreError extends Schema.TaggedError<
-  OutboundClickStoreError,
-  { readonly brand: unique symbol }
->()("OutboundClickStoreError", {
-  operation: Schema.Literals(["record", "totals"]),
-  cause: Schema.Unknown,
-}) {}
 
 const PARTNER_IDS = new Set<string>([
   ...SHOPS.map((shop) => shop.slug),
@@ -58,23 +49,20 @@ const utcDay = DateTime.now.pipe(Effect.map(DateTime.formatIsoDateUtc));
 export const recordOutboundClick = Effect.fn("OutboundClicks.record")(
   function* (click: OutboundClick) {
     const day = yield* utcDay;
-    yield* Effect.tryPromise({
-      try: () =>
-        db
-          .insert(outboundClickCount)
-          .values({ ...click, day, count: 1 })
-          .onConflictDoUpdate({
-            target: [
-              outboundClickCount.partnerId,
-              outboundClickCount.placement,
-              outboundClickCount.day,
-            ],
-            set: { count: sql`${outboundClickCount.count} + 1` },
-          }),
-      catch: (cause) =>
-        OutboundClickStoreError.make({ operation: "record", cause }),
-      // A started D1 write finishes even if the visitor leaves the page.
-    }).pipe(Effect.uninterruptible);
+    // A started D1 write finishes even if the visitor leaves the page.
+    yield* query("OutboundClicks.record", (db) =>
+      db
+        .insert(outboundClickCount)
+        .values({ ...click, day, count: 1 })
+        .onConflictDoUpdate({
+          target: [
+            outboundClickCount.partnerId,
+            outboundClickCount.placement,
+            outboundClickCount.day,
+          ],
+          set: { count: sql`${outboundClickCount.count} + 1` },
+        }),
+    );
   },
 );
 
@@ -90,8 +78,9 @@ export type OutboundClickDailyCount = {
 export const getOutboundClickDailyCounts = Effect.fn(
   "OutboundClicks.dailyCounts",
 )(function* (sinceDay: string) {
-  return yield* Effect.tryPromise({
-    try: (): Promise<OutboundClickDailyCount[]> =>
+  return yield* query(
+    "OutboundClicks.dailyCounts",
+    (db): Promise<OutboundClickDailyCount[]> =>
       db
         .select({
           partnerId: outboundClickCount.partnerId,
@@ -106,7 +95,5 @@ export const getOutboundClickDailyCounts = Effect.fn(
           asc(outboundClickCount.partnerId),
           asc(outboundClickCount.placement),
         ),
-    catch: (cause) =>
-      OutboundClickStoreError.make({ operation: "totals", cause }),
-  });
+  );
 });

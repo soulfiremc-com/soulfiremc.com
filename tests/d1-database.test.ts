@@ -1,5 +1,4 @@
-import type { ReviewDatabase } from "../src/lib/review-database";
-import { reviewDatabaseLayer } from "../src/lib/review-database";
+import { Database, database as requestDatabase } from "../src/lib/database";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
@@ -38,8 +37,8 @@ import {
   updateReviewCommentStatus,
 } from "../src/lib/reviews";
 
-const runQuery = <A, E>(program: Effect.Effect<A, E, ReviewDatabase>) =>
-  program.pipe(Effect.provide(reviewDatabaseLayer));
+const runQuery = <A, E>(program: Effect.Effect<A, E, Database>) =>
+  program.pipe(Effect.provideService(Database, requestDatabase));
 
 test("D1 supports auth, review queries, constraints, and request isolation", async (t) => {
   const runtime = new Miniflare({

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Effect } from "effect";
-import { runWebsiteEffect } from "@/lib/effect-runtime";
+import { runServerEffect } from "@/lib/server-effect";
 import {
   isSameSiteRequest,
   parseOutboundClick,
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/outbound-click")({
         if (!isSameSiteRequest(request.headers)) return noContent(403);
         const click = parseOutboundClick(new URL(request.url).searchParams);
         if (!click) return noContent(400);
-        return runWebsiteEffect(
+        return runServerEffect(
           recordOutboundClick(click).pipe(Effect.as(noContent(204))),
         );
       },

@@ -27,7 +27,12 @@ import {
 } from "../src/lib/resend";
 import { ExternalRequestError } from "../src/lib/backend-http";
 import { runWebsiteEffect } from "../src/lib/effect-runtime";
-import { reviewQuery } from "../src/lib/review-database";
+import {
+  Database,
+  DatabaseError,
+  database as requestDatabase,
+  query,
+} from "../src/lib/database";
 
 effectTest(
   "provider aggregation bounds concurrency and preserves each provider's result",
@@ -388,6 +393,16 @@ await test("public failures preserve messages while excluding provider credentia
   assert.ok(internal.cause instanceof Error);
 });
 
+await test("a database failure reaches callers as a generic error", async () => {
+  await assert.rejects(
+    DatabaseError.make({
+      operation: "Users.find",
+      cause: new Error("D1_ERROR: no such column: secret"),
+    }).pipe(Effect.fail, runWebsiteEffect),
+    { message: "Request failed" },
+  );
+});
+
 await test("defects and typed failures without a message reach callers as a generic error", async () => {
   await assert.rejects(
     runWebsiteEffect(
@@ -441,10 +456,11 @@ effectTest(
       });
       let settled = false;
       const fiber = yield* Effect.forkChild(
-        reviewQuery("publish-review", () => {
+        query("publish-review", () => {
           began();
           return pending;
         }).pipe(
+          Effect.provideService(Database, requestDatabase),
           Effect.onExit(() =>
             Effect.sync(() => {
               settled = true;

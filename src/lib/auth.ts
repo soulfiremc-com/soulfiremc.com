@@ -20,8 +20,9 @@ import {
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { emailHarmony } from "better-auth-harmony";
 import { eq } from "drizzle-orm";
-import { Config, ConfigProvider, Effect, Random, Schema } from "effect";
+import { Config, ConfigProvider, Effect, Random } from "effect";
 import { CAPTCHA_ENDPOINTS } from "@/lib/auth/captcha-endpoints";
+import { Database, database, query } from "@/lib/database";
 import { db } from "@/lib/db";
 import * as generatedAuthSchema from "@/lib/db/auth-schema";
 import { user as authUser } from "@/lib/db/auth-schema";
@@ -113,12 +114,6 @@ const USERNAME_NOUNS = [
   "wren",
 ].toSorted();
 
-// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
-class UsernameLookupError extends Schema.TaggedError<
-  UsernameLookupError,
-  { readonly brand: unique symbol }
->()("UsernameLookupError", { cause: Schema.Unknown }) {}
-
 const USERNAME_ATTEMPTS = 10;
 const HEX_DIGITS_PER_INT = 6;
 
@@ -142,18 +137,12 @@ const generateGenericUsername = Effect.gen(function* () {
 });
 
 const usernameExists = (candidate: string) =>
-  Effect.tryPromise({
-    try: () =>
-      db.query.user.findFirst({
-        where: eq(authUser.username, candidate),
-        columns: { id: true },
-      }),
-    catch: (cause) => UsernameLookupError.make({ cause }),
-  }).pipe(
-    Effect.map((existingUser) => existingUser !== undefined),
-    // A submitted D1 read must finish before the request publishes its bookmark.
-    Effect.uninterruptible,
-  );
+  query("Auth.usernameExists", (client) =>
+    client.query.user.findFirst({
+      where: eq(authUser.username, candidate),
+      columns: { id: true },
+    }),
+  ).pipe(Effect.map((existingUser) => existingUser !== undefined));
 
 const generateUniqueUsername = Effect.fn("generateUniqueUsername")(
   function* () {
@@ -258,7 +247,12 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: (user) => runWebsiteEffect(prepareUserCreate(user)),
+        before: (user) =>
+          runWebsiteEffect(
+            prepareUserCreate(user).pipe(
+              Effect.provideService(Database, database),
+            ),
+          ),
       },
     },
   },

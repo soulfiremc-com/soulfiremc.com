@@ -3,7 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { DateTime, Effect, Schema } from "effect";
 import { auth } from "@/lib/auth";
 import { hasAdminRole } from "@/lib/auth/roles";
-import { runWebsiteEffect } from "@/lib/effect-runtime";
+import { runServerEffect } from "@/lib/server-effect";
 import { SHOPS } from "@/lib/accounts-data";
 import { getOutboundClickDailyCounts } from "@/lib/outbound-click-count";
 import { SPONSOR_PARTNER_IDS } from "@/lib/outbound-links";
@@ -103,5 +103,5 @@ export const getPartnerClickReportServerFn = createServerFn({
   .validator(Schema.toStandardSchemaV1(reportInputSchema))
   .handler(({ data }): Promise<GetPartnerClickReportResult> => {
     const request = getRequest();
-    return runWebsiteEffect(getReport(request, data), request.signal);
+    return runServerEffect(getReport(request, data), request.signal);
   });

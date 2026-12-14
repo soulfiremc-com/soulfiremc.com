@@ -1,5 +1,5 @@
 import { Effect, Number as EffectNumber, Record as EffectRecord } from "effect";
-import { reviewQuery, ReviewDatabase } from "@/lib/review-database";
+import { query, queryReviews } from "@/lib/database";
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getPublicAvatarUrl } from "@/lib/avatar";
 import { user } from "@/lib/db/auth-schema";
@@ -28,7 +28,6 @@ const publicReview = and(eq(review.ratingStatus, "approved"), authorNotBanned);
 
 export const getReviewSummaries = Effect.fn("Reviews.getReviewSummaries")(
   function* (itemType: ItemType, slugs: string[]) {
-    const { reviews: reviewDb } = yield* ReviewDatabase;
     if (slugs.length === 0) return {};
 
     const rows = [];
@@ -38,7 +37,7 @@ export const getReviewSummaries = Effect.fn("Reviews.getReviewSummaries")(
       offset += REVIEW_SLUG_BATCH_SIZE
     ) {
       rows.push(
-        ...(yield* reviewQuery("getReviewSummaries", () =>
+        ...(yield* queryReviews("getReviewSummaries", (reviewDb) =>
           reviewDb
             .select({
               itemSlug: review.itemSlug,
@@ -83,7 +82,6 @@ export const getUserReviews = Effect.fn("Reviews.getUserReviews")(function* (
   itemType: ItemType,
   slugs: string[],
 ) {
-  const { primary: db } = yield* ReviewDatabase;
   if (slugs.length === 0) return {};
 
   const rows = [];
@@ -93,7 +91,7 @@ export const getUserReviews = Effect.fn("Reviews.getUserReviews")(function* (
     offset += REVIEW_SLUG_BATCH_SIZE
   ) {
     rows.push(
-      ...(yield* reviewQuery("getUserReviews", () =>
+      ...(yield* query("getUserReviews", (db) =>
         db
           .select({
             itemSlug: review.itemSlug,
@@ -178,12 +176,11 @@ export const getWrittenReviews = Effect.fn("Reviews.getWrittenReviews")(
       excludeUserId?: string | undefined;
     },
   ) {
-    const { reviews: reviewDb } = yield* ReviewDatabase;
     const page = Math.max(1, options?.page ?? 1);
     const pageSize = Math.max(1, options?.pageSize ?? 8);
     const offset = (page - 1) * pageSize;
 
-    const rows = yield* reviewQuery("getWrittenReviews", () =>
+    const rows = yield* queryReviews("getWrittenReviews", (reviewDb) =>
       reviewDb
         .select({
           id: review.id,
@@ -225,8 +222,7 @@ const countWrittenReviews = Effect.fn("Reviews.countWrittenReviews")(function* (
   slug: string,
   excludeUserId: string | undefined,
 ) {
-  const { reviews: reviewDb } = yield* ReviewDatabase;
-  const rows = yield* reviewQuery("countWrittenReviews", () =>
+  const rows = yield* queryReviews("countWrittenReviews", (reviewDb) =>
     reviewDb
       .select({ count: sql<number>`count(*)` })
       .from(review)
@@ -240,8 +236,7 @@ export const getRatingCounts = Effect.fn("Reviews.getRatingCounts")(function* (
   itemType: ItemType,
   slug: string,
 ) {
-  const { reviews: reviewDb } = yield* ReviewDatabase;
-  const rows = yield* reviewQuery("getRatingCounts", () =>
+  const rows = yield* queryReviews("getRatingCounts", (reviewDb) =>
     reviewDb
       .select({ rating: review.rating, count: sql<number>`count(*)` })
       .from(review)
@@ -353,8 +348,7 @@ const commentPending = and(
 export const getPendingReviewComments = Effect.fn(
   "Reviews.getPendingReviewComments",
 )(function* () {
-  const { primary: db } = yield* ReviewDatabase;
-  const rows = yield* reviewQuery("getPendingReviewComments", () =>
+  const rows = yield* query("getPendingReviewComments", (db) =>
     db
       .select({
         id: review.id,
@@ -415,12 +409,11 @@ export const updateReviewCommentStatus = Effect.fn(
   decision: Extract<ReviewCommentStatus, "approved" | "rejected">,
   expectedBody: string,
 ) {
-  const { reviews: reviewDb } = yield* ReviewDatabase;
   // Only moderate the text the admin saw. An edit since then resets the
   // comment to pending with a new body, and must be reviewed again. The
   // queue shows trimmed text, or none for a held rating without a comment.
   const sameBody = sql`trim(coalesce(${review.body}, '')) = ${expectedBody}`;
-  const rows = yield* reviewQuery("moderate", () =>
+  const rows = yield* queryReviews("moderate", (reviewDb) =>
     decision === "approved"
       ? reviewDb
           .update(review)
@@ -453,8 +446,7 @@ export const updateReviewCommentStatus = Effect.fn(
 
 export const removeReviewById = Effect.fn("Reviews.removeReviewById")(
   function* (reviewId: string) {
-    const { reviews: reviewDb } = yield* ReviewDatabase;
-    yield* reviewQuery("remove", () =>
+    yield* queryReviews("remove", (reviewDb) =>
       reviewDb.delete(review).where(eq(review.id, reviewId)),
     );
   },
