@@ -1,15 +1,14 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import {
   createClientDownloads,
   createServerDownloads,
 } from "@/lib/download-links";
-import { runWebsiteEffect } from "@/lib/effect-runtime";
 import { latestReleaseEffect } from "@/lib/releases";
+import { serverEffect } from "@/lib/server-effect";
 
-const latestReleaseLoader = createServerFn({ method: "GET" }).handler(() =>
-  runWebsiteEffect(latestReleaseEffect, getRequest().signal),
+const latestReleaseLoader = createServerFn({ method: "GET" }).handler(
+  serverEffect(() => latestReleaseEffect),
 );
 
 /** The latest app and server release, shared by the home and download pages. */

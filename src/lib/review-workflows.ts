@@ -55,6 +55,15 @@ export class ReviewSessionError extends Schema.TaggedError<
   cause: Schema.Unknown,
 }) {}
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
+export class UnreviewableItemError extends Schema.TaggedError<
+  UnreviewableItemError,
+  { readonly brand: unique symbol }
+>()("UnreviewableItemError", {}) {
+  override get message() {
+    return "This item cannot be reviewed.";
+  }
+}
+// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
 export class ReviewStoreError extends Schema.TaggedError<
   ReviewStoreError,
   { readonly brand: unique symbol }

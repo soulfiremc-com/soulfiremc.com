@@ -1,13 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest, getRequestHost } from "@tanstack/react-start/server";
+import { getRequestHost } from "@tanstack/react-start/server";
 import { DateTime, Effect, Schema } from "effect";
 import { HttpClient } from "effect/http";
 import { getShopBySlug } from "@/lib/accounts-data";
-import { runWebsiteEffect } from "@/lib/effect-runtime";
 import { getProviderBySlug } from "@/lib/proxies-data";
 import type { ItemType } from "@/lib/review-core";
 import { auth } from "@/lib/auth";
 import { reviewStore } from "@/lib/review-store";
+import { serverEffect } from "@/lib/server-effect";
 import {
   deleteReview,
   getPendingComments,
@@ -25,6 +25,7 @@ import {
   type ModerateReviewCommentResult,
   type RemoveReviewResult,
   type SubmitReviewResult,
+  UnreviewableItemError,
 } from "@/lib/review-workflows";
 import {
   getExpectedTurnstileHostname,
@@ -134,7 +135,7 @@ function readSessionUser(request: Request, disableCookieCache: boolean) {
   );
 }
 
-function runReviewWorkflow<A, E>(
+function reviewWorkflow<A, E>(
   program: Effect.Effect<
     A,
     E,
@@ -142,69 +143,84 @@ function runReviewWorkflow<A, E>(
   >,
   request: Request,
 ) {
-  return runWebsiteEffect(
-    program.pipe(
-      Effect.provideService(ReviewStore, reviewStore),
-      Effect.provideService(ReviewSession, {
-        currentUser: readSessionUser(request, false),
-        freshUser: readSessionUser(request, true),
-      }),
-    ),
-    request.signal,
+  return program.pipe(
+    Effect.provideService(ReviewStore, reviewStore),
+    Effect.provideService(ReviewSession, {
+      currentUser: readSessionUser(request, false),
+      freshUser: readSessionUser(request, true),
+    }),
   );
 }
 
 export const getReviewsServerFn = createServerFn({ method: "GET" })
   .validator(Schema.toStandardSchemaV1(getReviewsInputSchema))
-  .handler(({ data }): Promise<GetReviewsResult> =>
-    runReviewWorkflow(getReviews(data), getRequest()),
+  .handler(
+    serverEffect<typeof getReviewsInputSchema.Type, GetReviewsResult>(
+      (data, request) => reviewWorkflow(getReviews(data), request),
+    ),
   );
 
 export const submitReviewServerFn = createServerFn({ method: "POST" })
   .validator(Schema.toStandardSchemaV1(submitReviewInputSchema))
-  .handler(({ data }): Promise<SubmitReviewResult> => {
-    if (!isReviewableItem(data.itemType, data.itemSlug)) {
-      throw new Error("This item cannot be reviewed.");
-    }
-    const request = getRequest();
-    return runReviewWorkflow(
-      submitReview(data).pipe(
-        Effect.provideServiceEffect(
-          ReviewVerification,
-          Effect.map(HttpClient.HttpClient, (client) => ({
-            verify: validateTurnstileTokenEffect({
-              token: data.turnstileToken ?? "",
-              remoteIp: getTurnstileRemoteIp(request.headers),
-              expectedAction: REVIEW_TURNSTILE_ACTION,
-              expectedHostname: getExpectedTurnstileHostname(getRequestHost()),
-            }).pipe(Effect.provideService(HttpClient.HttpClient, client)),
-          })),
-        ),
-      ),
-      request,
-    );
-  });
+  .handler(
+    serverEffect<typeof submitReviewInputSchema.Type, SubmitReviewResult>(
+      Effect.fn("Reviews.submitServerFn")(function* (
+        data: typeof submitReviewInputSchema.Type,
+        request: Request,
+      ) {
+        if (!isReviewableItem(data.itemType, data.itemSlug)) {
+          return yield* UnreviewableItemError.make({});
+        }
+        return yield* reviewWorkflow(
+          submitReview(data).pipe(
+            Effect.provideServiceEffect(
+              ReviewVerification,
+              Effect.map(HttpClient.HttpClient, (client) => ({
+                verify: validateTurnstileTokenEffect({
+                  token: data.turnstileToken ?? "",
+                  remoteIp: getTurnstileRemoteIp(request.headers),
+                  expectedAction: REVIEW_TURNSTILE_ACTION,
+                  expectedHostname:
+                    getExpectedTurnstileHostname(getRequestHost()),
+                }).pipe(Effect.provideService(HttpClient.HttpClient, client)),
+              })),
+            ),
+          ),
+          request,
+        );
+      }),
+    ),
+  );
 
 export const getPendingReviewCommentsServerFn = createServerFn({
   method: "GET",
-}).handler((): Promise<GetPendingReviewCommentsResult> =>
-  runReviewWorkflow(getPendingComments, getRequest()),
+}).handler(
+  serverEffect<undefined, GetPendingReviewCommentsResult>((_data, request) =>
+    reviewWorkflow(getPendingComments, request),
+  ),
 );
 
 export const moderateReviewCommentServerFn = createServerFn({ method: "POST" })
   .validator(Schema.toStandardSchemaV1(moderateReviewCommentInputSchema))
-  .handler(({ data }): Promise<ModerateReviewCommentResult> =>
-    runReviewWorkflow(moderateReview(data), getRequest()),
+  .handler(
+    serverEffect<
+      typeof moderateReviewCommentInputSchema.Type,
+      ModerateReviewCommentResult
+    >((data, request) => reviewWorkflow(moderateReview(data), request)),
   );
 
 export const removeReviewServerFn = createServerFn({ method: "POST" })
   .validator(Schema.toStandardSchemaV1(removeReviewInputSchema))
-  .handler(({ data }): Promise<RemoveReviewResult> =>
-    runReviewWorkflow(removeReview(data), getRequest()),
+  .handler(
+    serverEffect<typeof removeReviewInputSchema.Type, RemoveReviewResult>(
+      (data, request) => reviewWorkflow(removeReview(data), request),
+    ),
   );
 
 export const deleteReviewServerFn = createServerFn({ method: "POST" })
   .validator(Schema.toStandardSchemaV1(deleteReviewInputSchema))
-  .handler(({ data }): Promise<DeleteReviewResult> =>
-    runReviewWorkflow(deleteReview(data), getRequest()),
+  .handler(
+    serverEffect<typeof deleteReviewInputSchema.Type, DeleteReviewResult>(
+      (data, request) => reviewWorkflow(deleteReview(data), request),
+    ),
   );

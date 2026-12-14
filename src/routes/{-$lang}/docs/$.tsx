@@ -37,6 +37,7 @@ import {
   routeRequest,
   runWebsiteEffect,
 } from "@/lib/effect-runtime";
+import { serverEffect } from "@/lib/server-effect";
 import { Feedback } from "@/components/feedback";
 import { LLMCopyButton } from "@/components/page-actions";
 import { setDocsContentPreloader } from "@/lib/docs/hydration";
@@ -149,13 +150,18 @@ const serverLoader = createServerFn({
 })
   .validator(Schema.toStandardSchemaV1(docsSlugsInputSchema))
   .middleware([staticFunctionMiddleware])
-  .handler(({ data: [locale, ...slugs] }) => {
-    if (!isLocale(locale)) throw notFound();
-    return runWebsiteEffect(loadDocsPage(locale, slugs)).then((data) => {
-      if (!data) throw notFound();
-      return data;
-    });
-  });
+  .handler(
+    serverEffect(([locale, ...slugs]: typeof docsSlugsInputSchema.Type) =>
+      isLocale(locale)
+        ? loadDocsPage(locale, slugs).pipe(
+            Effect.filterOrFail(
+              (data) => data !== undefined,
+              () => notFound(),
+            ),
+          )
+        : Effect.fail(notFound()),
+    ),
+  );
 
 setDocsContentPreloader((path) => docsClient.getPage(path)?.preload());
 

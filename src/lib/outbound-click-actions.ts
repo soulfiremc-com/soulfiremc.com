@@ -1,9 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { DateTime, Effect, Schema } from "effect";
 import { auth } from "@/lib/auth";
 import { hasAdminRole } from "@/lib/auth/roles";
-import { runServerEffect } from "@/lib/server-effect";
 import { SHOPS } from "@/lib/accounts-data";
 import { getOutboundClickDailyCounts } from "@/lib/outbound-click-count";
 import { SPONSOR_PARTNER_IDS } from "@/lib/outbound-links";
@@ -17,6 +15,7 @@ import {
 } from "@/lib/partner-click-report";
 import { getPartnerListStats } from "@/lib/posthog-partner-stats";
 import { PROVIDERS as PROXY_PROVIDERS } from "@/lib/proxies-data";
+import { serverEffect } from "@/lib/server-effect";
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
 class OutboundClickSessionError extends Schema.TaggedError<
@@ -101,7 +100,8 @@ export const getPartnerClickReportServerFn = createServerFn({
   method: "GET",
 })
   .validator(Schema.toStandardSchemaV1(reportInputSchema))
-  .handler(({ data }): Promise<GetPartnerClickReportResult> => {
-    const request = getRequest();
-    return runServerEffect(getReport(request, data), request.signal);
-  });
+  .handler(
+    serverEffect<typeof reportInputSchema.Type, GetPartnerClickReportResult>(
+      (data, request) => getReport(request, data),
+    ),
+  );

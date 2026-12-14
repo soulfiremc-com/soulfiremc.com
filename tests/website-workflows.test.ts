@@ -27,6 +27,7 @@ import {
 } from "../src/lib/resend";
 import { ExternalRequestError } from "../src/lib/backend-http";
 import { runWebsiteEffect } from "../src/lib/effect-runtime";
+import { UnreviewableItemError } from "../src/lib/review-workflows";
 import {
   Database,
   DatabaseError,
@@ -391,6 +392,13 @@ await test("public failures preserve messages while excluding provider credentia
     },
   );
   assert.ok(internal.cause instanceof Error);
+});
+
+await test("an unreviewable item keeps its public message", async () => {
+  await assert.rejects(
+    UnreviewableItemError.make({}).pipe(Effect.fail, runWebsiteEffect),
+    { message: "This item cannot be reviewed." },
+  );
 });
 
 await test("a database failure reaches callers as a generic error", async () => {

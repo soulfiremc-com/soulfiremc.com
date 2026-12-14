@@ -1,8 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { Effect } from "effect";
-import { runWebsiteEffect } from "@/lib/effect-runtime";
+import { serverEffect } from "@/lib/server-effect";
 import {
   AccountProviderSources,
   accountProviderSources,
@@ -14,31 +13,26 @@ import {
 
 export type { LiveShopDataBySlug } from "@/lib/account-provider-workflows";
 
-function runProviders<A, E>(
-  program: Effect.Effect<A, E, AccountProviderSources>,
-) {
-  return runWebsiteEffect(
-    program.pipe(
-      Effect.provideServiceEffect(
-        AccountProviderSources,
-        accountProviderSources,
-      ),
-    ),
-    getRequest().signal,
-  );
-}
+const withProviders = Effect.provideServiceEffect(
+  AccountProviderSources,
+  accountProviderSources,
+);
 
 const getAllAccountLiveShopData = createServerFn({ method: "GET" }).handler(
-  () => runProviders(loadAllAccountStock()),
+  serverEffect(() => withProviders(loadAllAccountStock())),
 );
 const getAccountLiveShopData = createServerFn({ method: "GET" })
   .validator((slug: string) => slug)
-  .handler(({ data }) => runProviders(loadAccountStock(data)));
+  .handler(
+    serverEffect((slug: string) => withProviders(loadAccountStock(slug))),
+  );
 const getAccountDiscordInvite = createServerFn({ method: "GET" })
   .validator((slug: string) => slug)
-  .handler(({ data }) => runProviders(loadAccountInvite(data)));
-const getAccountDiscordInvites = createServerFn({ method: "GET" }).handler(() =>
-  runProviders(loadAllAccountInvites()),
+  .handler(
+    serverEffect((slug: string) => withProviders(loadAccountInvite(slug))),
+  );
+const getAccountDiscordInvites = createServerFn({ method: "GET" }).handler(
+  serverEffect(() => withProviders(loadAllAccountInvites())),
 );
 
 // Prerendered pages carry the stock seen at build time, which has no provider
