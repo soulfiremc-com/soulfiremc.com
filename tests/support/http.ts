@@ -1,4 +1,4 @@
-import type { TestContext } from "node:test";
+import { mock, type TestContext } from "node:test";
 import { Effect, Layer, Option } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
@@ -20,6 +20,23 @@ export function mockFetch(t: TestContext, implementation: FetchMock) {
   });
   return fetch;
 }
+
+/**
+ * Sends the test HTTP client's requests to a mock until the scope closes. Use
+ * it in `effectTest` bodies, whose scope ends with the test.
+ */
+export const mockFetchScoped = (implementation: FetchMock) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const fetch = mock.fn(implementation);
+      active = (input, init) => fetch(requestUrl(input), init ?? {});
+      return fetch;
+    }),
+    () =>
+      Effect.sync(() => {
+        active = unexpected;
+      }),
+  );
 
 /** An HTTP client that sends requests to the current `mockFetch` mock. */
 export const mockHttpClient = Layer.merge(

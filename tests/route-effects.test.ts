@@ -9,21 +9,26 @@ import {
 import { Effect, Exit } from "effect";
 import { cacheSuccess } from "../src/lib/effect-cache";
 import { routeRequest, runWebsiteEffect } from "../src/lib/effect-runtime";
+import { effectTest } from "./effect-test";
 
-await test("a cached load keeps its value and retries after a failure", async () => {
-  let attempts = 0;
-  const load = cacheSuccess(
-    Effect.suspend(() => {
-      attempts++;
-      return attempts === 1 ? Effect.fail("offline") : Effect.succeed(attempts);
-    }),
-  );
+effectTest("a cached load keeps its value and retries after a failure", () =>
+  Effect.gen(function* () {
+    let attempts = 0;
+    const load = cacheSuccess(
+      Effect.suspend(() => {
+        attempts++;
+        return attempts === 1
+          ? Effect.fail("offline")
+          : Effect.succeed(attempts);
+      }),
+    );
 
-  assert.ok(Exit.isFailure(await Effect.runPromiseExit(load)));
-  assert.equal(await Effect.runPromise(load), 2);
-  assert.equal(await Effect.runPromise(load), 2);
-  assert.equal(attempts, 2);
-});
+    assert.ok(Exit.isFailure(yield* Effect.exit(load)));
+    assert.equal(yield* load, 2);
+    assert.equal(yield* load, 2);
+    assert.equal(attempts, 2);
+  }),
+);
 
 await test("route redirects and not-found results reach the router unchanged", async () => {
   const signIn = redirect({ href: "/auth/sign-in" });

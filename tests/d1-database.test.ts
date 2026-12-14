@@ -3,6 +3,7 @@ import { reviewDatabaseLayer } from "../src/lib/review-database";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
+import { runEffectTest } from "./effect-test";
 import { defined } from "./support/defined";
 import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -38,7 +39,7 @@ import {
 } from "../src/lib/reviews";
 
 const runQuery = <A, E>(program: Effect.Effect<A, E, ReviewDatabase>) =>
-  Effect.runPromise(program.pipe(Effect.provide(reviewDatabaseLayer)));
+  program.pipe(Effect.provide(reviewDatabaseLayer));
 
 test("D1 supports auth, review queries, constraints, and request isolation", async (t) => {
   const runtime = new Miniflare({
@@ -119,239 +120,261 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
           ReviewSession | ReviewStore | ReviewVerification
         >,
       ) =>
-        Effect.runPromise(
-          program.pipe(
-            Effect.provideService(ReviewStore, reviewStore),
-            Effect.provideService(ReviewSession, {
-              currentUser: Effect.succeed(admin),
-              freshUser: Effect.succeed(admin),
-            }),
-            Effect.provideService(ReviewVerification, {
-              verify: Effect.void,
-            }),
-          ),
+        program.pipe(
+          Effect.provideService(ReviewStore, reviewStore),
+          Effect.provideService(ReviewSession, {
+            currentUser: Effect.succeed(admin),
+            freshUser: Effect.succeed(admin),
+          }),
+          Effect.provideService(ReviewVerification, {
+            verify: Effect.void,
+          }),
         );
 
       await t.test(
         "Effect review workflows persist, moderate, edit, and delete through D1",
-        async () => {
-          const slug = crypto.randomUUID();
-          const input = {
-            itemType: "account",
-            itemSlug: slug,
-            rating: 5,
-            body: "Useful service with quick delivery",
-            invited: false,
-          } as const;
-          assert.deepEqual(await run(submitReview(input)), {
-            ok: true,
-            ratingStatus: "approved",
-          });
-          let result = await run(
-            getReviews({
-              itemType: "account",
-              slugs: [slug],
-              includeWrittenReviews: true,
-              reviewsPage: 1,
+        () =>
+          runEffectTest(() =>
+            Effect.gen(function* () {
+              const slug = crypto.randomUUID();
+              const input = {
+                itemType: "account",
+                itemSlug: slug,
+                rating: 5,
+                body: "Useful service with quick delivery",
+                invited: false,
+              } as const;
+              assert.deepEqual(yield* run(submitReview(input)), {
+                ok: true,
+                ratingStatus: "approved",
+              });
+              let result = yield* run(
+                getReviews({
+                  itemType: "account",
+                  slugs: [slug],
+                  includeWrittenReviews: true,
+                  reviewsPage: 1,
+                }),
+              );
+              assert.equal(defined(result.summaries[slug]).reviewCount, 1);
+              assert.equal(
+                defined(result.userReviews[slug]).commentStatus,
+                "pending",
+              );
+              // Text waits for moderation, so the list stays empty.
+              assert.deepEqual(result.writtenReviews?.entries, []);
+              const queue = yield* run(getPendingComments);
+              assert.ok(queue.ok);
+              const entry = queue.comments.find(
+                (comment) => comment.itemSlug === slug,
+              );
+              assert.ok(entry);
+              assert.equal(entry.invited, false);
+              assert.deepEqual(
+                yield* run(
+                  moderateReview({
+                    reviewId: entry.id,
+                    commentStatus: "approved",
+                    body: "Edited before moderation",
+                  }),
+                ),
+                { ok: false, error: "stale" },
+              );
+              assert.deepEqual(
+                yield* run(
+                  moderateReview({
+                    reviewId: entry.id,
+                    commentStatus: "approved",
+                    body: input.body,
+                  }),
+                ),
+                { ok: true },
+              );
+              yield* run(submitReview({ ...input, rating: 4, invited: true }));
+              // A later edit without the review link keeps the invited label.
+              yield* run(submitReview({ ...input, rating: 4 }));
+              // So does an insert that races into the existing row.
+              yield* run(
+                reviewStore.create({
+                  userId,
+                  itemType: "account",
+                  itemSlug: slug,
+                  rating: 4,
+                  body: input.body,
+                  commentStatus: "approved",
+                  ratingStatus: "approved",
+                  invited: false,
+                }),
+              );
+              result = yield* run(
+                getReviews({
+                  itemType: "account",
+                  slugs: [slug],
+                  includeWrittenReviews: true,
+                  reviewsPage: 1,
+                }),
+              );
+              // The author sees their review in its own card, not in the list.
+              assert.deepEqual(result.writtenReviews?.entries, []);
+              const [published] = yield* runQuery(
+                getWrittenReviews("account", slug),
+              );
+              assert.equal(
+                defined(published).body,
+                "Useful service with quick delivery",
+              );
+              assert.equal(defined(result.summaries[slug]).averageRating, 4);
+              assert.equal(defined(published).invited, true);
+              yield* run(deleteReview(input));
+              assert.equal(
+                defined(
+                  (yield* runQuery(getReviewSummaries("account", [slug])))[
+                    slug
+                  ],
+                ).reviewCount,
+                0,
+              );
             }),
-          );
-          assert.equal(defined(result.summaries[slug]).reviewCount, 1);
-          assert.equal(
-            defined(result.userReviews[slug]).commentStatus,
-            "pending",
-          );
-          // Text waits for moderation, so the list stays empty.
-          assert.deepEqual(result.writtenReviews?.entries, []);
-          const queue = await run(getPendingComments);
-          assert.ok(queue.ok);
-          const entry = queue.comments.find(
-            (comment) => comment.itemSlug === slug,
-          );
-          assert.ok(entry);
-          assert.equal(entry.invited, false);
-          assert.deepEqual(
-            await run(
-              moderateReview({
-                reviewId: entry.id,
-                commentStatus: "approved",
-                body: "Edited before moderation",
-              }),
-            ),
-            { ok: false, error: "stale" },
-          );
-          assert.deepEqual(
-            await run(
-              moderateReview({
-                reviewId: entry.id,
-                commentStatus: "approved",
-                body: input.body,
-              }),
-            ),
-            { ok: true },
-          );
-          await run(submitReview({ ...input, rating: 4, invited: true }));
-          // A later edit without the review link keeps the invited label.
-          await run(submitReview({ ...input, rating: 4 }));
-          // So does an insert that races into the existing row.
-          await run(
-            reviewStore.create({
-              userId,
-              itemType: "account",
-              itemSlug: slug,
-              rating: 4,
-              body: input.body,
-              commentStatus: "approved",
-              ratingStatus: "approved",
-              invited: false,
-            }),
-          );
-          result = await run(
-            getReviews({
-              itemType: "account",
-              slugs: [slug],
-              includeWrittenReviews: true,
-              reviewsPage: 1,
-            }),
-          );
-          // The author sees their review in its own card, not in the list.
-          assert.deepEqual(result.writtenReviews?.entries, []);
-          const [published] = await runQuery(
-            getWrittenReviews("account", slug),
-          );
-          assert.equal(
-            defined(published).body,
-            "Useful service with quick delivery",
-          );
-          assert.equal(defined(result.summaries[slug]).averageRating, 4);
-          assert.equal(defined(published).invited, true);
-          await run(deleteReview(input));
-          assert.equal(
-            defined(
-              (await runQuery(getReviewSummaries("account", [slug])))[slug],
-            ).reviewCount,
-            0,
-          );
-        },
+          ),
       );
 
       await t.test(
         "new-account holds, bans, and admin removal control what counts",
-        async () => {
-          const authorId = crypto.randomUUID();
-          await db.insert(user).values({
-            id: authorId,
-            name: "New author",
-            email: `${authorId}@example.com`,
-          });
-          const author = { id: authorId, role: "user", createdAt: new Date() };
-          const runAuthor = <A, E>(
-            program: Effect.Effect<
-              A,
-              E,
-              ReviewSession | ReviewStore | ReviewVerification
-            >,
-          ) =>
-            Effect.runPromise(
-              program.pipe(
-                Effect.provideService(ReviewStore, reviewStore),
-                Effect.provideService(ReviewSession, {
-                  currentUser: Effect.succeed(author),
-                  freshUser: Effect.succeed(author),
+        () =>
+          runEffectTest(() =>
+            Effect.gen(function* () {
+              const authorId = crypto.randomUUID();
+              yield* Effect.promise(() =>
+                db.insert(user).values({
+                  id: authorId,
+                  name: "New author",
+                  email: `${authorId}@example.com`,
                 }),
-                Effect.provideService(ReviewVerification, {
-                  verify: Effect.void,
-                }),
-              ),
-            );
-          const slug = crypto.randomUUID();
-          const counted = async () =>
-            defined(
-              (await runQuery(getReviewSummaries("account", [slug])))[slug],
-            ).reviewCount;
+              );
+              const author = {
+                id: authorId,
+                role: "user",
+                createdAt: new Date(),
+              };
+              const runAuthor = <A, E>(
+                program: Effect.Effect<
+                  A,
+                  E,
+                  ReviewSession | ReviewStore | ReviewVerification
+                >,
+              ) =>
+                program.pipe(
+                  Effect.provideService(ReviewStore, reviewStore),
+                  Effect.provideService(ReviewSession, {
+                    currentUser: Effect.succeed(author),
+                    freshUser: Effect.succeed(author),
+                  }),
+                  Effect.provideService(ReviewVerification, {
+                    verify: Effect.void,
+                  }),
+                );
+              const slug = crypto.randomUUID();
+              const counted = runQuery(
+                getReviewSummaries("account", [slug]),
+              ).pipe(
+                Effect.map((summaries) => defined(summaries[slug]).reviewCount),
+              );
 
-          assert.deepEqual(
-            await runAuthor(
-              submitReview({
-                itemType: "account",
-                itemSlug: slug,
-                rating: 1,
-                body: "Never received my order at all.",
-                invited: false,
-              }),
-            ),
-            { ok: true, ratingStatus: "pending" },
-          );
-          assert.equal(await counted(), 0);
-          assert.equal(
-            (await runQuery(getWrittenReviews("account", slug))).length,
-            0,
-          );
-          assert.equal(
-            defined(
-              (await runQuery(getUserReviews(authorId, "account", [slug])))[
-                slug
-              ],
-            ).ratingStatus,
-            "pending",
-          );
-          const queue = await run(getPendingComments);
-          assert.ok(queue.ok);
-          const queued = queue.comments.find(
-            (comment) => comment.itemSlug === slug,
-          );
-          assert.ok(queued);
-          assert.equal(queued.ratingHeld, true);
-          assert.equal(queued.body, "Never received my order at all.");
-          // A held rating is approved or removed, never only rejected.
-          assert.deepEqual(
-            await run(
-              moderateReview({
-                reviewId: queued.id,
-                commentStatus: "rejected",
-                body: queued.body,
-              }),
-            ),
-            { ok: false, error: "stale" },
-          );
-          assert.deepEqual(
-            await run(
-              moderateReview({
-                reviewId: queued.id,
-                commentStatus: "approved",
-                body: queued.body,
-              }),
-            ),
-            { ok: true },
-          );
-          assert.equal(await counted(), 1);
+              assert.deepEqual(
+                yield* runAuthor(
+                  submitReview({
+                    itemType: "account",
+                    itemSlug: slug,
+                    rating: 1,
+                    body: "Never received my order at all.",
+                    invited: false,
+                  }),
+                ),
+                { ok: true, ratingStatus: "pending" },
+              );
+              assert.equal(yield* counted, 0);
+              assert.equal(
+                (yield* runQuery(getWrittenReviews("account", slug))).length,
+                0,
+              );
+              assert.equal(
+                defined(
+                  (yield* runQuery(
+                    getUserReviews(authorId, "account", [slug]),
+                  ))[slug],
+                ).ratingStatus,
+                "pending",
+              );
+              const queue = yield* run(getPendingComments);
+              assert.ok(queue.ok);
+              const queued = queue.comments.find(
+                (comment) => comment.itemSlug === slug,
+              );
+              assert.ok(queued);
+              assert.equal(queued.ratingHeld, true);
+              assert.equal(queued.body, "Never received my order at all.");
+              // A held rating is approved or removed, never only rejected.
+              assert.deepEqual(
+                yield* run(
+                  moderateReview({
+                    reviewId: queued.id,
+                    commentStatus: "rejected",
+                    body: queued.body,
+                  }),
+                ),
+                { ok: false, error: "stale" },
+              );
+              assert.deepEqual(
+                yield* run(
+                  moderateReview({
+                    reviewId: queued.id,
+                    commentStatus: "approved",
+                    body: queued.body,
+                  }),
+                ),
+                { ok: true },
+              );
+              assert.equal(yield* counted, 1);
 
-          await db
-            .update(user)
-            .set({ banned: true })
-            .where(eq(user.id, authorId));
-          assert.equal(await counted(), 0);
-          assert.equal(
-            (await runQuery(getWrittenReviews("account", slug))).length,
-            0,
-          );
-          await db
-            .update(user)
-            .set({ banExpires: new Date(Date.now() + 60_000) })
-            .where(eq(user.id, authorId));
-          assert.equal(await counted(), 0);
-          // Better Auth clears an expired ban only at the next sign-in.
-          await db
-            .update(user)
-            .set({ banExpires: new Date(Date.now() - 60_000) })
-            .where(eq(user.id, authorId));
-          assert.equal(await counted(), 1);
+              yield* Effect.promise(() =>
+                db
+                  .update(user)
+                  .set({ banned: true })
+                  .where(eq(user.id, authorId)),
+              );
+              assert.equal(yield* counted, 0);
+              assert.equal(
+                (yield* runQuery(getWrittenReviews("account", slug))).length,
+                0,
+              );
+              yield* Effect.promise(() =>
+                db
+                  .update(user)
+                  .set({ banExpires: new Date(Date.now() + 60_000) })
+                  .where(eq(user.id, authorId)),
+              );
+              assert.equal(yield* counted, 0);
+              // Better Auth clears an expired ban only at the next sign-in.
+              yield* Effect.promise(() =>
+                db
+                  .update(user)
+                  .set({ banExpires: new Date(Date.now() - 60_000) })
+                  .where(eq(user.id, authorId)),
+              );
+              assert.equal(yield* counted, 1);
 
-          assert.deepEqual(await run(removeReview({ reviewId: queued.id })), {
-            ok: true,
-          });
-          assert.equal(await counted(), 0);
-          await db.delete(user).where(eq(user.id, authorId));
-        },
+              assert.deepEqual(
+                yield* run(removeReview({ reviewId: queued.id })),
+                {
+                  ok: true,
+                },
+              );
+              assert.equal(yield* counted, 0);
+              yield* Effect.promise(() =>
+                db.delete(user).where(eq(user.id, authorId)),
+              );
+            }),
+          ),
       );
 
       await t.test(
@@ -432,98 +455,124 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
 
       await t.test(
         "reviews support 100 slugs, moderation, and database constraints",
-        async () => {
-          const slugs = Array.from({ length: 100 }, () => crypto.randomUUID());
-          for (const [offset, slug] of slugs.entries()) {
-            await reviewDb.insert(review).values({
-              userId,
-              itemType: "account",
-              itemSlug: slug,
-              rating: (offset % 5) + 1,
-              body: slug,
-              commentStatus: "pending",
-            });
-          }
-          const summaries = await runQuery(
-            getReviewSummaries("account", slugs),
-          );
-          assert.equal(EffectRecord.keys(summaries).length, 100);
-          const last = defined(summaries[defined(slugs[99])]);
-          assert.equal(last.reviewCount, 1);
-          assert.equal(last.averageRating, 5);
-          assert.equal(
-            EffectRecord.keys(
-              await runQuery(getUserReviews(userId, "account", slugs)),
-            ).length,
-            100,
-          );
-          const firstSlug = defined(slugs[0]);
-          assert.deepEqual(
-            await runQuery(getWrittenReviews("account", firstSlug)),
-            [],
-          );
-          const [entry] = await reviewDb
-            .select({ id: review.id })
-            .from(review)
-            .where(eq(review.itemSlug, firstSlug));
-          assert.ok(entry);
-          assert.equal(
-            await runQuery(
-              updateReviewCommentStatus(entry.id, "approved", firstSlug),
-            ),
-            true,
-          );
-          const approved = defined(
-            (await runQuery(getWrittenReviews("account", firstSlug)))[0],
-          );
-          assert.equal(approved.body, firstSlug);
-          assert.ok(Number.isFinite(Date.parse(approved.createdAt)));
-          await assert.rejects(
-            reviewDb
-              .insert(review)
-              .values({ userId, itemType: "account", itemSlug: firstSlug }),
-          );
-          await assert.rejects(
-            reviewDb.insert(review).values({
-              userId,
-              itemType: "account",
-              itemSlug: crypto.randomUUID(),
-              rating: 6,
+        () =>
+          runEffectTest(() =>
+            Effect.gen(function* () {
+              const slugs = Array.from({ length: 100 }, () =>
+                crypto.randomUUID(),
+              );
+              for (const [offset, slug] of slugs.entries()) {
+                yield* Effect.promise(() =>
+                  reviewDb.insert(review).values({
+                    userId,
+                    itemType: "account",
+                    itemSlug: slug,
+                    rating: (offset % 5) + 1,
+                    body: slug,
+                    commentStatus: "pending",
+                  }),
+                );
+              }
+              const summaries = yield* runQuery(
+                getReviewSummaries("account", slugs),
+              );
+              assert.equal(EffectRecord.keys(summaries).length, 100);
+              const last = defined(summaries[defined(slugs[99])]);
+              assert.equal(last.reviewCount, 1);
+              assert.equal(last.averageRating, 5);
+              assert.equal(
+                EffectRecord.keys(
+                  yield* runQuery(getUserReviews(userId, "account", slugs)),
+                ).length,
+                100,
+              );
+              const firstSlug = defined(slugs[0]);
+              assert.deepEqual(
+                yield* runQuery(getWrittenReviews("account", firstSlug)),
+                [],
+              );
+              const [entry] = yield* Effect.promise(() =>
+                reviewDb
+                  .select({ id: review.id })
+                  .from(review)
+                  .where(eq(review.itemSlug, firstSlug)),
+              );
+              assert.ok(entry);
+              assert.equal(
+                yield* runQuery(
+                  updateReviewCommentStatus(entry.id, "approved", firstSlug),
+                ),
+                true,
+              );
+              const approved = defined(
+                (yield* runQuery(getWrittenReviews("account", firstSlug)))[0],
+              );
+              assert.equal(approved.body, firstSlug);
+              assert.ok(Number.isFinite(Date.parse(approved.createdAt)));
+              yield* Effect.promise(() =>
+                assert.rejects(
+                  reviewDb.insert(review).values({
+                    userId,
+                    itemType: "account",
+                    itemSlug: firstSlug,
+                  }),
+                ),
+              );
+              yield* Effect.promise(() =>
+                assert.rejects(
+                  reviewDb.insert(review).values({
+                    userId,
+                    itemType: "account",
+                    itemSlug: crypto.randomUUID(),
+                    rating: 6,
+                  }),
+                ),
+              );
+              yield* Effect.promise(() =>
+                assert.rejects(
+                  reviewDb.insert(review).values({
+                    userId,
+                    itemType: "account",
+                    itemSlug: crypto.randomUUID(),
+                    rating: 4.5,
+                  }),
+                ),
+              );
+              yield* Effect.promise(() =>
+                db.delete(user).where(eq(user.id, userId)),
+              );
+              assert.equal(
+                defined(
+                  (yield* runQuery(getReviewSummaries("account", slugs)))[
+                    firstSlug
+                  ],
+                ).reviewCount,
+                0,
+              );
             }),
-          );
-          await assert.rejects(
-            reviewDb.insert(review).values({
-              userId,
-              itemType: "account",
-              itemSlug: crypto.randomUUID(),
-              rating: 4.5,
-            }),
-          );
-          await db.delete(user).where(eq(user.id, userId));
-          assert.equal(
-            defined(
-              (await runQuery(getReviewSummaries("account", slugs)))[firstSlug],
-            ).reviewCount,
-            0,
-          );
-        },
+          ),
       );
     });
 
     await t.test("concurrent requests keep their own D1 binding", async () => {
       await Promise.all(
         [binding, otherBinding].map((database) =>
-          runWithD1Database(createSessions(database), async () => {
-            const id = crypto.randomUUID();
-            await db
-              .insert(user)
-              .values({ id, name: id, email: `${id}@example.com` });
-            await new Promise((resolve) => {
-              setTimeout(resolve, 5);
-            });
-            const slug = crypto.randomUUID();
-            await Effect.runPromise(
+          runWithD1Database(createSessions(database), () =>
+            runEffectTest(() =>
               Effect.gen(function* () {
+                const id = crypto.randomUUID();
+                yield* Effect.promise(() =>
+                  db
+                    .insert(user)
+                    .values({ id, name: id, email: `${id}@example.com` }),
+                );
+                yield* Effect.promise(
+                  () =>
+                    new Promise((resolve) => {
+                      setTimeout(resolve, 5);
+                    }),
+                );
+                const slug = crypto.randomUUID();
                 // Force Effect to resume on its scheduler across concurrent
                 // request contexts before resolving the lazy database proxy.
                 yield* Effect.sleep("5 millis");
@@ -540,14 +589,16 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
                 const entry = yield* reviewStore.find(id, "account", slug);
                 assert.ok(entry);
                 yield* reviewStore.delete(id, "account", slug);
+                const rows = yield* Effect.promise(() =>
+                  db.select().from(user),
+                );
+                assert.deepEqual(
+                  rows.map((row) => row.id),
+                  [id],
+                );
               }),
-            );
-            const rows = await db.select().from(user);
-            assert.deepEqual(
-              rows.map((row) => row.id),
-              [id],
-            );
-          }),
+            ),
+          ),
         ),
       );
     });

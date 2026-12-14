@@ -14,6 +14,7 @@ import {
   buildOutboundLinkClickedProperties,
   partnerLinkProps,
 } from "@/lib/outbound-links";
+import { runEffectTest } from "./effect-test";
 import { defined } from "./support/defined";
 
 const locales = ["en", "de", "pl", "ru"];
@@ -226,8 +227,9 @@ void test("D1 keeps one daily total per partner and placement", async () => {
     }
     const session = binding.withSession("first-primary");
 
+    // The D1 session is request-scoped, so the Effect runs inside it.
     await runWithD1Database({ primary: session, reviews: session }, () =>
-      Effect.runPromise(
+      runEffectTest(() =>
         Effect.gen(function* () {
           const card = {
             partnerId: "localts",

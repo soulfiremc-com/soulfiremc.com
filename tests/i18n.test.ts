@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import test from "node:test";
 import { decodeDocsMeta } from "../scripts/lib/docs-meta";
+import { effectTest } from "./effect-test";
 import { defined } from "./support/defined";
 import { decodeJsonRecord } from "./support/json";
 import { loader, type VirtualFile } from "fumadocs-core/source";
@@ -97,15 +98,18 @@ void test("doc filenames strip grouping folders and locale suffixes from URLs", 
   });
 });
 
-function docsSource() {
+const docsSource = Effect.gen(function* () {
   const root = join(process.cwd(), "content/docs");
-  const files: VirtualFile[] = [];
+  const entries: (
+    | VirtualFile
+    | { type: "meta-text"; path: string; text: string }
+  )[] = [];
   function walk(directory: string) {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
       if (entry.isDirectory()) walk(path);
       else if (/\.mdx?$/u.test(entry.name))
-        files.push({
+        entries.push({
           type: "page",
           path: relative(root, path),
           data: {
@@ -113,91 +117,120 @@ function docsSource() {
           },
         });
       else if (/^meta(?:\.(de|pl|ru))?\.json$/u.test(entry.name))
-        files.push({
-          type: "meta",
+        entries.push({
+          type: "meta-text",
           path: relative(root, path),
-          data: Effect.runSync(decodeDocsMeta(readFileSync(path, "utf8"))),
+          text: readFileSync(path, "utf8"),
         });
     }
   }
   walk(root);
+  const files = yield* Effect.forEach(
+    entries,
+    (entry) =>
+      entry.type === "meta-text"
+        ? decodeDocsMeta(entry.text).pipe(
+            Effect.map((data): VirtualFile => ({
+              type: "meta",
+              path: entry.path,
+              data,
+            })),
+          )
+        : Effect.succeed(entry),
+    { concurrency: "unbounded" },
+  );
   return loader({ baseUrl: "/docs", i18n, source: { files } });
-}
-
-void test("Fumadocs resolves the translated onboarding and English fallback in each page tree", () => {
-  const source = docsSource();
-  for (const locale of locales) {
-    for (const slugs of [[], ["start-here"], ["start-here", "gui-mode"]]) {
-      const page = source.getPage(slugs, locale);
-      assert.ok(page);
-      assert.equal(docFileInfo(page.path).locale, locale);
-      assert.equal(
-        page.url,
-        localizePath(`/docs/${slugs.join("/")}`.replace(/\/$/u, ""), locale),
-      );
-      assert.ok(source.getPageTree(locale).children.length);
-    }
-    const fallback = source.getPage(["server", "docker"], locale);
-    assert.ok(fallback);
-    assert.equal(docFileInfo(fallback.path).locale, "en");
-  }
 });
+
+effectTest(
+  "Fumadocs resolves the translated onboarding and English fallback in each page tree",
+  () =>
+    Effect.gen(function* () {
+      const source = yield* docsSource;
+      for (const locale of locales) {
+        for (const slugs of [[], ["start-here"], ["start-here", "gui-mode"]]) {
+          const page = source.getPage(slugs, locale);
+          assert.ok(page);
+          assert.equal(docFileInfo(page.path).locale, locale);
+          assert.equal(
+            page.url,
+            localizePath(
+              `/docs/${slugs.join("/")}`.replace(/\/$/u, ""),
+              locale,
+            ),
+          );
+          assert.ok(source.getPageTree(locale).children.length);
+        }
+        const fallback = source.getPage(["server", "docker"], locale);
+        assert.ok(fallback);
+        assert.equal(docFileInfo(fallback.path).locale, "en");
+      }
+    }),
+);
 
 const readMeta = (path: string) => decodeJsonRecord(readFileSync(path, "utf8"));
 
-void test("every titled docs folder has localized metadata with the English page order", () => {
-  const root = join(process.cwd(), "content/docs");
-  function walk(directory: string) {
-    const names = readdirSync(directory, { withFileTypes: true });
-    if (names.some((entry) => entry.name === "meta.json")) {
-      const { title, description, ...english } = readMeta(
-        join(directory, "meta.json"),
-      );
-      for (const locale of locales.filter((value) => value !== "en")) {
-        const file = join(directory, `meta.${locale}.json`);
-        const label = relative(root, file);
-        if (title === undefined) {
-          assert.ok(
-            !names.some((entry) => entry.name === `meta.${locale}.json`),
+effectTest(
+  "every titled docs folder has localized metadata with the English page order",
+  () =>
+    Effect.gen(function* () {
+      const root = join(process.cwd(), "content/docs");
+      function walk(directory: string) {
+        const names = readdirSync(directory, { withFileTypes: true });
+        if (names.some((entry) => entry.name === "meta.json")) {
+          const { title, description, ...english } = readMeta(
+            join(directory, "meta.json"),
           );
-          continue;
+          for (const locale of locales.filter((value) => value !== "en")) {
+            const file = join(directory, `meta.${locale}.json`);
+            const label = relative(root, file);
+            if (title === undefined) {
+              assert.ok(
+                !names.some((entry) => entry.name === `meta.${locale}.json`),
+              );
+              continue;
+            }
+            assert.ok(
+              names.some((entry) => entry.name === `meta.${locale}.json`),
+              `${label} is missing`,
+            );
+            const localized = readMeta(file);
+            assert.equal(typeof localized["title"], "string", `${label} title`);
+            assert.equal(
+              localized["description"] === undefined,
+              description === undefined,
+              `${label} description`,
+            );
+            const {
+              title: _title,
+              description: _description,
+              ...structure
+            } = localized;
+            assert.deepEqual(
+              structure,
+              english,
+              `${label} differs from English`,
+            );
+          }
         }
-        assert.ok(
-          names.some((entry) => entry.name === `meta.${locale}.json`),
-          `${label} is missing`,
-        );
-        const localized = readMeta(file);
-        assert.equal(typeof localized["title"], "string", `${label} title`);
-        assert.equal(
-          localized["description"] === undefined,
-          description === undefined,
-          `${label} description`,
-        );
-        const {
-          title: _title,
-          description: _description,
-          ...structure
-        } = localized;
-        assert.deepEqual(structure, english, `${label} differs from English`);
+        for (const entry of names)
+          if (entry.isDirectory()) walk(join(directory, entry.name));
       }
-    }
-    for (const entry of names)
-      if (entry.isDirectory()) walk(join(directory, entry.name));
-  }
-  walk(root);
+      walk(root);
 
-  const folderNames: unknown[] = [];
-  const collect = (nodes: Node[]) => {
-    for (const node of nodes)
-      if (node.type === "folder") {
-        folderNames.push(node.name);
-        collect(node.children);
-      }
-  };
-  collect(docsSource().getPageTree("de").children);
-  assert.ok(folderNames.includes("Benutzerhandbuch"), String(folderNames));
-  assert.ok(!folderNames.includes("User guide"));
-});
+      const folderNames: unknown[] = [];
+      const collect = (nodes: Node[]) => {
+        for (const node of nodes)
+          if (node.type === "folder") {
+            folderNames.push(node.name);
+            collect(node.children);
+          }
+      };
+      collect((yield* docsSource).getPageTree("de").children);
+      assert.ok(folderNames.includes("Benutzerhandbuch"), String(folderNames));
+      assert.ok(!folderNames.includes("User guide"));
+    }),
+);
 
 void test("canonical and reciprocal hreflang links omit query data and use English x-default", () => {
   for (const locale of locales) {

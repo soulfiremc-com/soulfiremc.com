@@ -736,6 +736,17 @@
       }
     },
     {
+      // effectTest bodies build fixtures with environment variables, random IDs and
+      // dates, and assertions read Effect results inline.
+      "files": ["tests/**"],
+      "rules": {
+        "effecttsgo/process-env-in-effect": "off",
+        "effecttsgo/crypto-random-uuid-in-effect": "off",
+        "effecttsgo/global-date-in-effect": "off",
+        "effecttsgo/yield-in-call-argument": "off"
+      }
+    },
+    {
       // Scripts and tool config run as plain synchronous Node programs, not Effect code.
       "files": ["scripts/**/*.ts", "*.config.ts"],
       "rules": {

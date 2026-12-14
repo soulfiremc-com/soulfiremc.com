@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { effectTest } from "./effect-test";
 import { defined } from "./support/defined";
+import { assertFails } from "./support/effect";
 import { Deferred, Effect, Fiber, Record as EffectRecord } from "effect";
 import { createElement } from "react";
 import { render } from "react-email";
@@ -27,11 +29,12 @@ import { ExternalRequestError } from "../src/lib/backend-http";
 import { runWebsiteEffect } from "../src/lib/effect-runtime";
 import { reviewQuery } from "../src/lib/review-database";
 
-await test("provider aggregation bounds concurrency and preserves each provider's result", async () => {
-  let active = 0;
-  let maximum = 0;
-  await Effect.runPromise(
+effectTest(
+  "provider aggregation bounds concurrency and preserves each provider's result",
+  () =>
     Effect.gen(function* () {
+      let active = 0;
+      let maximum = 0;
       const started = yield* Deferred.make<undefined>();
       const release = yield* Deferred.make<undefined>();
       const program = loadAllAccountStock().pipe(
@@ -42,7 +45,9 @@ await test("provider aggregation bounds concurrency and preserves each provider'
               maximum = Math.max(maximum, active);
               if (active === 4) yield* Deferred.succeed(started, undefined);
               yield* Deferred.await(release);
-              return { stockByCategory: { "mfa-accounts": shop.slug.length } };
+              return {
+                stockByCategory: { "mfa-accounts": shop.slug.length },
+              };
             }).pipe(
               Effect.ensuring(
                 Effect.sync(() => {
@@ -64,17 +69,17 @@ await test("provider aggregation bounds concurrency and preserves each provider'
           defined(results[shop.slug]).stockByCategory?.["mfa-accounts"],
           shop.slug.length,
         );
+      assert.equal(active, 0);
+      assert.equal(maximum, 4);
     }),
-  );
-  assert.equal(active, 0);
-  assert.equal(maximum, 4);
-});
+);
 
-await test("cancelling provider aggregation closes all in-flight child programs", async () => {
-  let started = 0;
-  let closed = 0;
-  await Effect.runPromise(
+effectTest(
+  "cancelling provider aggregation closes all in-flight child programs",
+  () =>
     Effect.gen(function* () {
+      let started = 0;
+      let closed = 0;
       const ready = yield* Deferred.make<undefined>();
       const fiber = yield* loadAllAccountStock().pipe(
         Effect.provideService(AccountProviderSources, {
@@ -95,243 +100,270 @@ await test("cancelling provider aggregation closes all in-flight child programs"
       );
       yield* Deferred.await(ready);
       yield* Fiber.interrupt(fiber);
+      assert.equal(started, 4);
+      assert.equal(closed, 4);
     }),
-  );
-  assert.equal(started, 4);
-  assert.equal(closed, 4);
-});
+);
 
-await test("documentation assembly preserves page order and content across bounded work", async () => {
-  const pages: DocumentationPage[] = Array.from({ length: 9 }, (_, index) => ({
-    slugs: [String(index)],
-    url: `/docs/${index}`,
-    data: {
-      title: `Page ${index}`,
-      description: "Description",
-      getText: () => Promise.resolve(`Body ${index}`),
-    },
-  }));
-  const source = {
-    pages: Effect.succeed(pages),
-    openapi: () => Effect.succeed("API contract"),
-  };
-  const text = await Effect.runPromise(
-    fullDocumentationText().pipe(
-      Effect.provideService(DocumentationSource, source),
-    ),
-  );
-  assert.equal(
-    text,
-    pages
-      .map(
-        (page, index) =>
-          `# Page ${index}\nURL: ${page.url}\n\nDescription\n\nBody ${index}`,
-      )
-      .join("\n\n"),
-  );
-  assert.equal(
-    await Effect.runPromise(
-      documentationPageText({
-        slugs: ["fallback"],
-        url: "/docs/fallback",
-        data: {},
-      }).pipe(Effect.provideService(DocumentationSource, source)),
-    ),
-    "# fallback\nURL: /docs/fallback\n\n",
-  );
-  assert.equal(
-    await Effect.runPromise(
-      documentationPageText({
-        slugs: [],
-        url: "/api",
-        data: { type: "openapi" },
-      }).pipe(Effect.provideService(DocumentationSource, source)),
-    ),
-    "API contract",
-  );
-});
-
-await test("full documentation text leaves out generated API reference pages", async () => {
-  const text = await Effect.runPromise(
-    fullDocumentationText().pipe(
-      Effect.provideService(DocumentationSource, {
-        pages: Effect.succeed([
-          { slugs: ["guide"], url: "/docs/guide", data: { title: "Guide" } },
-          {
-            slugs: ["openapi", "call"],
-            url: "/docs/openapi/call",
-            data: { title: "Call", type: "openapi" },
-          },
-        ]),
-        openapi: () => Effect.succeed("API contract"),
-      }),
-    ),
-  );
-  assert.equal(text, "# Guide\nURL: /docs/guide\n\n");
-});
-
-await test("documentation cancellation stops pending page work before starting more pages", async () => {
-  let started = 0;
-  const controller = new AbortController();
-  let ready!: () => void;
-  const pending = new Promise<void>((resolve) => {
-    ready = resolve;
-  });
-  const pages = Array.from({ length: 10 }, (_, index): DocumentationPage => ({
-    slugs: [String(index)],
-    url: `/docs/${index}`,
-    data: {
-      getText: () => {
-        if (++started === 4) ready();
-        return new Promise(() => {});
-      },
-    },
-  }));
-  const result = Effect.runPromiseExit(
-    fullDocumentationText().pipe(
-      Effect.provideService(DocumentationSource, {
-        pages: Effect.succeed(pages),
-        openapi: () => Effect.succeed(""),
-      }),
-    ),
-    { signal: controller.signal },
-  );
-  await pending;
-  controller.abort();
-  await result;
-  assert.equal(started, 4);
-});
-
-await test("authentication email programs keep destination, subject, tokens and expiry contracts", async () => {
-  const messages: WebsiteEmail[] = [];
-  const user = { id: "user", email: "current@example.com" };
-  await Effect.runPromise(
+effectTest(
+  "documentation assembly preserves page order and content across bounded work",
+  () =>
     Effect.gen(function* () {
-      yield* authNotificationEffects.sendChangeEmailConfirmation({
-        user,
+      const pages: DocumentationPage[] = Array.from(
+        { length: 9 },
+        (_, index) => ({
+          slugs: [String(index)],
+          url: `/docs/${index}`,
+          data: {
+            title: `Page ${index}`,
+            description: "Description",
+            getText: () => Promise.resolve(`Body ${index}`),
+          },
+        }),
+      );
+      const source = {
+        pages: Effect.succeed(pages),
+        openapi: () => Effect.succeed("API contract"),
+      };
+      const text = yield* fullDocumentationText().pipe(
+        Effect.provideService(DocumentationSource, source),
+      );
+      assert.equal(
+        text,
+        pages
+          .map(
+            (page, index) =>
+              `# Page ${index}\nURL: ${page.url}\n\nDescription\n\nBody ${index}`,
+          )
+          .join("\n\n"),
+      );
+      assert.equal(
+        yield* documentationPageText({
+          slugs: ["fallback"],
+          url: "/docs/fallback",
+          data: {},
+        }).pipe(Effect.provideService(DocumentationSource, source)),
+        "# fallback\nURL: /docs/fallback\n\n",
+      );
+      assert.equal(
+        yield* documentationPageText({
+          slugs: [],
+          url: "/api",
+          data: { type: "openapi" },
+        }).pipe(Effect.provideService(DocumentationSource, source)),
+        "API contract",
+      );
+    }),
+);
+
+effectTest(
+  "full documentation text leaves out generated API reference pages",
+  () =>
+    Effect.gen(function* () {
+      const text = yield* fullDocumentationText().pipe(
+        Effect.provideService(DocumentationSource, {
+          pages: Effect.succeed([
+            { slugs: ["guide"], url: "/docs/guide", data: { title: "Guide" } },
+            {
+              slugs: ["openapi", "call"],
+              url: "/docs/openapi/call",
+              data: { title: "Call", type: "openapi" },
+            },
+          ]),
+          openapi: () => Effect.succeed("API contract"),
+        }),
+      );
+      assert.equal(text, "# Guide\nURL: /docs/guide\n\n");
+    }),
+);
+
+effectTest(
+  "documentation cancellation stops pending page work before starting more pages",
+  () =>
+    Effect.gen(function* () {
+      let started = 0;
+      let ready!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        ready = resolve;
+      });
+      const pages = Array.from(
+        { length: 10 },
+        (_, index): DocumentationPage => ({
+          slugs: [String(index)],
+          url: `/docs/${index}`,
+          data: {
+            getText: () => {
+              if (++started === 4) ready();
+              return new Promise(() => {});
+            },
+          },
+        }),
+      );
+      const fiber = yield* Effect.forkChild(
+        fullDocumentationText().pipe(
+          Effect.provideService(DocumentationSource, {
+            pages: Effect.succeed(pages),
+            openapi: () => Effect.succeed(""),
+          }),
+        ),
+        { startImmediately: true },
+      );
+      yield* Effect.promise(() => pending);
+      yield* Fiber.interrupt(fiber);
+      assert.equal(started, 4);
+    }),
+);
+
+effectTest(
+  "authentication email programs keep destination, subject, tokens and expiry contracts",
+  () =>
+    Effect.gen(function* () {
+      const messages: WebsiteEmail[] = [];
+      const user = { id: "user", email: "current@example.com" };
+      yield* Effect.gen(function* () {
+        yield* authNotificationEffects.sendChangeEmailConfirmation({
+          user,
+          newEmail: "new@example.com",
+          url: "https://example.com/confirm?token=private",
+        });
+        yield* authNotificationEffects.sendEmailOTP({
+          email: user.email,
+          otp: "123456",
+          type: "sign-in",
+        });
+      }).pipe(
+        Effect.provideService(WebsiteMailer, {
+          send: (email) =>
+            Effect.sync(() => {
+              messages.push(email);
+            }),
+        }),
+      );
+      assert.equal(messages.length, 2);
+      assert.equal(defined(messages[0]).to, "current@example.com");
+      assert.equal(
+        defined(messages[0]).subject,
+        "Approve your email change for SoulFire",
+      );
+      assert.deepEqual(defined(messages[0]).react.props, {
+        appName: "SoulFire",
+        currentEmail: user.email,
+        expirationMinutes: 60,
+        logoURL: "https://soulfiremc.com/logo.png",
         newEmail: "new@example.com",
         url: "https://example.com/confirm?token=private",
       });
-      yield* authNotificationEffects.sendEmailOTP({
-        email: user.email,
-        otp: "123456",
-        type: "sign-in",
-      });
-    }).pipe(
-      Effect.provideService(WebsiteMailer, {
-        send: (email) =>
-          Effect.sync(() => {
-            messages.push(email);
-          }),
-      }),
-    ),
-  );
-  assert.equal(messages.length, 2);
-  assert.equal(defined(messages[0]).to, "current@example.com");
-  assert.equal(
-    defined(messages[0]).subject,
-    "Approve your email change for SoulFire",
-  );
-  assert.deepEqual(defined(messages[0]).react.props, {
-    appName: "SoulFire",
-    currentEmail: user.email,
-    expirationMinutes: 60,
-    logoURL: "https://soulfiremc.com/logo.png",
-    newEmail: "new@example.com",
-    url: "https://example.com/confirm?token=private",
-  });
-  assert.equal(defined(messages[1]).subject, "Your sign-in code for SoulFire");
-  assert.equal(
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
-    (defined(messages[1]).react.props as { verificationCode: string })
-      .verificationCode,
-    "123456",
-  );
-  assert.equal(
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
-    (defined(messages[1]).react.props as { expirationMinutes: number })
-      .expirationMinutes,
-    5,
-  );
-});
-
-await test("code emails name their purpose and submit a readable plain-text part", async () => {
-  const submitted: WebsiteEmailSubmission[] = [];
-  const mailer = makeWebsiteMailer((email) => {
-    submitted.push(email);
-    return Effect.succeed({ error: null });
-  });
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      yield* authNotificationEffects.sendTwoFactorOTP({
-        user: { id: "user", email: "current@example.com" },
-        otp: "482913",
-      });
-      yield* authNotificationEffects.sendEmailOTP({
-        email: "new@example.com",
-        otp: "105274",
-        type: "change-email",
-      });
-    }).pipe(Effect.provideService(WebsiteMailer, mailer)),
-  );
-  const [twoFactor, changeEmail] = submitted;
-  assert.ok(twoFactor && changeEmail);
-  assert.equal(twoFactor.subject, "Your two-factor code for SoulFire");
-  assert.match(
-    await render(twoFactor.react),
-    /Your SoulFire two-factor code is 482913/u,
-  );
-  assert.match(twoFactor.text, /482913/u);
-  assert.match(twoFactor.text, /someone else might know your password/u);
-  assert.doesNotMatch(twoFactor.text, /two-factor code is/u);
-  assert.doesNotMatch(twoFactor.text, /typed your email address by mistake/u);
-  assert.equal(changeEmail.to, "new@example.com");
-  assert.match(
-    changeEmail.text,
-    /make new@example\.com the new email address of your SoulFire account/u,
-  );
-});
-
-await test("email submission is never retried and finishes before cancellation returns", async () => {
-  let calls = 0;
-  let complete!: () => void;
-  let began!: () => void;
-  const pending = new Promise<{ data: null; error: null }>((resolve) => {
-    complete = () => {
-      resolve({ data: null, error: null });
-    };
-  });
-  const started = new Promise<void>((resolve) => {
-    began = resolve;
-  });
-  const mailer = makeWebsiteMailer(() => {
-    calls++;
-    began();
-    return Effect.promise(() => pending);
-  });
-  const controller = new AbortController();
-  let settled = false;
-  const result = Effect.runPromiseExit(
-    mailer.send({
-      from: "from",
-      to: "to",
-      replyTo: "reply",
-      subject: "subject",
-      react: createElement("div", null, "Message"),
+      assert.equal(
+        defined(messages[1]).subject,
+        "Your sign-in code for SoulFire",
+      );
+      assert.equal(
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
+        (defined(messages[1]).react.props as { verificationCode: string })
+          .verificationCode,
+        "123456",
+      );
+      assert.equal(
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
+        (defined(messages[1]).react.props as { expirationMinutes: number })
+          .expirationMinutes,
+        5,
+      );
     }),
-    { signal: controller.signal },
-  ).then(() => {
-    settled = true;
-    return undefined;
-  });
-  await started;
-  controller.abort();
-  await Promise.resolve();
-  assert.equal(settled, false);
-  complete();
-  await result;
-  assert.equal(calls, 1);
-});
+);
+
+effectTest(
+  "code emails name their purpose and submit a readable plain-text part",
+  () =>
+    Effect.gen(function* () {
+      const submitted: WebsiteEmailSubmission[] = [];
+      const mailer = makeWebsiteMailer((email) => {
+        submitted.push(email);
+        return Effect.succeed({ error: null });
+      });
+      yield* Effect.gen(function* () {
+        yield* authNotificationEffects.sendTwoFactorOTP({
+          user: { id: "user", email: "current@example.com" },
+          otp: "482913",
+        });
+        yield* authNotificationEffects.sendEmailOTP({
+          email: "new@example.com",
+          otp: "105274",
+          type: "change-email",
+        });
+      }).pipe(Effect.provideService(WebsiteMailer, mailer));
+      const [twoFactor, changeEmail] = submitted;
+      assert.ok(twoFactor && changeEmail);
+      assert.equal(twoFactor.subject, "Your two-factor code for SoulFire");
+      assert.match(
+        yield* Effect.promise(() => render(twoFactor.react)),
+        /Your SoulFire two-factor code is 482913/u,
+      );
+      assert.match(twoFactor.text, /482913/u);
+      assert.match(twoFactor.text, /someone else might know your password/u);
+      assert.doesNotMatch(twoFactor.text, /two-factor code is/u);
+      assert.doesNotMatch(
+        twoFactor.text,
+        /typed your email address by mistake/u,
+      );
+      assert.equal(changeEmail.to, "new@example.com");
+      assert.match(
+        changeEmail.text,
+        /make new@example\.com the new email address of your SoulFire account/u,
+      );
+    }),
+);
+
+effectTest(
+  "email submission is never retried and finishes before cancellation returns",
+  () =>
+    Effect.gen(function* () {
+      let calls = 0;
+      let complete!: () => void;
+      let began!: () => void;
+      const pending = new Promise<{ data: null; error: null }>((resolve) => {
+        complete = () => {
+          resolve({ data: null, error: null });
+        };
+      });
+      const started = new Promise<void>((resolve) => {
+        began = resolve;
+      });
+      const mailer = makeWebsiteMailer(() => {
+        calls++;
+        began();
+        return Effect.promise(() => pending);
+      });
+      let settled = false;
+      const fiber = yield* Effect.forkChild(
+        mailer
+          .send({
+            from: "from",
+            to: "to",
+            replyTo: "reply",
+            subject: "subject",
+            react: createElement("div", null, "Message"),
+          })
+          .pipe(
+            Effect.onExit(() =>
+              Effect.sync(() => {
+                settled = true;
+              }),
+            ),
+          ),
+        { startImmediately: true },
+      );
+      yield* Effect.promise(() => started);
+      const cancellation = yield* Effect.forkChild(Fiber.interrupt(fiber), {
+        startImmediately: true,
+      });
+      yield* Effect.yieldNow;
+      assert.equal(settled, false);
+      complete();
+      yield* Fiber.join(cancellation);
+      assert.equal(calls, 1);
+    }),
+);
 
 await test("public failures preserve messages while excluding provider credentials and typed fields", async () => {
   const internal = EmailDeliveryError.make({
@@ -395,62 +427,76 @@ await test("typed failures log as warnings and defects log as errors", async (t)
   assert.deepEqual(levels, ["WARN", "ERROR"]);
 });
 
-await test("an executing review statement settles before cancellation returns", async () => {
-  let began!: () => void;
-  let finish!: () => void;
-  const started = new Promise<void>((resolve) => {
-    began = resolve;
-  });
-  const pending = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  const controller = new AbortController();
-  let settled = false;
-  const result = Effect.runPromiseExit(
-    reviewQuery("publish-review", () => {
-      began();
-      return pending;
+effectTest(
+  "an executing review statement settles before cancellation returns",
+  () =>
+    Effect.gen(function* () {
+      let began!: () => void;
+      let finish!: () => void;
+      const started = new Promise<void>((resolve) => {
+        began = resolve;
+      });
+      const pending = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      let settled = false;
+      const fiber = yield* Effect.forkChild(
+        reviewQuery("publish-review", () => {
+          began();
+          return pending;
+        }).pipe(
+          Effect.onExit(() =>
+            Effect.sync(() => {
+              settled = true;
+            }),
+          ),
+        ),
+        { startImmediately: true },
+      );
+      yield* Effect.promise(() => started);
+      const cancellation = yield* Effect.forkChild(Fiber.interrupt(fiber), {
+        startImmediately: true,
+      });
+      yield* Effect.yieldNow;
+      assert.equal(settled, false);
+      finish();
+      yield* Fiber.join(cancellation);
+      assert.equal(settled, true);
     }),
-    { signal: controller.signal },
-  ).then(() => {
-    settled = true;
-    return undefined;
-  });
-  await started;
-  controller.abort();
-  await Promise.resolve();
-  assert.equal(settled, false);
-  finish();
-  await result;
-  assert.equal(settled, true);
-});
+);
 
-await test("email rejection and lost acknowledgements produce one submission each", async () => {
-  let calls = 0;
-  const mailer = makeWebsiteMailer(() => {
-    if (++calls === 1)
-      return Effect.succeed({ error: { message: "private provider body" } });
-    return Effect.fail(
-      ExternalRequestError.make({
-        url: "https://api.resend.com/emails",
+effectTest(
+  "email rejection and lost acknowledgements produce one submission each",
+  () =>
+    Effect.gen(function* () {
+      let calls = 0;
+      const mailer = makeWebsiteMailer(() => {
+        if (++calls === 1)
+          return Effect.succeed({
+            error: { message: "private provider body" },
+          });
+        return Effect.fail(
+          ExternalRequestError.make({
+            url: "https://api.resend.com/emails",
+            reason: "transport",
+            retryable: false,
+          }),
+        );
+      });
+      const message: WebsiteEmail = {
+        from: "from",
+        to: "to",
+        replyTo: "reply",
+        subject: "subject",
+        react: createElement("div", null, "Message"),
+      };
+      yield* assertFails(mailer.send(message), {
+        reason: "rejected",
+      });
+      assert.equal(calls, 1);
+      yield* assertFails(mailer.send(message), {
         reason: "transport",
-        retryable: false,
-      }),
-    );
-  });
-  const message: WebsiteEmail = {
-    from: "from",
-    to: "to",
-    replyTo: "reply",
-    subject: "subject",
-    react: createElement("div", null, "Message"),
-  };
-  await assert.rejects(Effect.runPromise(mailer.send(message)), {
-    reason: "rejected",
-  });
-  assert.equal(calls, 1);
-  await assert.rejects(Effect.runPromise(mailer.send(message)), {
-    reason: "transport",
-  });
-  assert.equal(calls, 2);
-});
+      });
+      assert.equal(calls, 2);
+    }),
+);
