@@ -1,5 +1,5 @@
 import { Config, Console, Effect, FileSystem, Path, Schema } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import { HttpClient } from "effect/http";
 import { commandOutput } from "./lib/command";
 import { runMain } from "./lib/run-main";
 
@@ -142,5 +142,4 @@ const syncSdkVersion = Effect.fn("syncSdkVersion")(function* () {
   );
 });
 
-// oxlint-disable-next-line effecttsgo/strict-effect-provide -- The script entry point provides its HTTP client once.
-runMain(syncSdkVersion().pipe(Effect.provide(FetchHttpClient.layer)));
+runMain(syncSdkVersion());

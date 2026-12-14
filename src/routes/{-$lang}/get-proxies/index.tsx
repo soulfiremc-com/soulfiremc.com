@@ -85,6 +85,11 @@ const proxiesSearchSchema = Schema.Struct({
   ),
 });
 
+/** The search values that prerendering and the hydration render use. */
+const defaultProxiesSearch = Result.getOrThrow(
+  Schema.decodeResult(proxiesSearchSchema)({}),
+);
+
 const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
 
 const PENDING_SEARCH_STYLE_ID = "get-proxies-pending-search";
@@ -203,11 +208,7 @@ const ProviderCard = memo(function ProviderCard({
 function MainContent() {
   const t = useT();
   const { summaries, summaryStatus } = useReviews("proxy", proxyReviewSlugs);
-  const search = usePrerenderedSearch(
-    Route.useSearch(),
-    // oxlint-disable-next-line effecttsgo/schema-sync -- React render needs the default search values synchronously.
-    Schema.decodeSync(proxiesSearchSchema)({}),
-  );
+  const search = usePrerenderedSearch(Route.useSearch(), defaultProxiesSearch);
   const { sort } = search;
   // Older links can name a badge that every provider has. It cannot narrow
   // the list, so ignore it.

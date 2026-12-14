@@ -50,7 +50,7 @@ export async function runEffectTest<
   );
   const program = Effect.suspend(self).pipe(
     Effect.scoped,
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- Each test is an entry point.
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- runEffectTest is the entry point for each test, which builds its own layer so the layer is released when the test ends.
     Effect.provide(layer),
   );
   const controller = new AbortController();

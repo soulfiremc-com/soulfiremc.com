@@ -1,5 +1,5 @@
 import { Config, Console, Effect } from "effect";
-import { FetchHttpClient, HttpBody, HttpClient } from "effect/http";
+import { HttpBody, HttpClient } from "effect/http";
 import { runMain } from "./lib/run-main";
 import {
   decodeJson,
@@ -65,5 +65,4 @@ const registerDiscordMetadata = Effect.fn("registerDiscordMetadata")(
   },
 );
 
-// oxlint-disable-next-line effecttsgo/strict-effect-provide -- The script entry point provides its HTTP client once.
-runMain(registerDiscordMetadata().pipe(Effect.provide(FetchHttpClient.layer)));
+runMain(registerDiscordMetadata());

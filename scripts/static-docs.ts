@@ -1,7 +1,7 @@
 import { locales, localizePath, splitLocalePath } from "../src/lib/i18n.ts";
-import { Console, Effect, FileSystem, Layer, Path, Schema } from "effect";
+import { Console, Effect, FileSystem, Path, Schema } from "effect";
 import { Digest } from "effect/crypto";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import { HttpClient } from "effect/http";
 import { fromCrossJSON, type SerovalNode, toJSONAsync } from "seroval";
 import { type Plugin, preview, type ViteBuilder } from "vite";
 import { listFiles } from "./lib/files.ts";
@@ -212,9 +212,7 @@ export function staticDocsMetadata(): Plugin {
       handler: (builder) =>
         // oxlint-disable-next-line eslint/no-restricted-properties -- Vite's buildApp hook must return a Promise, so the docs snapshot runs as its own program here.
         Effect.runPromise(
-          snapshotDocsMetadata(builder).pipe(
-            Effect.provide(Layer.merge(FetchHttpClient.layer, scriptLayer)),
-          ),
+          snapshotDocsMetadata(builder).pipe(Effect.provide(scriptLayer)),
         ),
     },
   };

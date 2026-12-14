@@ -1,6 +1,6 @@
 import { Client, GatewayIntentBits } from "discord.js";
 import { Config, Console, Effect, FileSystem, Path } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import { HttpClient } from "effect/http";
 import { commandOutput } from "./lib/command";
 import { runMain } from "./lib/run-main";
 import { ScriptError, scriptError, tryPromise } from "./lib/script-error";
@@ -113,5 +113,4 @@ const fetchDiscordIcons = Effect.fn("fetchDiscordIcons")(function* () {
   return yield* Console.log("Done!");
 });
 
-// oxlint-disable-next-line effecttsgo/strict-effect-provide -- The script entry point provides its HTTP client once.
-runMain(fetchDiscordIcons().pipe(Effect.provide(FetchHttpClient.layer)));
+runMain(fetchDiscordIcons());

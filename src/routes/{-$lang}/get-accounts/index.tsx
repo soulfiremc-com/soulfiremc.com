@@ -181,6 +181,11 @@ const accountsSearchSchema = Schema.Struct({
 
 type AccountsSearch = typeof accountsSearchSchema.Type;
 
+/** The search values that prerendering and the hydration render use. */
+const defaultAccountsSearch = Result.getOrThrow(
+  Schema.decodeResult(accountsSearchSchema)({}),
+);
+
 const PENDING_SEARCH_STYLE_ID = "get-accounts-pending-search";
 
 // The prerendered HTML always lists every provider in the default order. When
@@ -491,8 +496,7 @@ function MainContent() {
   const { summaries, summaryStatus } = useReviews("account", slugs);
   const { category, badges, sort } = usePrerenderedSearch(
     Route.useSearch(),
-    // oxlint-disable-next-line effecttsgo/schema-sync -- React render needs the default search values synchronously.
-    Schema.decodeSync(accountsSearchSchema)({}),
+    defaultAccountsSearch,
   );
   const navigate = Route.useNavigate();
   const resultsRef = useRef<HTMLDivElement>(null);
