@@ -110,19 +110,17 @@ export function cpuFromArchitectureHints(
   return null;
 }
 
-export async function detectDownloadCpuFromHints(
+export function detectDownloadCpuFromHints(
   browser: NavigatorWithUserAgentData,
 ): Promise<ClientDownloadArch | null> {
   const getHighEntropyValues = browser.userAgentData?.getHighEntropyValues;
-  if (!getHighEntropyValues) return null;
+  if (!getHighEntropyValues) return Promise.resolve(null);
   try {
-    return cpuFromArchitectureHints(
-      await getHighEntropyValues.call(browser.userAgentData, [
-        "architecture",
-        "bitness",
-      ]),
-    );
+    return getHighEntropyValues
+      .call(browser.userAgentData, ["architecture", "bitness"])
+      .then(cpuFromArchitectureHints)
+      .catch(() => null);
   } catch {
-    return null;
+    return Promise.resolve(null);
   }
 }

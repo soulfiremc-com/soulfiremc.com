@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, getRequestHost } from "@tanstack/react-start/server";
-import { Effect, Schema } from "effect";
+import { DateTime, Effect, Schema } from "effect";
 import { HttpClient } from "effect/http";
 import { getShopBySlug } from "@/lib/accounts-data";
 import { runWebsiteEffect } from "@/lib/effect-runtime";
@@ -125,7 +125,9 @@ function readSessionUser(request: Request, disableCookieCache: boolean) {
             role: session.user.role,
             // The cookie cache stores the session as JSON, so the date can
             // arrive as a string.
-            createdAt: new Date(session.user.createdAt),
+            createdAt: DateTime.toDateUtc(
+              DateTime.makeUnsafe(session.user.createdAt),
+            ),
           }
         : null,
     ),

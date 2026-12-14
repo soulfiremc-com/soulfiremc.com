@@ -1,7 +1,9 @@
 import { Effect, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
 import { requestJson, requestText } from "@/lib/backend-http";
-import type { ClientReleaseManifest } from "@/lib/download-links";
+import {
+  createClientDownloads,
+  createServerDownloads,
+} from "@/lib/download-links";
 
 const CLIENT_LATEST_JSON_URL =
   "https://github.com/soulfiremc-com/SoulFireClient/releases/latest/download/latest.json";
@@ -22,14 +24,30 @@ export const serverVersionEffect = requestText(SERVER_VERSION_URL).pipe(
   Effect.map((version) => version.trim() || undefined),
 );
 
-export async function getClientReleaseManifest(): Promise<ClientReleaseManifest> {
-  return Effect.runPromise(
-    clientReleaseManifestEffect.pipe(Effect.provide(FetchHttpClient.layer)),
-  );
-}
+/**
+ * The latest app and server release. A failed lookup falls back to the
+ * release page links instead of failing the page.
+ */
+export const latestReleaseEffect = Effect.all(
+  [
+    clientReleaseManifestEffect.pipe(
+      Effect.catchCause(() => Effect.succeed(null)),
+    ),
+    serverVersionEffect.pipe(Effect.catchCause(() => Effect.undefined)),
+  ],
+  { concurrency: "unbounded" },
+).pipe(
+  Effect.map(([clientManifest, serverVersionFile]) => {
+    const serverVersion =
+      serverVersionFile ?? clientManifest?.version.trim() ?? "latest";
+    const clientVersion = clientManifest?.version.trim() ?? "latest";
 
-export async function getServerVersion(): Promise<string | undefined> {
-  return Effect.runPromise(
-    serverVersionEffect.pipe(Effect.provide(FetchHttpClient.layer)),
-  );
-}
+    return {
+      clientDownloads: createClientDownloads(clientManifest),
+      releaseDate: clientManifest?.pub_date?.trim() || null,
+      releaseName: clientVersion,
+      serverDownloads: createServerDownloads(serverVersion),
+    };
+  }),
+  Effect.withSpan("Releases.latest"),
+);

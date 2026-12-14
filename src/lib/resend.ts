@@ -1,5 +1,5 @@
 import { Config, ConfigProvider, Context, Schema, Effect } from "effect";
-import { FetchHttpClient, HttpBody, HttpClientRequest } from "effect/http";
+import { HttpBody, HttpClient, HttpClientRequest } from "effect/http";
 import { render } from "react-email";
 import { requestVoid } from "@/lib/backend-http";
 import { runWebsiteEffect } from "@/lib/effect-runtime";
@@ -47,6 +47,17 @@ const RESEND_EMAILS_URL = "https://api.resend.com/emails";
 /** Bounds a hung submission so the sign-up or reset request still settles. */
 const RESEND_TIMEOUT_MS = 15_000;
 
+const resendEmailBody = Schema.fromJsonString(
+  Schema.Struct({
+    from: Schema.String,
+    to: Schema.String,
+    reply_to: Schema.String,
+    subject: Schema.String,
+    html: Schema.String,
+    text: Schema.String,
+  }),
+);
+
 /**
  * Submits one email through Resend's REST API with the shared HTTP helper, so
  * the call has a deadline and is never retried. A non-2xx response is a
@@ -61,22 +72,25 @@ export function submitToResend(email: WebsiteEmailSubmission) {
     ),
     Effect.orElseSucceed(() => ""),
     Effect.flatMap((apiKey) =>
-      requestVoid(
-        HttpClientRequest.post(RESEND_EMAILS_URL, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-          body: HttpBody.text(
-            JSON.stringify({
-              from: email.from,
-              to: email.to,
-              reply_to: email.replyTo,
-              subject: email.subject,
-              html: email.html,
-              text: email.text,
+      Schema.encodeEffect(resendEmailBody)({
+        from: email.from,
+        to: email.to,
+        reply_to: email.replyTo,
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+      }).pipe(
+        // Every field is a string, so encoding cannot fail.
+        Effect.orDie,
+        Effect.flatMap((body) =>
+          requestVoid(
+            HttpClientRequest.post(RESEND_EMAILS_URL, {
+              headers: { Authorization: `Bearer ${apiKey}` },
+              body: HttpBody.text(body, "application/json"),
             }),
-            "application/json",
+            { timeoutMs: RESEND_TIMEOUT_MS, retries: 0 },
           ),
-        }),
-        { timeoutMs: RESEND_TIMEOUT_MS, retries: 0 },
+        ),
       ),
     ),
     Effect.as({ error: null }),
@@ -91,30 +105,31 @@ export function submitToResend(email: WebsiteEmailSubmission) {
 // "prepare" failure and never reaches Resend.
 function prepareEmail(email: WebsiteEmail) {
   return Effect.tryPromise({
-    try: async (): Promise<WebsiteEmailSubmission> => {
-      const [html, text] = await Promise.all([
+    try: () =>
+      Promise.all([
         render(email.react),
         render(email.react, { plainText: true }),
-      ]);
-      return { ...email, html, text };
-    },
+      ]),
     catch: (cause) => EmailDeliveryError.make({ reason: "prepare", cause }),
-  });
+  }).pipe(
+    Effect.map(([html, text]): WebsiteEmailSubmission => ({
+      ...email,
+      html,
+      text,
+    })),
+  );
 }
 
-export function makeWebsiteMailer(
-  submit: (email: WebsiteEmailSubmission) => Promise<{ error: unknown }> = (
-    email,
-  ) =>
-    Effect.runPromise(
-      submitToResend(email).pipe(Effect.provide(FetchHttpClient.layer)),
-    ),
+export function makeWebsiteMailer<E>(
+  submit: (
+    email: WebsiteEmailSubmission,
+  ) => Effect.Effect<{ readonly error: unknown }, E>,
 ): Context.Service.Shape<typeof WebsiteMailer> {
   const submitEmail = (email: WebsiteEmailSubmission) =>
-    Effect.tryPromise({
-      try: () => submit(email),
-      catch: (cause) => EmailDeliveryError.make({ reason: "transport", cause }),
-    }).pipe(
+    submit(email).pipe(
+      Effect.mapError((cause) =>
+        EmailDeliveryError.make({ reason: "transport", cause }),
+      ),
       Effect.flatMap(({ error }) =>
         error
           ? Effect.fail(
@@ -143,11 +158,21 @@ export const sendEmailEffect = Effect.fn("Email.send")(function* (
   yield* mailer.send({ from, to, replyTo, subject, react });
 });
 
+/** The mailer that submits through Resend with the current HTTP client. */
+const resendMailer = Effect.gen(function* () {
+  const client = yield* HttpClient.HttpClient;
+  return makeWebsiteMailer((email) =>
+    submitToResend(email).pipe(
+      Effect.provideService(HttpClient.HttpClient, client),
+    ),
+  );
+});
+
 /** Better Auth owns the callback; application email programs compose before this edge. */
 export function runEmailEffect<A, E>(
   program: Effect.Effect<A, E, WebsiteMailer>,
 ) {
   return runWebsiteEffect(
-    program.pipe(Effect.provideService(WebsiteMailer, makeWebsiteMailer())),
+    program.pipe(Effect.provideServiceEffect(WebsiteMailer, resendMailer)),
   );
 }

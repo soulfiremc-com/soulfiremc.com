@@ -1,3 +1,4 @@
+import { Equal } from "effect";
 import type { AggregateRating, Review as SchemaReview } from "schema-dts";
 
 export type ItemType = "account" | "proxy" | "resource";
@@ -48,7 +49,7 @@ export function isSameReviewItems(
 ) {
   return (
     previousKey[1] === nextKey[1] &&
-    JSON.stringify(previousKey[2]) === JSON.stringify(nextKey[2]) &&
+    Equal.equals(previousKey[2], nextKey[2]) &&
     previousKey[3] === nextKey[3]
   );
 }

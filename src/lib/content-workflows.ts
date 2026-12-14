@@ -17,7 +17,7 @@ export class DocumentationError extends Schema.TaggedError<
   DocumentationError,
   { readonly brand: unique symbol }
 >()("DocumentationError", {
-  operation: Schema.Literals(["source", "page", "openapi"]),
+  operation: Schema.Literals(["source", "page", "openapi", "search"]),
   cause: Schema.Unknown,
 }) {
   override get message() {

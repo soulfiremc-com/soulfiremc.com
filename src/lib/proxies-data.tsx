@@ -1,3 +1,4 @@
+import { DateTime } from "effect";
 import type { MessageKey } from "@/lib/messages";
 import {
   Building2,
@@ -62,7 +63,7 @@ export type LimitedCoupon = {
 
 export function isLimitedCouponActive(
   coupon: LimitedCoupon,
-  now = Date.now(),
+  now = DateTime.toEpochMillis(DateTime.nowUnsafe()),
 ): boolean {
   return now < Date.parse(coupon.endsAt);
 }

@@ -1,6 +1,16 @@
+import { Option, Result, Schema } from "effect";
 import type { ItemType } from "@/lib/review-core";
 
 export type ReviewDraft = { rating: number; body: string };
+
+// Saving keeps any draft. Reading accepts only a complete, valid draft.
+const encodeDraft = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
+const reviewDraftJson = Schema.fromJsonString(
+  Schema.Struct({
+    rating: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 })),
+    body: Schema.String,
+  }),
+);
 
 type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -25,7 +35,10 @@ export function saveReviewDraft(
   storage = sessionDraftStorage(),
 ) {
   try {
-    storage?.setItem(reviewDraftKey(itemType, slug), JSON.stringify(draft));
+    storage?.setItem(
+      reviewDraftKey(itemType, slug),
+      Result.getOrThrow(encodeDraft(draft)),
+    );
   } catch {
     // A full or blocked storage only loses the draft.
   }
@@ -42,26 +55,10 @@ export function takeReviewDraft(
     const value = storage?.getItem(key);
     storage?.removeItem(key);
     if (!value) return null;
-    const draft: unknown = JSON.parse(value);
-    if (
-      typeof draft !== "object" ||
-      draft === null ||
-      !("rating" in draft) ||
-      !("body" in draft)
-    ) {
-      return null;
-    }
-    const { rating, body } = draft;
-    if (
-      typeof rating !== "number" ||
-      !Number.isInteger(rating) ||
-      rating < 1 ||
-      rating > 5 ||
-      typeof body !== "string"
-    ) {
-      return null;
-    }
-    return { rating, body: body.slice(0, 2000) };
+    return Schema.decodeOption(reviewDraftJson)(value).pipe(
+      Option.map(({ rating, body }) => ({ rating, body: body.slice(0, 2000) })),
+      Option.getOrNull,
+    );
   } catch {
     return null;
   }

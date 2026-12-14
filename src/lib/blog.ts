@@ -1,3 +1,4 @@
+import { DateTime } from "effect";
 import type { InferPageType } from "fumadocs-core/source";
 import { pickRelatedPosts } from "@/lib/blog-related";
 import { blogSource } from "@/lib/source";
@@ -21,12 +22,16 @@ export function getReadingTime(structuredData?: {
   return Math.max(1, Math.round(words / 200));
 }
 
+function postTime(page: BlogPage) {
+  return page.data.date
+    ? DateTime.toEpochMillis(DateTime.makeUnsafe(page.data.date))
+    : 0;
+}
+
 export function getSortedBlogPages() {
-  return blogSource.getPages().toSorted((left, right) => {
-    const leftDate = left.data.date ? new Date(left.data.date).getTime() : 0;
-    const rightDate = right.data.date ? new Date(right.data.date).getTime() : 0;
-    return rightDate - leftDate;
-  });
+  return blogSource
+    .getPages()
+    .toSorted((left, right) => postTime(right) - postTime(left));
 }
 
 export function getBlogPostSummary(page: BlogPage) {

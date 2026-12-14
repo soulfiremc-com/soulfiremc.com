@@ -1,3 +1,4 @@
+import { DateTime } from "effect";
 import { defineI18n } from "fumadocs-core/i18n";
 
 export const locales = ["en", "de", "pl", "ru"] as const;
@@ -64,7 +65,7 @@ export function formatLocaleDate(date: Date | string | number, locale: Locale) {
   return new Intl.DateTimeFormat(locale, {
     dateStyle: "long",
     timeZone: "UTC",
-  }).format(new Date(date));
+  }).format(DateTime.toEpochMillis(DateTime.makeUnsafe(date)));
 }
 
 /** Whole euro amounts, such as "€5" in English and "5 €" in German. */

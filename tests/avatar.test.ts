@@ -33,7 +33,7 @@ await test("the user's own avatar keeps uploads and replaces stored Gravatar URL
 await test("Gravatar URLs use the SHA-256 hash of the normalized email", async () => {
   // The example hash from Gravatar's email hashing guide.
   assert.equal(
-    await getGravatarUrl(" MyEmailAddress@example.com "),
+    await Effect.runPromise(getGravatarUrl(" MyEmailAddress@example.com ")),
     "https://www.gravatar.com/avatar/84059b07d4be67b806386c0aad8070a23f18836bbaae342275dc0a83414c32ee?d=404&s=160",
   );
 });

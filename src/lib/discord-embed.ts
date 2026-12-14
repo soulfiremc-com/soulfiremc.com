@@ -1,3 +1,4 @@
+import { Result, Schema } from "effect";
 import type {
   APIContainerComponent,
   ButtonStyle,
@@ -54,8 +55,13 @@ function publicUrl(value: string, maximum = 512) {
   }
 }
 
+const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
+
 export function serializeDiscordEmbed(component: APIContainerComponent) {
-  return JSON.stringify({ component }).replaceAll("<", String.raw`\u003c`);
+  return Result.getOrThrow(encodeJson({ component })).replaceAll(
+    "<",
+    String.raw`\u003c`,
+  );
 }
 
 export function createDiscordEmbed(

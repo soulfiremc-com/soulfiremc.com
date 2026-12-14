@@ -1,6 +1,6 @@
 import { type Context, Effect } from "effect";
 import { getOpenApiPageText, isOpenApiPage } from "@/lib/docs/openapi";
-import { getSource } from "@/lib/source";
+import { loadDocsSource } from "@/lib/source";
 import {
   DocumentationError,
   DocumentationSource,
@@ -15,10 +15,7 @@ const sourceFailure = (cause: unknown) =>
 
 const documentationSource: ContextShape = {
   pages: Effect.gen(function* () {
-    const source = yield* Effect.tryPromise({
-      try: () => getSource(),
-      catch: sourceFailure,
-    });
+    const source = yield* loadDocsSource;
     return yield* Effect.try({
       try: () => source.getPages("en"),
       catch: sourceFailure,
@@ -36,12 +33,10 @@ const documentationSource: ContextShape = {
 };
 type ContextShape = Context.Service.Shape<typeof DocumentationSource>;
 
-export function getLLMText(page: DocumentationPage, signal?: AbortSignal) {
-  return runWebsiteEffect(
-    documentationPageText(page).pipe(
-      Effect.provideService(DocumentationSource, documentationSource),
-    ),
-    signal,
+/** The Markdown copy of one docs page. */
+export function llmText(page: DocumentationPage) {
+  return documentationPageText(page).pipe(
+    Effect.provideService(DocumentationSource, documentationSource),
   );
 }
 

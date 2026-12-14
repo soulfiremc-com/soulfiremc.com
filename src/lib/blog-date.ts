@@ -1,3 +1,5 @@
+import { DateTime } from "effect";
+
 const blogDateFormat = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   month: "short",
@@ -11,5 +13,7 @@ const blogDateFormat = new Intl.DateTimeFormat("en-US", {
  * and make the client render differ from the server render.
  */
 export function formatBlogDate(value: string | Date) {
-  return blogDateFormat.format(new Date(value));
+  return blogDateFormat.format(
+    DateTime.toEpochMillis(DateTime.makeUnsafe(value)),
+  );
 }

@@ -1,4 +1,4 @@
-import { Number as EffectNumber, Option } from "effect";
+import { DateTime, Number as EffectNumber, Option } from "effect";
 import type { OutboundClickDailyCount } from "@/lib/outbound-click-count";
 
 export const PARTNER_CLICK_REPORT_DAYS = [7, 30, 90] as const;
@@ -67,12 +67,11 @@ export type PartnerClickReport = {
   listStatsStatus: PartnerListStatsStatus;
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 function shiftDay(day: string, offset: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + offset * DAY_MS)
-    .toISOString()
-    .slice(0, 10);
+  return DateTime.makeUnsafe(`${day}T00:00:00Z`).pipe(
+    DateTime.add({ days: offset }),
+    DateTime.formatIsoDateUtc,
+  );
 }
 
 /** The first UTC day of the current and the previous period. */

@@ -1,3 +1,4 @@
+import { Option, Schema } from "effect";
 import type { PostHog, Properties } from "posthog-js";
 import type {
   AnalyticsEventCatalog,
@@ -17,6 +18,9 @@ export type AnalyticsConsent = "granted" | "denied" | "pending";
 
 // PostHog's own consent key, so choices made before lazy loading still apply.
 const CONSENT_STORAGE_KEY = `__ph_opt_in_out_${POSTHOG_KEY}`;
+const decodeConsent = Schema.decodeOption(
+  Schema.fromJsonString(Schema.Unknown),
+);
 
 /** Reads the stored consent choice without loading posthog-js. */
 export function readAnalyticsConsent(): AnalyticsConsent {
@@ -24,7 +28,10 @@ export function readAnalyticsConsent(): AnalyticsConsent {
   try {
     const raw = globalThis.localStorage.getItem(CONSENT_STORAGE_KEY);
     if (raw === null) return "pending";
-    const value = String(JSON.parse(raw)).toLowerCase();
+    const stored = decodeConsent(raw);
+    // Unreadable values behave like a first visit.
+    if (Option.isNone(stored)) return "pending";
+    const value = String(stored.value).toLowerCase();
     if (["1", "true", "yes"].includes(value)) return "granted";
     if (["0", "false", "no"].includes(value)) return "denied";
   } catch {
@@ -76,15 +83,16 @@ function loadPostHog(): Promise<PostHog | null> {
 }
 
 /** Stores the visitor's banner choice and sends errors queued before it. */
-export async function applyAnalyticsConsent(
+export function applyAnalyticsConsent(
   status: "granted" | "denied",
 ): Promise<PostHog | null> {
-  const posthog = await loadPostHog();
-  if (!posthog) return null;
-  if (status === "granted") posthog.opt_in_capturing();
-  else posthog.opt_out_capturing();
-  flushEarlyExceptions(posthog);
-  return posthog;
+  return loadPostHog().then((posthog) => {
+    if (!posthog) return null;
+    if (status === "granted") posthog.opt_in_capturing();
+    else posthog.opt_out_capturing();
+    flushEarlyExceptions(posthog);
+    return posthog;
+  });
 }
 
 /**

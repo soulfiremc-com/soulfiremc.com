@@ -1,5 +1,7 @@
+import { Effect } from "effect";
 import type * as PageTree from "fumadocs-core/page-tree";
 import { createFromSource } from "fumadocs-core/search/server";
+import { DocumentationError } from "@/lib/content-workflows";
 import type { Locale } from "@/lib/i18n";
 import { replaceSdkReleaseTokens } from "@/lib/sdk-release";
 
@@ -105,25 +107,26 @@ export function getSidebarBreadcrumbs(
   return breadcrumbs;
 }
 
-const searchAPIs = new Map<Locale, ReturnType<typeof createSearchAPI>>();
+const searchFailure = (cause: unknown) =>
+  DocumentationError.make({ operation: "search", cause });
 
-export async function exportDocsSearch(locale: Locale) {
-  let api = searchAPIs.get(locale);
-  if (!api) {
-    api = createSearchAPI(locale).catch((error: unknown) => {
-      searchAPIs.delete(locale);
-      throw error;
-    });
-    searchAPIs.set(locale, api);
-  }
-  return (await api).staticGET();
-}
+const createSearchAPI = Effect.fn("Docs.searchAPI")(function* (locale: Locale) {
+  const [{ getOpenApiStructuredData, isOpenApiPage }, { loadDocsSource }] =
+    yield* Effect.all(
+      [
+        Effect.tryPromise({
+          try: () => import("@/lib/docs/openapi"),
+          catch: searchFailure,
+        }),
+        Effect.tryPromise({
+          try: () => import("@/lib/source"),
+          catch: searchFailure,
+        }),
+      ],
+      { concurrency: "unbounded" },
+    );
 
-async function createSearchAPI(locale: Locale) {
-  const [{ getOpenApiStructuredData, isOpenApiPage }, { getSource }] =
-    await Promise.all([import("@/lib/docs/openapi"), import("@/lib/source")]);
-
-  const source = await getSource();
+  const source = yield* loadDocsSource;
   const breadcrumbs = getSidebarBreadcrumbs(source.getPageTree(locale));
   return createFromSource(
     { ...source, getPages: () => source.getPages(locale) },
@@ -131,35 +134,67 @@ async function createSearchAPI(locale: Locale) {
       // Search ranks by relevance only. A sort index adds about a quarter to
       // the static index that every visitor downloads when opening search.
       sort: { enabled: false },
-      buildIndex: async (page) => {
-        const pageData: unknown = page.data;
-        const structuredData = isOpenApiPage(page)
-          ? getOpenApiStructuredData(page)
-          : hasStructuredData(pageData)
-            ? pageData.structuredData
-            : hasStructuredDataLoader(pageData)
-              ? (await pageData.load()).structuredData
-              : undefined;
+      buildIndex: (page) => {
+        const searchIndex = (
+          structuredData: SearchStructuredData | undefined,
+        ) => {
+          if (!structuredData) {
+            throw new Error(
+              `Cannot build search index for docs page without structured data: ${page.url}`,
+            );
+          }
 
-        if (!structuredData) {
-          throw new Error(
-            `Cannot build search index for docs page without structured data: ${page.url}`,
-          );
-        }
-
-        return {
-          breadcrumbs: breadcrumbs.get(page.url) ?? [],
-          ...(page.data.description === undefined
-            ? {}
-            : { description: page.data.description }),
-          id: page.url,
-          structuredData: withSdkRelease(
-            withoutNavigationSections(structuredData),
-          ),
-          title: page.data.title,
-          url: page.url,
+          return {
+            breadcrumbs: breadcrumbs.get(page.url) ?? [],
+            ...(page.data.description === undefined
+              ? {}
+              : { description: page.data.description }),
+            id: page.url,
+            structuredData: withSdkRelease(
+              withoutNavigationSections(structuredData),
+            ),
+            title: page.data.title,
+            url: page.url,
+          };
         };
+
+        const pageData: unknown = page.data;
+        if (isOpenApiPage(page)) {
+          return searchIndex(getOpenApiStructuredData(page));
+        }
+        if (hasStructuredData(pageData)) {
+          return searchIndex(pageData.structuredData);
+        }
+        if (hasStructuredDataLoader(pageData)) {
+          return pageData
+            .load()
+            .then(({ structuredData }) => searchIndex(structuredData));
+        }
+        return searchIndex(undefined);
       },
     },
   );
-}
+});
+
+// Each search API keeps its built index. Only created APIs are kept, so a
+// failed source load retries on the next request.
+const searchAPIs = new Map<
+  Locale,
+  Effect.Success<ReturnType<typeof createSearchAPI>>
+>();
+
+/** The static search index for one locale. */
+export const docsSearchIndex = Effect.fn("Docs.searchIndex")(function* (
+  locale: Locale,
+) {
+  let api = searchAPIs.get(locale);
+  if (!api) {
+    api = yield* createSearchAPI(locale);
+    searchAPIs.set(locale, api);
+  }
+  const searchAPI = api;
+  return yield* Effect.tryPromise({
+    try: () => searchAPI.staticGET(),
+    catch: searchFailure,
+  });
+});

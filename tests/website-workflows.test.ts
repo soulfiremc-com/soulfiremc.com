@@ -259,7 +259,7 @@ await test("code emails name their purpose and submit a readable plain-text part
   const submitted: WebsiteEmailSubmission[] = [];
   const mailer = makeWebsiteMailer((email) => {
     submitted.push(email);
-    return Promise.resolve({ error: null });
+    return Effect.succeed({ error: null });
   });
   await Effect.runPromise(
     Effect.gen(function* () {
@@ -307,7 +307,7 @@ await test("email submission is never retried and finishes before cancellation r
   const mailer = makeWebsiteMailer(() => {
     calls++;
     began();
-    return pending;
+    return Effect.promise(() => pending);
   });
   const controller = new AbortController();
   let settled = false;
@@ -429,8 +429,14 @@ await test("email rejection and lost acknowledgements produce one submission eac
   let calls = 0;
   const mailer = makeWebsiteMailer(() => {
     if (++calls === 1)
-      return Promise.resolve({ error: { message: "private provider body" } });
-    return Promise.reject(new Error("lost acknowledgement"));
+      return Effect.succeed({ error: { message: "private provider body" } });
+    return Effect.fail(
+      ExternalRequestError.make({
+        url: "https://api.resend.com/emails",
+        reason: "transport",
+        retryable: false,
+      }),
+    );
   });
   const message: WebsiteEmail = {
     from: "from",

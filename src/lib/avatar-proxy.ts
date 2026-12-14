@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { Effect, Schema } from "effect";
+import { Hex } from "effect/encoding";
 import { ExternalRequestError, requestBytes } from "@/lib/backend-http";
 import { db } from "@/lib/db";
 import { user } from "@/lib/db/auth-schema";
@@ -12,30 +13,29 @@ class AvatarLookupError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("AvatarLookupError", { cause: Schema.Unknown }) {}
 
-async function sha256Hex(value: string) {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value),
-  );
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-}
+const sha256Hex = (value: string) =>
+  Effect.promise(() =>
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+  ).pipe(Effect.map((digest) => Hex.encode(new Uint8Array(digest))));
 
 /** Gravatar's avatar URL for an email address, hashed as Gravatar requires. */
-export async function getGravatarUrl(email: string) {
-  const hash = await sha256Hex(email.trim().toLowerCase());
+export const getGravatarUrl = Effect.fn("Avatar.gravatarUrl")(function* (
+  email: string,
+) {
+  const hash = yield* sha256Hex(email.trim().toLowerCase());
   return `https://www.gravatar.com/avatar/${hash}?d=404&s=${AVATAR_SIZE}`;
-}
+});
 
 /**
  * A generated avatar seeded by the user ID. `f=y` makes Gravatar return the
  * default image even if the hash happens to match an account.
  */
-export async function getGeneratedAvatarUrl(userId: string) {
-  const hash = await sha256Hex(`soulfire-user:${userId}`);
+const getGeneratedAvatarUrl = Effect.fn("Avatar.generatedUrl")(function* (
+  userId: string,
+) {
+  const hash = yield* sha256Hex(`soulfire-user:${userId}`);
   return `https://www.gravatar.com/avatar/${hash}?d=retro&f=y&s=${AVATAR_SIZE}`;
-}
+});
 
 const fetchImage = (url: string) =>
   requestBytes(url, { maxBytes: 1024 * 1024 }).pipe(
@@ -60,12 +60,10 @@ export const fetchAvatar = Effect.fn("Avatar.fetch")(function* (
   email: string,
   userId: string,
 ) {
-  const gravatarUrl = yield* Effect.promise(() => getGravatarUrl(email));
+  const gravatarUrl = yield* getGravatarUrl(email);
   return yield* fetchImage(gravatarUrl).pipe(
     Effect.catchIf(isNotFound, () =>
-      Effect.promise(() => getGeneratedAvatarUrl(userId)).pipe(
-        Effect.flatMap(fetchImage),
-      ),
+      getGeneratedAvatarUrl(userId).pipe(Effect.flatMap(fetchImage)),
     ),
   );
 });

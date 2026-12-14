@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect } from "effect";
+import { Cause, Effect, Exit, Fiber, Option, Schema } from "effect";
+import { TestClock } from "effect/testing";
 import { createElement } from "react";
+import { ExternalRequestError } from "@/lib/backend-http";
 import { makeWebsiteMailer, submitToResend } from "@/lib/resend";
 import { decodeJsonRecord } from "./support/json";
 import { mockFetch, requestBodyText, mockHttpClient } from "./support/http";
 
 const mailer = () =>
   makeWebsiteMailer((submission) =>
-    Effect.runPromise(
-      submitToResend(submission).pipe(Effect.provide(mockHttpClient)),
-    ),
+    submitToResend(submission).pipe(Effect.provide(mockHttpClient)),
   );
 
 const email = {
@@ -82,4 +82,32 @@ await test("a template that fails to render is a prepare failure and is never su
     { _tag: "EmailDeliveryError", reason: "prepare" },
   );
   assert.equal(fetchMock.mock.callCount(), 0);
+});
+
+await test("a hung submission still ends at the Resend deadline", async (t) => {
+  let started!: () => void;
+  const requested = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let signal: AbortSignal | null | undefined;
+  mockFetch(t, (_url, init) => {
+    signal = init.signal;
+    started();
+    return new Promise(() => {});
+  });
+  const exit = await Effect.runPromise(
+    Effect.gen(function* () {
+      const fiber = yield* mailer().send(email).pipe(Effect.forkChild);
+      yield* Effect.promise(() => requested);
+      // The submission is uninterruptible, but its own deadline still applies.
+      yield* TestClock.adjust("15 seconds");
+      return yield* Fiber.await(fiber);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+  assert.ok(Exit.isFailure(exit));
+  const error = exit.cause.pipe(Cause.findErrorOption, Option.getOrThrow);
+  assert.equal(error.reason, "transport");
+  assert.ok(Schema.is(ExternalRequestError)(error.cause));
+  assert.equal(error.cause.reason, "timeout");
+  assert.equal(signal?.aborted, true);
 });

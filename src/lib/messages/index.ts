@@ -46,13 +46,16 @@ export function loadMessages(locale: Locale): Promise<void> | undefined {
   return pending;
 }
 
-async function importCatalog(locale: LazyLocale) {
-  try {
-    catalogs[locale] = (await catalogLoaders[locale]()).default;
-  } finally {
-    // The catalog is cached after success, and a failed load can retry.
-    pendingLoads.delete(locale);
-  }
+function importCatalog(locale: LazyLocale) {
+  return catalogLoaders[locale]()
+    .then((catalog) => {
+      catalogs[locale] = catalog.default;
+      return undefined;
+    })
+    .finally(() => {
+      // The catalog is cached after success, and a failed load can retry.
+      pendingLoads.delete(locale);
+    });
 }
 
 export function isMessageKey(value: string): value is MessageKey {

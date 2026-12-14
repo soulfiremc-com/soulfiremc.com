@@ -7,7 +7,7 @@ import {
   type Locale,
 } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { discordEmbedScript } from "@/lib/discord-embed";
 import {
   createFileRoute,
@@ -31,6 +31,8 @@ import {
 import { type ComponentProps, lazy, Suspense, use } from "react";
 import { EnderDashSponsor } from "@/components/enderdash-sponsor";
 import { docsClient } from "@/lib/collections";
+import { DocumentationError } from "@/lib/content-workflows";
+import { runWebsiteEffect } from "@/lib/effect-runtime";
 import { Feedback } from "@/components/feedback";
 import { LLMCopyButton } from "@/components/page-actions";
 import { setDocsContentPreloader } from "@/lib/docs/hydration";
@@ -49,7 +51,7 @@ import {
   withSiteName,
   jsonLdScript,
 } from "@/lib/seo";
-import { getSource, getDocsLanguages } from "@/lib/source";
+import { getDocsLanguages, loadDocsSource } from "@/lib/source";
 import { getMDXComponents } from "@/mdx-components";
 
 // Only API reference pages need the OpenAPI UI and its Markdown renderer, so
@@ -86,61 +88,70 @@ type OpenApiPageLoaderData = BaseDocsLoaderData & {
 
 type DocsLoaderData = DocsPageLoaderData | OpenApiPageLoaderData;
 
+const loadDocsPage = Effect.fn("Docs.page")(function* (
+  locale: Locale,
+  slugs: string[],
+) {
+  const source = yield* loadDocsSource;
+  const page = source.getPage(slugs, locale);
+  if (!page) return undefined;
+
+  const pageTree = yield* Effect.tryPromise({
+    try: () => source.serializePageTree(source.getPageTree(locale)),
+    catch: (cause) => DocumentationError.make({ operation: "page", cause }),
+  });
+  const contentLocale = docFileInfo(page.path).locale;
+  const languages = yield* getDocsLanguages(slugs);
+  const title = page.data.title;
+  const imageUrl = getDocsPageImage(page, contentLocale).url;
+
+  if (isOpenApiPage(page)) {
+    return {
+      type: "openapi",
+      locale,
+      contentLocale,
+      languages,
+      description: page.data.description,
+      imageUrl,
+      markdownUrl: `${page.url}.mdx`,
+      pageTree,
+      props: page.data.getOpenAPIPageProps(),
+      title,
+      url: page.url,
+    } as const;
+  }
+
+  return {
+    type: "docs",
+    locale,
+    contentLocale,
+    languages,
+    description: page.data.description,
+    githubUrl: `https://github.com/soulfiremc-com/soulfiremc.com/blob/main/content/docs/${page.path}`,
+    imageUrl,
+    lastModified: page.data.lastModified?.toISOString(),
+    markdownUrl: `${page.url}.mdx`,
+    path: page.path,
+    pageTree,
+    title,
+    url: page.url,
+  } as const;
+});
+
 const serverLoader = createServerFn({
   method: "GET",
 })
   .validator(Schema.toStandardSchemaV1(docsSlugsInputSchema))
   .middleware([staticFunctionMiddleware])
-  .handler(async ({ data: [locale, ...slugs] }) => {
+  .handler(({ data: [locale, ...slugs] }) => {
     if (!isLocale(locale)) throw notFound();
-    const source = await getSource();
-    const page = source.getPage(slugs, locale);
-    if (!page) {
-      throw notFound();
-    }
-
-    const pageTree = await source.serializePageTree(source.getPageTree(locale));
-    const contentLocale = docFileInfo(page.path).locale;
-    const languages = await getDocsLanguages(slugs);
-    const title = page.data.title;
-    const imageUrl = getDocsPageImage(page, contentLocale).url;
-
-    if (isOpenApiPage(page)) {
-      return {
-        type: "openapi",
-        locale,
-        contentLocale,
-        languages,
-        description: page.data.description,
-        imageUrl,
-        markdownUrl: `${page.url}.mdx`,
-        pageTree,
-        props: page.data.getOpenAPIPageProps(),
-        title,
-        url: page.url,
-      };
-    }
-
-    return {
-      type: "docs",
-      locale,
-      contentLocale,
-      languages,
-      description: page.data.description,
-      githubUrl: `https://github.com/soulfiremc-com/soulfiremc.com/blob/main/content/docs/${page.path}`,
-      imageUrl,
-      lastModified: page.data.lastModified?.toISOString(),
-      markdownUrl: `${page.url}.mdx`,
-      path: page.path,
-      pageTree,
-      title,
-      url: page.url,
-    };
+    return runWebsiteEffect(loadDocsPage(locale, slugs)).then((data) => {
+      if (!data) throw notFound();
+      return data;
+    });
   });
 
-setDocsContentPreloader(async (path) => {
-  await docsClient.getPage(path)?.preload();
-});
+setDocsContentPreloader((path) => docsClient.getPage(path)?.preload());
 
 export const Route = createFileRoute("/{-$lang}/docs/$")({
   loader: async ({ params }) => {

@@ -1,28 +1,15 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import {
   createClientDownloads,
   createServerDownloads,
 } from "@/lib/download-links";
-import { getClientReleaseManifest, getServerVersion } from "@/lib/releases";
+import { runWebsiteEffect } from "@/lib/effect-runtime";
+import { latestReleaseEffect } from "@/lib/releases";
 
-const latestReleaseLoader = createServerFn({ method: "GET" }).handler(
-  async () => {
-    const [clientManifest, serverVersionFile] = await Promise.all([
-      getClientReleaseManifest().catch(() => null),
-      getServerVersion().catch(() => undefined),
-    ]);
-    const serverVersion =
-      serverVersionFile ?? clientManifest?.version.trim() ?? "latest";
-    const clientVersion = clientManifest?.version.trim() ?? "latest";
-
-    return {
-      clientDownloads: createClientDownloads(clientManifest),
-      releaseDate: clientManifest?.pub_date?.trim() || null,
-      releaseName: clientVersion,
-      serverDownloads: createServerDownloads(serverVersion),
-    };
-  },
+const latestReleaseLoader = createServerFn({ method: "GET" }).handler(() =>
+  runWebsiteEffect(latestReleaseEffect, getRequest().signal),
 );
 
 /** The latest app and server release, shared by the home and download pages. */

@@ -1,4 +1,4 @@
-import { Record as EffectRecord } from "effect";
+import { Record as EffectRecord, Result, Schema } from "effect";
 import { referencedSchemas } from "./openapi-contract";
 import { createOpenAPI } from "fumadocs-openapi/server";
 import type { OpenAPIPageProps_Spec } from "fumadocs-openapi/ui";
@@ -169,6 +169,10 @@ function getOpenApiSections(
   ];
 }
 
+const encodeContractJson = Schema.encodeResult(
+  Schema.fromJsonString(Schema.Unknown, { space: 2 }),
+);
+
 function formatContractContent(
   operation: OpenApiOperation,
   document: OpenApiContentDocument,
@@ -183,7 +187,16 @@ function formatContractContent(
     contract,
     document.components?.schemas ?? {},
   );
-  return `${formatSectionContent(operation)}\n\n### Request, response, and authentication contracts\n\n\`\`\`json\n${JSON.stringify({ ...contract, components: { securitySchemes: document.components?.securitySchemes, schemas } }, null, 2)}\n\`\`\``;
+  const json = Result.getOrThrow(
+    encodeContractJson({
+      ...contract,
+      components: {
+        securitySchemes: document.components?.securitySchemes,
+        schemas,
+      },
+    }),
+  );
+  return `${formatSectionContent(operation)}\n\n### Request, response, and authentication contracts\n\n\`\`\`json\n${json}\n\`\`\``;
 }
 
 function cleanText(value: string) {

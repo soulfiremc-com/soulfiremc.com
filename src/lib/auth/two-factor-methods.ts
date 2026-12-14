@@ -1,6 +1,10 @@
+import { Option, Result, Schema } from "effect";
+
 export type TwoFactorMethod = "totp" | "otp";
 
 const TWO_FACTOR_METHODS: TwoFactorMethod[] = ["totp", "otp"];
+
+const methodsJson = Schema.fromJsonString(Schema.Unknown);
 
 /** Auth plugin id used by Better Auth UI's two-factor integration. */
 export const TWO_FACTOR_PLUGIN_ID = "twoFactor";
@@ -42,7 +46,9 @@ export function storeTwoFactorMethods(methods?: unknown) {
   try {
     sessionStorage.setItem(
       TWO_FACTOR_METHODS_STORAGE_KEY,
-      JSON.stringify(parseTwoFactorMethods(methods)),
+      Result.getOrThrow(
+        Schema.encodeResult(methodsJson)(parseTwoFactorMethods(methods)),
+      ),
     );
   } catch {
     // The challenge falls back to every method when storage is unavailable.
@@ -57,7 +63,9 @@ export function readTwoFactorMethods(): TwoFactorMethod[] {
     const stored = sessionStorage.getItem(TWO_FACTOR_METHODS_STORAGE_KEY);
     if (!stored) return TWO_FACTOR_METHODS;
 
-    const methods = parseTwoFactorMethods(JSON.parse(stored));
+    const methods = parseTwoFactorMethods(
+      Option.getOrUndefined(Schema.decodeOption(methodsJson)(stored)),
+    );
     return methods.length ? methods : TWO_FACTOR_METHODS;
   } catch {
     return TWO_FACTOR_METHODS;

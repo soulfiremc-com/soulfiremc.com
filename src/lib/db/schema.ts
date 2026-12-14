@@ -8,7 +8,8 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { DateTime, Effect } from "effect";
+import { DateTime } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { user } from "./auth-schema";
 
 const reviewCommentStatuses = ["approved", "pending", "rejected"] as const;
@@ -21,7 +22,7 @@ export const review = sqliteTable(
   "review",
   {
     id: text("id")
-      .$defaultFn(() => crypto.randomUUID())
+      .$defaultFn(() => SecureRandom.uuidV4Unsafe())
       .primaryKey(),
     userId: text("user_id")
       .notNull()
@@ -45,7 +46,7 @@ export const review = sqliteTable(
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
-      .$onUpdate(() => Effect.runSync(DateTime.nowAsDate))
+      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
       .notNull(),
   },
   (table) => [
@@ -103,7 +104,7 @@ export const reviewReply = sqliteTable(
   "review_reply",
   {
     id: text("id")
-      .$defaultFn(() => crypto.randomUUID())
+      .$defaultFn(() => SecureRandom.uuidV4Unsafe())
       .primaryKey(),
     reviewId: text("review_id")
       .notNull()
@@ -117,7 +118,7 @@ export const reviewReply = sqliteTable(
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
-      .$onUpdate(() => Effect.runSync(DateTime.nowAsDate))
+      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
       .notNull(),
   },
   (table) => [

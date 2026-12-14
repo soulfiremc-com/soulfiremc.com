@@ -1,3 +1,4 @@
+import { Result, Schema } from "effect";
 import {
   locales,
   splitLocalePath,
@@ -139,10 +140,12 @@ export function escapeScriptJson(json: string) {
   return json.replaceAll("<", String.raw`\u003c`);
 }
 
+const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
+
 export function jsonLdScript(data: Record<string, unknown>) {
   return {
     type: "application/ld+json",
-    children: escapeScriptJson(JSON.stringify(data)),
+    children: escapeScriptJson(encodeJson(data).pipe(Result.getOrThrow)),
   };
 }
 

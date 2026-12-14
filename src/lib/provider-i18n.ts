@@ -1,4 +1,4 @@
-import { Record as EffectRecord } from "effect";
+import { Record as EffectRecord, Result, Schema } from "effect";
 import { hrefPath, isProviderPath, localizePath, type Locale } from "./i18n";
 import { resolveMessage } from "./messages";
 
@@ -44,7 +44,7 @@ export function formatProviderSince(date: string, locale: Locale) {
     month: locale === "en" ? "short" : "long",
     year: "numeric",
     timeZone: "UTC",
-  }).formatToParts(new Date(Date.UTC(Number(year), month, 1)));
+  }).formatToParts(Date.UTC(Number(year), month, 1));
   return `${parts.find((part) => part.type === "month")?.value} ${year}`;
 }
 
@@ -74,6 +74,12 @@ export function localizeProviderData<T>(data: T, locale: Locale): T {
   return visit(data) as T;
 }
 
+const jsonLdString = Schema.fromJsonString(Schema.Unknown);
+
 export function localizeProviderJsonLd(json: string, locale: Locale) {
-  return JSON.stringify(localizeProviderData(JSON.parse(json), locale));
+  return Schema.decodeResult(jsonLdString)(json).pipe(
+    Result.map((data) => localizeProviderData(data, locale)),
+    Result.flatMap(Schema.encodeResult(jsonLdString)),
+    Result.getOrThrow,
+  );
 }

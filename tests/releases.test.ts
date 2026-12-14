@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect } from "effect";
 import {
+  createClientDownloads,
+  createServerDownloads,
+} from "@/lib/download-links";
+import {
   clientReleaseManifestEffect,
+  latestReleaseEffect,
   serverVersionEffect,
 } from "@/lib/releases";
 import { mockFetch, mockHttpClient } from "./support/http";
@@ -72,4 +77,35 @@ await test("server versions trim whitespace and preserve the empty-file fallback
   assert.equal(await getServerVersion(), "2.10.2");
   fetch.mock.mockImplementation(() => Promise.resolve(new Response("\n")));
   assert.equal(await getServerVersion(), undefined);
+});
+
+await test("the latest release falls back to release page links when lookups fail", async (t) => {
+  mockFetch(t, () => Promise.resolve(new Response(null, { status: 404 })));
+  assert.deepEqual(
+    await Effect.runPromise(
+      latestReleaseEffect.pipe(Effect.provide(mockHttpClient)),
+    ),
+    {
+      clientDownloads: createClientDownloads(null),
+      releaseDate: null,
+      releaseName: "latest",
+      serverDownloads: createServerDownloads("latest"),
+    },
+  );
+});
+
+await test("the latest release uses the client version when the server version file is empty", async (t) => {
+  mockFetch(t, (url) =>
+    Promise.resolve(
+      url.endsWith("latest.json")
+        ? Response.json({ version: " 2.10.2 ", pub_date: " 2026-11-01 " })
+        : new Response("\n"),
+    ),
+  );
+  const release = await Effect.runPromise(
+    latestReleaseEffect.pipe(Effect.provide(mockHttpClient)),
+  );
+  assert.equal(release.releaseName, "2.10.2");
+  assert.equal(release.releaseDate, "2026-11-01");
+  assert.deepEqual(release.serverDownloads, createServerDownloads("2.10.2"));
 });
