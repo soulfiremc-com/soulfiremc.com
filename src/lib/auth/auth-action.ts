@@ -63,3 +63,9 @@ export const passwordSignInAtom = websiteRuntime.fn(
     );
   }),
 );
+
+/** Logs a Better Auth UI failure through the Effect logger. */
+export const logAuthUiErrorAtom = websiteRuntime.fn(
+  ({ message, error }: { message: string; error: unknown }) =>
+    Effect.logError(message, error),
+);

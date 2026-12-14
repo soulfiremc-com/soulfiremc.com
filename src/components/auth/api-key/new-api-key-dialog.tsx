@@ -5,6 +5,7 @@ import {
   useAuthPlugin,
   useCopyToClipboard,
 } from "@better-auth-ui/react";
+import { useAtomSet } from "@effect/atom-react";
 import { Check, Copy, Key } from "lucide-react";
 import { toast } from "sonner";
 
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { apiKeyPlugin } from "@/lib/auth/api-key-plugin";
+import { logAuthUiErrorAtom } from "@/lib/auth/auth-action";
 
 export type NewApiKeyDialogProps = {
   open: boolean;
@@ -41,10 +43,11 @@ export function NewApiKeyDialog({
 }: NewApiKeyDialogProps) {
   const { localization } = useAuth();
   const { localization: apiKeyLocalization } = useAuthPlugin(apiKeyPlugin);
+  const logAuthUiError = useAtomSet(logAuthUiErrorAtom);
 
   const { copied, copy, reset } = useCopyToClipboard({
     onError: (error) => {
-      console.error("[Better Auth UI] Copy failed", error);
+      logAuthUiError({ message: "[Better Auth UI] Copy failed", error });
       toast.error(localization.errors.copyFailed);
     },
   });

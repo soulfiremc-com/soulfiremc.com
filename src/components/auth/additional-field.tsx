@@ -7,7 +7,9 @@ import {
   resolveInputType,
 } from "@better-auth-ui/core";
 import { useAuth, useCopyToClipboard } from "@better-auth-ui/react";
+import { useAtomSet } from "@effect/atom-react";
 import { format } from "date-fns";
+import { DateTime, Option } from "effect";
 import { CalendarIcon, Check, ChevronDownIcon, Copy } from "lucide-react";
 import { type ComponentType, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -52,6 +54,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { logAuthUiErrorAtom } from "@/lib/auth/auth-action";
 import { cn } from "@/lib/utils";
 
 export type AdditionalFieldProps = {
@@ -76,16 +79,20 @@ function valueToString(value: AdditionalFieldFormValue) {
 function toDate(value: unknown): Date | undefined {
   if (value instanceof Date) return value;
   if (typeof value === "string") {
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+    return Option.getOrUndefined(
+      DateTime.make(value).pipe(Option.map(DateTime.toDateUtc)),
+    );
   }
   return undefined;
 }
 
 /** Format a Date as `HH:mm:ss` for an `<input type="time">`. */
 function formatTime(date: Date) {
+  const parts = DateTime.toParts(
+    DateTime.setZone(DateTime.fromDateUnsafe(date), DateTime.zoneMakeLocal()),
+  );
   const pad = (n: number) => n.toString().padStart(2, "0");
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`;
 }
 
 /**
@@ -101,9 +108,10 @@ function CopyButton({
   isDisabled?: boolean | undefined;
 }) {
   const { localization } = useAuth();
+  const logAuthUiError = useAtomSet(logAuthUiErrorAtom);
   const { copied, copy } = useCopyToClipboard({
     onError: (error) => {
-      console.error("[Better Auth UI] Copy failed", error);
+      logAuthUiError({ message: "[Better Auth UI] Copy failed", error });
       toast.error(localization.errors.copyFailed);
     },
   });
@@ -640,7 +648,9 @@ function DateInput({
                 if (!value) {
                   onChange(null);
                 } else {
-                  const nextValue = new Date(value);
+                  const nextValue = DateTime.toDateUtc(
+                    DateTime.makeUnsafe(value),
+                  );
                   if (isDateTime && time.trim()) {
                     const [hours = "0", minutes = "0", seconds = "0"] =
                       time.split(":");
@@ -676,7 +686,9 @@ function DateInput({
                 const nextTime = event.target.value;
                 setTime(nextTime);
                 if (!date) return;
-                const nextValue = new Date(date);
+                const nextValue = DateTime.toDateUtc(
+                  DateTime.makeUnsafe(date),
+                );
                 const [hours = "0", minutes = "0", seconds = "0"] =
                   nextTime.split(":");
                 nextValue.setHours(

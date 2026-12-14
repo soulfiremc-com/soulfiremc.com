@@ -17,3 +17,8 @@ export function formatBlogDate(value: string | Date) {
     DateTime.toEpochMillis(DateTime.makeUnsafe(value)),
   );
 }
+
+/** The UTC ISO instant for a blog post's `<time datetime>`. */
+export function formatBlogDateIso(value: string | Date) {
+  return DateTime.formatIso(DateTime.makeUnsafe(value));
+}

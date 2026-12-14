@@ -13,6 +13,7 @@ import {
   useHasPermission,
   useUpdateOrganization,
 } from "@better-auth-ui/react/plugins/organization";
+import { Result, Schema } from "effect";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
@@ -29,6 +30,8 @@ import {
 } from "../auth-form";
 import { ChangeOrganizationLogo } from "./change-organization-logo";
 import { SlugField } from "./slug-field";
+
+const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
 
 export type OrganizationProfileProps = {
   className?: string;
@@ -97,7 +100,7 @@ export function OrganizationProfile({
       name: activeOrganization.name,
       slug: activeOrganization.slug,
     };
-    const savedValuesKey = JSON.stringify(savedValues);
+    const savedValuesKey = Result.getOrThrow(encodeJson(savedValues));
     if (appliedValuesKey.current === savedValuesKey) return;
     appliedValuesKey.current = savedValuesKey;
     form.reset(savedValues);

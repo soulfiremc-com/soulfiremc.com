@@ -85,7 +85,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { websiteRuntime } from "@/lib/atom-runtime";
-import { authRequest } from "@/lib/auth/auth-action";
+import { authRequest, logAuthUiErrorAtom } from "@/lib/auth/auth-action";
 import { oauthProviderPlugin } from "@/lib/auth/oauth-provider-plugin";
 import { cn } from "@/lib/utils";
 import { isAuthFormFieldInvalid, useAuthForm } from "../auth-form";
@@ -173,9 +173,10 @@ export function OAuthClients({
   const [editingClient, setEditingClient] = useState<ManagedOAuthClient>();
   const [action, setAction] = useState<ClientAction>();
   const [secret, setSecret] = useState<ManagedOAuthClient>();
+  const logAuthUiError = useAtomSet(logAuthUiErrorAtom);
   const { copied, copy, reset } = useCopyToClipboard({
     onError: (error) => {
-      console.error("[Better Auth UI] Copy failed", error);
+      logAuthUiError({ message: "[Better Auth UI] Copy failed", error });
       toast.error(localization.errors.copyFailed);
     },
   });

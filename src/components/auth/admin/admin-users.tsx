@@ -56,7 +56,8 @@ import {
   UserPlusIcon,
   UserRound,
 } from "lucide-react";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
+import { Atom } from "effect/reactivity";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/auth/user/user-avatar";
@@ -178,11 +179,15 @@ const saveAdminUserAtom = websiteRuntime.fn(
   ),
 );
 
+const resetPasswordMutationAtom = websiteRuntime
+  .fn((reset: () => void) =>
+    Effect.sleep("1 millis").pipe(Effect.andThen(Effect.sync(reset))),
+  )
+  .pipe(Atom.keepAlive);
+
 const formatDate = (value: Date | string | undefined | null) =>
   value
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
-        new Date(value),
-      )
+    ? DateTime.formatLocal(DateTime.makeUnsafe(value), { dateStyle: "medium" })
     : "–";
 
 const asAdminRoles = (roles: string[]) => roles as ("user" | "admin")[];
@@ -229,9 +234,12 @@ const adminColumns = adminColumnHelper.columns([
     id: "status",
     enableSorting: false,
   }),
-  adminColumnHelper.accessor((user) => new Date(user.createdAt).getTime(), {
-    id: "createdAt",
-  }),
+  adminColumnHelper.accessor(
+    (user) => DateTime.toEpochMillis(DateTime.makeUnsafe(user.createdAt)),
+    {
+      id: "createdAt",
+    },
+  ),
 ]);
 const EMPTY_USERS: AdminUser[] = [];
 const INITIAL_ADMIN_SORTING: SortingState = [{ id: "createdAt", desc: true }];
@@ -1956,9 +1964,10 @@ function PasswordDialog({
   const locale = useLocale();
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string>();
+  const resetMutation = useAtomSet(resetPasswordMutationAtom);
   const mutation = useMutation(
     setAdminUserPasswordOptions(auth.authClient, () => {
-      setTimeout(() => mutation.reset(), 0);
+      resetMutation(() => mutation.reset());
     }),
   );
   const close = () => {

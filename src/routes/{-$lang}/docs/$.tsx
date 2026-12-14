@@ -7,7 +7,7 @@ import {
   type Locale,
 } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
-import { Effect, Schema } from "effect";
+import { DateTime, Effect, Schema } from "effect";
 import { discordEmbedScript } from "@/lib/discord-embed";
 import {
   createFileRoute,
@@ -401,7 +401,10 @@ function LastUpdated({ date }: { date: Date | string | number }) {
   return (
     <p className="text-sm text-fd-muted-foreground">
       {t("docs.lastUpdatedOn")}{" "}
-      <time dateTime={new Date(date).toISOString()} suppressHydrationWarning>
+      <time
+        dateTime={DateTime.formatIso(DateTime.makeUnsafe(date))}
+        suppressHydrationWarning
+      >
         {formatLocaleDate(date, locale)}
       </time>
     </p>

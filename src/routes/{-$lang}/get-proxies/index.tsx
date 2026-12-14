@@ -6,7 +6,7 @@ import { TranslatedMessage } from "@/components/translated-message";
 import { ProviderFaq } from "@/components/provider-faq";
 import { ListYourShopCredenza } from "@/components/list-your-shop-credenza";
 import { createProviderFaqJsonLd } from "@/lib/provider-faq-data";
-import { Schema, Effect } from "effect";
+import { Schema, Effect, Result } from "effect";
 import { usePartnerListViewed } from "@/hooks/use-partner-list-viewed";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
@@ -84,6 +84,8 @@ const proxiesSearchSchema = Schema.Struct({
     Schema.withDecodingDefaultType(Effect.succeed("default" as const)),
   ),
 });
+
+const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
 
 const PENDING_SEARCH_STYLE_ID = "get-proxies-pending-search";
 
@@ -214,12 +216,14 @@ function MainContent() {
   const hydrated = useHydrated();
   const orderSummaries = usePrerenderedSearchOrder(
     summaries,
-    JSON.stringify([
-      badges,
-      sort,
-      // A rating sort from a shared link applies once the reviews arrive.
-      sort === "best-rated" && summaryStatus === "loading",
-    ]),
+    Result.getOrThrow(
+      encodeJson([
+        badges,
+        sort,
+        // A rating sort from a shared link applies once the reviews arrive.
+        sort === "best-rated" && summaryStatus === "loading",
+      ]),
+    ),
   );
 
   useEffect(() => {
@@ -548,33 +552,35 @@ const proxyReviewsQueryOptions = reviewsQueryOptions({
 function createProxiesItemListJsonLd(
   reviewSummaries?: Record<string, ReviewSummary>,
 ) {
-  return JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "ItemList",
-    "@id": "https://soulfiremc.com/get-proxies#provider-list",
-    name: "common.proxyProvidersForSoulfire",
-    description: "providers.proxies.social.description",
-    numberOfItems: PROVIDERS.length,
-    itemListElement: PROVIDERS.map((provider, index) => {
-      const reviewSummary = reviewSummaries?.[provider.slug];
-      const aggregateRating = reviewSummary
-        ? getAggregateRatingJsonLd(reviewSummary)
-        : undefined;
+  return Result.getOrThrow(
+    encodeJson({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      "@id": "https://soulfiremc.com/get-proxies#provider-list",
+      name: "common.proxyProvidersForSoulfire",
+      description: "providers.proxies.social.description",
+      numberOfItems: PROVIDERS.length,
+      itemListElement: PROVIDERS.map((provider, index) => {
+        const reviewSummary = reviewSummaries?.[provider.slug];
+        const aggregateRating = reviewSummary
+          ? getAggregateRatingJsonLd(reviewSummary)
+          : undefined;
 
-      return {
-        "@type": "ListItem",
-        position: index + 1,
-        url: `https://soulfiremc.com/get-proxies/${provider.slug}`,
-        item: {
-          "@type": "Product",
-          name: provider.name,
-          description: provider.summary,
+        return {
+          "@type": "ListItem",
+          position: index + 1,
           url: `https://soulfiremc.com/get-proxies/${provider.slug}`,
-          ...(aggregateRating ? { aggregateRating } : {}),
-        },
-      };
+          item: {
+            "@type": "Product",
+            name: provider.name,
+            description: provider.summary,
+            url: `https://soulfiremc.com/get-proxies/${provider.slug}`,
+            ...(aggregateRating ? { aggregateRating } : {}),
+          },
+        };
+      }),
     }),
-  });
+  );
 }
 
 function ProxiesItemListStructuredData() {
@@ -633,10 +639,10 @@ const proxiesPageData = (() => {
   };
 
   return {
-    breadcrumbJsonLd: JSON.stringify(breadcrumbJsonLd),
+    breadcrumbJsonLd: Result.getOrThrow(encodeJson(breadcrumbJsonLd)),
 
     itemListJsonLd: createProxiesItemListJsonLd(),
-    pageJsonLd: JSON.stringify(pageJsonLd),
+    pageJsonLd: Result.getOrThrow(encodeJson(pageJsonLd)),
   };
 })();
 
@@ -690,7 +696,9 @@ function GetProxiesPage() {
         </Suspense>
       </CatchBoundary>
       <JsonLdScript
-        json={JSON.stringify(createProviderFaqJsonLd("proxies", locale))}
+        json={Result.getOrThrow(
+          encodeJson(createProviderFaqJsonLd("proxies", locale)),
+        )}
       />
       <JsonLdScript
         json={localizeProviderJsonLd(proxiesPageData.breadcrumbJsonLd, locale)}

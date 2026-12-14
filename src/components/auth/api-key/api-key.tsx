@@ -2,6 +2,7 @@
 
 import type { ListedApiKey } from "@better-auth-ui/core/plugins/api-key";
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react";
+import { DateTime } from "effect";
 import { Key, Pencil, X } from "lucide-react";
 import { useState } from "react";
 
@@ -51,19 +52,20 @@ export function ApiKey({
         <ItemDescription className="font-mono">{preview}</ItemDescription>
         <ItemDescription>
           {apiKeyLocalization.created}{" "}
-          {new Date(apiKey.createdAt).toLocaleString(undefined, {
+          {DateTime.formatLocal(DateTime.makeUnsafe(apiKey.createdAt), {
             dateStyle: "medium",
             timeStyle: "short",
           })}
         </ItemDescription>
         <ItemDescription>
           {apiKey.expiresAt
-            ? `${apiKeyLocalization.expires} ${new Date(
-                apiKey.expiresAt,
-              ).toLocaleString(undefined, {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}`
+            ? `${apiKeyLocalization.expires} ${DateTime.formatLocal(
+                DateTime.makeUnsafe(apiKey.expiresAt),
+                {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                },
+              )}`
             : apiKeyLocalization.neverExpires}
         </ItemDescription>
         <ItemDescription>
@@ -78,7 +80,7 @@ export function ApiKey({
         <ItemDescription>
           {apiKeyLocalization.lastRequest}:{" "}
           {apiKey.lastRequest
-            ? new Date(apiKey.lastRequest).toLocaleString()
+            ? DateTime.formatLocal(DateTime.makeUnsafe(apiKey.lastRequest))
             : apiKeyLocalization.neverRequested}
         </ItemDescription>
       </ItemContent>

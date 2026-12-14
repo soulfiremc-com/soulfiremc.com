@@ -4,7 +4,7 @@ import { Image } from "@/components/image";
 import { SiteShell } from "@/components/site-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAllBlogPostSummaries } from "@/lib/blog";
-import { formatBlogDate } from "@/lib/blog-date";
+import { formatBlogDate, formatBlogDateIso } from "@/lib/blog-date";
 import {
   createBreadcrumbStructuredData,
   createStructuredDataGraph,
@@ -131,7 +131,7 @@ function BlogIndexPage() {
                   <div className="flex flex-wrap items-center gap-x-2">
                     {post.date ? (
                       <>
-                        <time dateTime={new Date(post.date).toISOString()}>
+                        <time dateTime={formatBlogDateIso(post.date)}>
                           {formatBlogDate(post.date)}
                         </time>
                         <span aria-hidden="true">·</span>

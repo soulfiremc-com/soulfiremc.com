@@ -1,17 +1,41 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
+import { useAtomSet } from "@effect/atom-react";
+import { Effect } from "effect";
+import { Atom } from "effect/reactivity";
 import { useT } from "@/lib/i18n-react";
 
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { websiteRuntime } from "@/lib/atom-runtime";
 import {
   CONSENT_CHANGE_EVENT,
   REOPEN_EVENT,
   useAnalyticsConsent,
 } from "@/lib/cookie-consent";
 import { applyAnalyticsConsent } from "@/lib/integrations/posthog";
+
+const closeBannerAtom = websiteRuntime
+  .fn(
+    ({
+      close,
+      restoreFocus,
+    }: {
+      close: () => void;
+      restoreFocus: () => void;
+    }) =>
+      Effect.sleep("1 millis").pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            close();
+            restoreFocus();
+          }),
+        ),
+      ),
+  )
+  .pipe(Atom.keepAlive);
 
 function CookieConsentBanner() {
   const t = useT();
@@ -21,6 +45,7 @@ function CookieConsentBanner() {
   const [reopened, setReopened] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const closeBanner = useAtomSet(closeBannerAtom);
 
   useEffect(() => {
     const show = () => {
@@ -70,11 +95,15 @@ function CookieConsentBanner() {
     // listener records the click, so its dead-click check never sees the
     // banner close. Closing in the next task keeps the response measurable.
     // A reopened banner hands focus back to the control that opened it.
-    setTimeout(() => {
-      setOpenOverride(false);
-      returnFocusRef.current?.focus();
-      returnFocusRef.current = null;
-    }, 0);
+    closeBanner({
+      close: () => {
+        setOpenOverride(false);
+      },
+      restoreFocus: () => {
+        returnFocusRef.current?.focus();
+        returnFocusRef.current = null;
+      },
+    });
   };
 
   if (!open) {

@@ -11,6 +11,7 @@ import {
   useApproveAgent,
   useDenyAgent,
 } from "@better-auth-ui/react/plugins/agent-auth";
+import { Result, Schema } from "effect";
 import {
   BotIcon,
   CheckIcon,
@@ -37,6 +38,8 @@ import { agentAuthPlugin } from "@/lib/auth/agent-auth-plugin";
 import { cn } from "@/lib/utils";
 
 type ApprovalResult = "approved" | "denied";
+
+const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
 
 const strengthVariant = (strength: AgentCapabilityGrant["approvalStrength"]) =>
   strength === "webauthn" ? "outline" : "secondary";
@@ -219,7 +222,9 @@ export function AgentApproval({ className }: AgentApprovalProps) {
                       {grant.constraints && (
                         <span className="text-xs text-muted-foreground">
                           {plugin.localization.constraints}:{" "}
-                          <code>{JSON.stringify(grant.constraints)}</code>
+                          <code>
+                            {Result.getOrThrow(encodeJson(grant.constraints))}
+                          </code>
                         </span>
                       )}
                       <Badge

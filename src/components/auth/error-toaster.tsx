@@ -6,6 +6,7 @@ import {
   isPasswordCompromisedError,
 } from "@better-auth-ui/core";
 import { oneTapMutationKeys } from "@better-auth-ui/core/plugins/one-tap";
+import { useAtomSet } from "@effect/atom-react";
 import {
   matchMutation,
   matchQuery,
@@ -14,11 +15,13 @@ import {
 import { useEffect } from "react";
 import { toast } from "sonner";
 
+import { logAuthUiErrorAtom } from "@/lib/auth/auth-action";
 import { useAuthErrorMessage } from "@/lib/auth/use-auth-error-message";
 
 export function ErrorToaster() {
   const getErrorMessage = useAuthErrorMessage();
   const queryClient = useQueryClient();
+  const logAuthUiError = useAtomSet(logAuthUiErrorAtom);
 
   useEffect(() => {
     const queryCache = queryClient.getQueryCache();
@@ -33,7 +36,7 @@ export function ErrorToaster() {
       if (getAuthErrorCode(error) === "EMAIL_NOT_VERIFIED") return;
       const message = getErrorMessage(error);
       if (message) {
-        console.error("[Better Auth UI]", error);
+        logAuthUiError({ message: "[Better Auth UI]", error });
         toast.error(message);
       }
     };
@@ -72,7 +75,7 @@ export function ErrorToaster() {
       }
       const message = getErrorMessage(error, mutation.options.mutationKey);
       if (message) {
-        console.error("[Better Auth UI]", error);
+        logAuthUiError({ message: "[Better Auth UI]", error });
         toast.error(message);
       }
     };
@@ -89,7 +92,7 @@ export function ErrorToaster() {
         delete mutationCache.config.onError;
       }
     };
-  }, [queryClient, getErrorMessage]);
+  }, [queryClient, getErrorMessage, logAuthUiError]);
 
   return null;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Option, Result, Schema } from "effect";
 import { useT } from "@/lib/i18n-react";
 
 import { useLocation } from "@tanstack/react-router";
@@ -24,6 +25,14 @@ type PageFeedback = {
   message: string;
 };
 
+const feedbackJson = Schema.fromJsonString(
+  Schema.Struct({
+    opinion: Schema.Literals(["good", "bad"]),
+    message: Schema.String,
+  }),
+);
+const encodeFeedback = Schema.encodeResult(feedbackJson);
+
 function subscribeToFeedback(onChange: () => void) {
   globalThis.addEventListener("storage", onChange);
   return () => {
@@ -41,22 +50,8 @@ function readFeedback(storageKey: string): string | null {
 
 function parseFeedback(item: string | null): PageFeedback | null {
   if (!item) return null;
-  try {
-    const value: unknown = JSON.parse(item);
-    if (
-      typeof value === "object" &&
-      value !== null &&
-      "opinion" in value &&
-      (value.opinion === "good" || value.opinion === "bad") &&
-      "message" in value &&
-      typeof value.message === "string"
-    ) {
-      return { opinion: value.opinion, message: value.message };
-    }
-  } catch {
-    // Ignore stored feedback that cannot be parsed.
-  }
-  return null;
+  // Unreadable or incomplete feedback behaves like no answer.
+  return Option.getOrNull(Schema.decodeOption(feedbackJson)(item));
 }
 
 export function Feedback() {
@@ -95,7 +90,10 @@ function FeedbackForm({ url }: { url: string }) {
     setOpinion(null);
 
     try {
-      localStorage.setItem(storageKey, JSON.stringify(feedback));
+      localStorage.setItem(
+        storageKey,
+        Result.getOrThrow(encodeFeedback(feedback)),
+      );
     } catch {
       // Capturing feedback does not depend on browser storage.
     }

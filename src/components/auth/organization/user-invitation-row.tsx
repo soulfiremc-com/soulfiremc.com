@@ -7,6 +7,7 @@ import {
   useRejectInvitation,
 } from "@better-auth-ui/react/plugins/organization";
 import type { Invitation } from "better-auth/client";
+import { DateTime } from "effect";
 import { Check, Clock, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -53,7 +54,7 @@ export function UserInvitationRow({ invitation }: UserInvitationRowProps) {
           </Badge>
         </ItemTitle>
         <ItemDescription>
-          {new Date(invitation.createdAt).toLocaleString(undefined, {
+          {DateTime.formatLocal(DateTime.makeUnsafe(invitation.createdAt), {
             dateStyle: "medium",
             timeStyle: "short",
           })}

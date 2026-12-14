@@ -8,6 +8,7 @@ import {
 } from "@better-auth-ui/core";
 import type { UsernameAuthClient } from "@better-auth-ui/core/plugins/username";
 import { useAuth, useSession, useUpdateUser } from "@better-auth-ui/react";
+import { Result, Schema } from "effect";
 import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 
@@ -22,6 +23,8 @@ import {
   useAuthForm,
 } from "../../auth-form";
 import { ChangeAvatar } from "./change-avatar";
+
+const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
 
 export type UserProfileProps = {
   className?: string;
@@ -63,7 +66,7 @@ export function UserProfile({ className }: UserProfileProps) {
     }),
     [modelFields, sessionUser],
   );
-  const savedValuesKey = JSON.stringify(savedValues);
+  const savedValuesKey = Result.getOrThrow(encodeJson(savedValues));
 
   const form = useAuthForm({
     defaultValues: savedValues,

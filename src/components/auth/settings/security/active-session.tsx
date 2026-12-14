@@ -3,6 +3,7 @@
 import { useAuth, useRevokeSession, useSession } from "@better-auth-ui/react";
 import type { Session } from "better-auth";
 import Bowser from "bowser";
+import { DateTime } from "effect";
 import { LogOut, Monitor, Smartphone, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -21,7 +22,11 @@ import type { Locale } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 
 function timeAgo(date: Date, locale: Locale) {
-  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  const seconds = Math.floor(
+    (DateTime.toEpochMillis(DateTime.nowUnsafe()) -
+      DateTime.toEpochMillis(DateTime.fromDateUnsafe(date))) /
+      1000,
+  );
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
 
   const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [

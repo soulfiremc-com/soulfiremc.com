@@ -1,3 +1,4 @@
+import { DateTime } from "effect";
 import { useT, useLocale } from "@/lib/i18n-react";
 import { localizeHref } from "@/lib/i18n";
 import { Link } from "@tanstack/react-router";
@@ -192,8 +193,14 @@ export function SiteShell({ children }: { children: ReactNode }) {
           <div className="mx-auto flex w-full max-w-(--fd-layout-width) flex-col items-center gap-2 px-4 sm:flex-row sm:justify-between">
             {/* Pages are prerendered, so the build year can trail the visitor's clock. */}
             <p suppressHydrationWarning>
-              {/* oxlint-disable-next-line react/purity -- the footer shows the current year */}
-              &copy; {new Date().getFullYear()} SoulFire
+              &copy;{" "}
+              {
+                DateTime.nowUnsafe().pipe(
+                  DateTime.setZone(DateTime.zoneMakeLocal()),
+                  DateTime.toParts,
+                ).year
+              }{" "}
+              SoulFire
             </p>
             <nav
               aria-label={t("nav.legal")}

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { DateTime } from "effect";
 import { BlogOgImage } from "@/components/og/soulfire";
 import { getReadingTime } from "@/lib/blog";
 import { stripOgSuffix } from "@/lib/og";
@@ -7,7 +8,8 @@ import { blogSource } from "@/lib/source";
 
 function formatDate(date?: string | Date) {
   if (!date) return undefined;
-  return new Date(date).toLocaleDateString("en-US", {
+  return DateTime.formatLocal(DateTime.makeUnsafe(date), {
+    locale: "en-US",
     year: "numeric",
     month: "short",
     day: "numeric",

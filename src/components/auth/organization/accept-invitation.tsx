@@ -9,6 +9,7 @@ import {
   useRejectInvitation,
 } from "@better-auth-ui/react/plugins/organization";
 import type { Invitation } from "better-auth/client";
+import { DateTime, Option } from "effect";
 import { BriefcaseBusiness, Check, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +31,12 @@ export type AcceptInvitationProps = {
 function isPendingInvitation(invitation: UserInvitation | undefined) {
   if (invitation?.status !== "pending") return false;
 
-  return new Date(invitation.expiresAt).getTime() > Date.now();
+  const expiresAt = DateTime.make(invitation.expiresAt);
+  return (
+    Option.isSome(expiresAt) &&
+    DateTime.toEpochMillis(expiresAt.value) >
+      DateTime.toEpochMillis(DateTime.nowUnsafe())
+  );
 }
 
 /**

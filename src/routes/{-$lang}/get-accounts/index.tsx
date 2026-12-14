@@ -10,7 +10,14 @@ import { TranslatedMessage } from "@/components/translated-message";
 import { ProviderFaq } from "@/components/provider-faq";
 import { ListYourShopCredenza } from "@/components/list-your-shop-credenza";
 import { createProviderFaqJsonLd } from "@/lib/provider-faq-data";
-import { Clock, Schema, Effect, Number as EffectNumber } from "effect";
+import {
+  Clock,
+  DateTime,
+  Effect,
+  Number as EffectNumber,
+  Result,
+  Schema,
+} from "effect";
 import { usePartnerListViewed } from "@/hooks/use-partner-list-viewed";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
@@ -463,15 +470,17 @@ const promotionDeadlines = PROVIDERS.flatMap(({ promotedUntil }) =>
   promotedUntil === undefined ? [] : [Date.parse(promotedUntil)],
 ).toSorted(EffectNumber.Order);
 
+const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
+
 function getPromotionTime() {
-  const now = Date.now();
+  const now = DateTime.toEpochMillis(DateTime.nowUnsafe());
   return promotionDeadlines.findLast((deadline) => deadline <= now) ?? 0;
 }
 
 function subscribeToPromotionTime(onChange: () => void) {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const schedule = () => {
-    const now = Date.now();
+    const now = DateTime.toEpochMillis(DateTime.nowUnsafe());
     const nextDeadline = promotionDeadlines.find((deadline) => deadline > now);
     if (nextDeadline === undefined) return;
     // A timer cannot represent delays longer than a signed 32-bit integer.
@@ -515,13 +524,15 @@ function MainContent() {
   const resultsSort = useDeferredValue(sort);
   const orderSummaries = usePrerenderedSearchOrder(
     summaries,
-    JSON.stringify([
-      resultsCategory,
-      resultsBadges,
-      resultsSort,
-      // A rating sort from a shared link applies once the reviews arrive.
-      resultsSort === "best-rated" && summaryStatus === "loading",
-    ]),
+    Result.getOrThrow(
+      encodeJson([
+        resultsCategory,
+        resultsBadges,
+        resultsSort,
+        // A rating sort from a shared link applies once the reviews arrive.
+        resultsSort === "best-rated" && summaryStatus === "loading",
+      ]),
+    ),
   );
 
   // Reveal the results only after the deferred render applied the URL filters.
@@ -965,93 +976,99 @@ const accountReviewsQueryOptions = reviewsQueryOptions({
   slugs: accountProvidersBySlug.map((provider) => provider.slug),
 });
 
-const accountsBreadcrumbJsonLd = JSON.stringify({
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "@id": "https://soulfiremc.com/get-accounts#breadcrumb",
-  itemListElement: [
-    {
-      "@type": "ListItem",
-      position: 1,
-      name: "nav.home",
-      item: "https://soulfiremc.com",
-    },
-    {
-      "@type": "ListItem",
-      position: 2,
-      name: "common.getAccounts",
-      item: "https://soulfiremc.com/get-accounts",
-    },
-  ],
-});
-
-const accountsPageJsonLd = JSON.stringify({
-  "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  name: "common.minecraftAltsMfaNfaAccounts",
-  description: "providers.accounts.meta.description",
-  url: "https://soulfiremc.com/get-accounts",
-  inLanguage: "en-US",
-  isPartOf: {
-    "@type": "WebSite",
-    name: "SoulFire",
-    url: "https://soulfiremc.com",
-  },
-  breadcrumb: {
+const accountsBreadcrumbJsonLd = Result.getOrThrow(
+  encodeJson({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
     "@id": "https://soulfiremc.com/get-accounts#breadcrumb",
-  },
-  mainEntity: {
-    "@id": "https://soulfiremc.com/get-accounts#provider-list",
-  },
-});
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "nav.home",
+        item: "https://soulfiremc.com",
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "common.getAccounts",
+        item: "https://soulfiremc.com/get-accounts",
+      },
+    ],
+  }),
+);
+
+const accountsPageJsonLd = Result.getOrThrow(
+  encodeJson({
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "common.minecraftAltsMfaNfaAccounts",
+    description: "providers.accounts.meta.description",
+    url: "https://soulfiremc.com/get-accounts",
+    inLanguage: "en-US",
+    isPartOf: {
+      "@type": "WebSite",
+      name: "SoulFire",
+      url: "https://soulfiremc.com",
+    },
+    breadcrumb: {
+      "@id": "https://soulfiremc.com/get-accounts#breadcrumb",
+    },
+    mainEntity: {
+      "@id": "https://soulfiremc.com/get-accounts#provider-list",
+    },
+  }),
+);
 
 function createAccountsItemListJsonLd(
   reviewSummaries?: Record<string, ReviewSummary>,
   liveShopDataBySlug?: LiveShopDataBySlug,
 ) {
-  return JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "ItemList",
-    "@id": "https://soulfiremc.com/get-accounts#provider-list",
-    name: "providers.accounts.minecraftAltShopsAndAccountProviders",
-    description: "providers.accounts.directory.description",
-    numberOfItems: accountProvidersBySlug.length,
-    itemListElement: accountProvidersBySlug.map((provider, index) => {
-      const reviewSummary = reviewSummaries?.[provider.slug];
-      const aggregateRating = reviewSummary
-        ? getAggregateRatingJsonLd(reviewSummary)
-        : undefined;
-      const shop = getShopBySlug(provider.slug);
-      const liveShopData = liveShopDataBySlug?.[provider.slug];
+  return Result.getOrThrow(
+    encodeJson({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      "@id": "https://soulfiremc.com/get-accounts#provider-list",
+      name: "providers.accounts.minecraftAltShopsAndAccountProviders",
+      description: "providers.accounts.directory.description",
+      numberOfItems: accountProvidersBySlug.length,
+      itemListElement: accountProvidersBySlug.map((provider, index) => {
+        const reviewSummary = reviewSummaries?.[provider.slug];
+        const aggregateRating = reviewSummary
+          ? getAggregateRatingJsonLd(reviewSummary)
+          : undefined;
+        const shop = getShopBySlug(provider.slug);
+        const liveShopData = liveShopDataBySlug?.[provider.slug];
 
-      return {
-        "@type": "ListItem",
-        position: index + 1,
-        url: `https://soulfiremc.com/get-accounts/${provider.slug}`,
-        item: {
-          "@type": "Product",
-          name: provider.name,
-          description: provider.summary,
+        return {
+          "@type": "ListItem",
+          position: index + 1,
           url: `https://soulfiremc.com/get-accounts/${provider.slug}`,
-          category:
-            provider.category === "mfa-accounts"
-              ? "providers.accounts.mfaFullAccessMinecraftAccounts"
-              : "providers.accounts.nfaTemporaryMinecraftAccounts",
-          ...(shop && liveShopData && provider.priceValue !== undefined
-            ? {
-                offers: getListingOffer(
-                  shop,
-                  provider.category,
-                  provider.priceValue,
-                  liveShopData,
-                ),
-              }
-            : {}),
-          ...(aggregateRating ? { aggregateRating } : {}),
-        },
-      };
+          item: {
+            "@type": "Product",
+            name: provider.name,
+            description: provider.summary,
+            url: `https://soulfiremc.com/get-accounts/${provider.slug}`,
+            category:
+              provider.category === "mfa-accounts"
+                ? "providers.accounts.mfaFullAccessMinecraftAccounts"
+                : "providers.accounts.nfaTemporaryMinecraftAccounts",
+            ...(shop && liveShopData && provider.priceValue !== undefined
+              ? {
+                  offers: getListingOffer(
+                    shop,
+                    provider.category,
+                    provider.priceValue,
+                    liveShopData,
+                  ),
+                }
+              : {}),
+            ...(aggregateRating ? { aggregateRating } : {}),
+          },
+        };
+      }),
     }),
-  });
+  );
 }
 
 function AccountsItemListStructuredData() {
@@ -1132,7 +1149,9 @@ function GetAccountsPage() {
         </Suspense>
       </CatchBoundary>
       <JsonLdScript
-        json={JSON.stringify(createProviderFaqJsonLd("accounts", locale))}
+        json={Result.getOrThrow(
+          encodeJson(createProviderFaqJsonLd("accounts", locale)),
+        )}
       />
       <JsonLdScript
         json={localizeProviderJsonLd(accountsBreadcrumbJsonLd, locale)}

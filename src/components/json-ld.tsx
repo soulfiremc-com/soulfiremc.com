@@ -1,5 +1,8 @@
+import { Result, Schema } from "effect";
 import type { Thing, WithContext } from "schema-dts";
 import { escapeScriptJson } from "@/lib/seo";
+
+const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
 
 /** Renders serialized JSON-LD. The JSON must already be a string. */
 export function JsonLdScript({ json }: { json: string }) {
@@ -13,5 +16,5 @@ export function JsonLdScript({ json }: { json: string }) {
 }
 
 export function JsonLd<T extends Thing>({ data }: { data: WithContext<T> }) {
-  return <JsonLdScript json={JSON.stringify(data)} />;
+  return <JsonLdScript json={Result.getOrThrow(encodeJson(data))} />;
 }

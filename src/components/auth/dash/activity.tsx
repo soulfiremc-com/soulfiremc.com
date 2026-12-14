@@ -25,6 +25,7 @@ import {
 import { useActiveMemberRole } from "@better-auth-ui/react/plugins/organization";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { keepPreviousData } from "@tanstack/react-query";
+import { DateTime, Option } from "effect";
 import {
   columnFilteringFeature,
   createTableHook,
@@ -135,8 +136,13 @@ const generateN = (count: number) =>
   );
 
 const formatRelativeTime = (value: string, locale: Locale) => {
-  const date = new Date(value);
-  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  const date = DateTime.make(value);
+  if (Option.isNone(date)) return value;
+  const seconds = Math.floor(
+    (DateTime.toEpochMillis(DateTime.nowUnsafe()) -
+      DateTime.toEpochMillis(date.value)) /
+      1000,
+  );
   if (!Number.isFinite(seconds)) return value;
 
   const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
@@ -194,7 +200,10 @@ function ActivityRow({ event }: { event: DashAuditLog }) {
     localization.unknownEvent;
   const detail = getDashEventDetail(event);
   const location = getDashEventLocation(event, showIpAddress);
-  const absoluteTime = new Date(event.createdAt).toLocaleString(locale);
+  const absoluteTime = DateTime.formatLocal(
+    DateTime.makeUnsafe(event.createdAt),
+    { locale },
+  );
 
   return (
     <li className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">

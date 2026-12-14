@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { SiteShell } from "@/components/site-shell";
 import { blogClient } from "@/lib/collections";
 import { getBlogPostData } from "@/lib/blog";
-import { formatBlogDate } from "@/lib/blog-date";
+import { formatBlogDate, formatBlogDateIso } from "@/lib/blog-date";
 import { routeRequest, runWebsiteEffect } from "@/lib/effect-runtime";
 import { getBlogPageImage } from "@/lib/og";
 import {
@@ -213,7 +213,7 @@ function BlogPostPage() {
             {data.post.date ? (
               <>
                 <span aria-hidden="true">·</span>
-                <time dateTime={new Date(data.post.date).toISOString()}>
+                <time dateTime={formatBlogDateIso(data.post.date)}>
                   {formatBlogDate(data.post.date)}
                 </time>
               </>
