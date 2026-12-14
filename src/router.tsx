@@ -31,14 +31,13 @@ export function getRouter() {
     context: {
       queryClient,
     },
-    hydrate: async () => {
-      await Promise.all([
+    hydrate: () =>
+      Promise.all([
         preloadDocsContentForHydration(),
         preloadAuthUiForHydration(),
         // Server-rendered text must match the first client render.
         loadMessages(splitLocalePath(globalThis.location.pathname).locale),
-      ]);
-    },
+      ]).then(() => undefined),
   });
 
   // Auth forms and settings cards load on demand. Start that load with the
@@ -56,11 +55,8 @@ export function getRouter() {
 }
 
 /** Loads the auth UI of a server-rendered auth page before React hydrates. */
-async function preloadAuthUiForHydration() {
-  if (!isAuthUiPath(globalThis.location.pathname)) return;
-  try {
-    await preloadAuthUi();
-  } catch {
-    // React loads the components again while rendering and reports a failure.
-  }
+function preloadAuthUiForHydration() {
+  if (!isAuthUiPath(globalThis.location.pathname)) return undefined;
+  // React loads the components again while rendering and reports a failure.
+  return preloadAuthUi().catch(() => undefined);
 }

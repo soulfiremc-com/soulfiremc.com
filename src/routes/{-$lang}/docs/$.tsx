@@ -32,7 +32,11 @@ import { type ComponentProps, lazy, Suspense, use } from "react";
 import { EnderDashSponsor } from "@/components/enderdash-sponsor";
 import { docsClient } from "@/lib/collections";
 import { DocumentationError } from "@/lib/content-workflows";
-import { runWebsiteEffect } from "@/lib/effect-runtime";
+import {
+  type RouteControl,
+  routeRequest,
+  runWebsiteEffect,
+} from "@/lib/effect-runtime";
 import { Feedback } from "@/components/feedback";
 import { LLMCopyButton } from "@/components/page-actions";
 import { setDocsContentPreloader } from "@/lib/docs/hydration";
@@ -57,7 +61,9 @@ import { getMDXComponents } from "@/mdx-components";
 // Only API reference pages need the OpenAPI UI and its Markdown renderer, so
 // keep them out of the chunk that every docs page loads.
 const loadAPIPage = () => import("@/components/api-page");
-const APIPage = lazy(async () => ({ default: (await loadAPIPage()).APIPage }));
+const APIPage = lazy(() =>
+  loadAPIPage().then((module) => ({ default: module.APIPage })),
+);
 
 const docsSlugsInputSchema = Schema.String.pipe(Schema.Array, Schema.mutable);
 
@@ -154,31 +160,38 @@ const serverLoader = createServerFn({
 setDocsContentPreloader((path) => docsClient.getPage(path)?.preload());
 
 export const Route = createFileRoute("/{-$lang}/docs/$")({
-  loader: async ({ params }) => {
-    const locale = isLocale(params.lang) ? params.lang : "en";
-    const slugs = params._splat?.split("/").filter(Boolean) ?? [];
-    const key = params._splat?.replaceAll(/^\/+|\/+$/gu, "") ?? "";
-    const destination = docsRedirects.get(key);
+  loader: ({ params }) =>
+    runWebsiteEffect(
+      Effect.gen(function* () {
+        const locale = isLocale(params.lang) ? params.lang : "en";
+        const slugs = params._splat?.split("/").filter(Boolean) ?? [];
+        const key = params._splat?.replaceAll(/^\/+|\/+$/gu, "") ?? "";
+        const destination = docsRedirects.get(key);
 
-    if (destination) {
-      throw redirect({
-        href: localizePath(destination, locale),
-        statusCode: 301,
-      });
-    }
+        if (destination) {
+          return yield* Effect.fail<RouteControl>(
+            redirect({
+              href: localizePath(destination, locale),
+              statusCode: 301,
+            }),
+          );
+        }
 
-    const data = (await serverLoader({
-      data: [locale, ...slugs],
-    })) as DocsLoaderData;
+        const data = (yield* routeRequest(() =>
+          serverLoader({ data: [locale, ...slugs] }),
+        )) as DocsLoaderData;
 
-    if (data.type === "docs") {
-      await docsClient.getPage(data.path)?.preload();
-    } else {
-      await loadAPIPage();
-    }
+        // Load the page module before rendering, so client navigation does
+        // not suspend on an empty page.
+        yield* routeRequest((): Promise<unknown> =>
+          data.type === "docs"
+            ? Promise.resolve(docsClient.getPage(data.path)?.preload())
+            : loadAPIPage(),
+        );
 
-    return data;
-  },
+        return data;
+      }),
+    ),
   head: ({ loaderData, params }) => {
     // A missing page keeps the root noindex and gets no canonical or preview.
     if (!loaderData) return { meta: [] };

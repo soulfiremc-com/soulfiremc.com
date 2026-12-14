@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { discordEmbedScript } from "@/lib/discord-embed";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
@@ -7,6 +7,7 @@ import { SiteShell } from "@/components/site-shell";
 import { blogClient } from "@/lib/collections";
 import { getBlogPostData } from "@/lib/blog";
 import { formatBlogDate } from "@/lib/blog-date";
+import { routeRequest, runWebsiteEffect } from "@/lib/effect-runtime";
 import { getBlogPageImage } from "@/lib/og";
 import {
   createBlogPostingStructuredData,
@@ -88,13 +89,20 @@ function BlogPostContent({
 }
 
 export const Route = createFileRoute("/blog/$slug")({
-  loader: async ({ params }) => {
-    const data = await blogPostLoader({ data: { slug: params.slug } });
-    // Load the MDX module before rendering so client navigation does not
-    // suspend on an empty article and shift the footer.
-    await blogClient.get(data.path)?.preload();
-    return data;
-  },
+  loader: ({ params }) =>
+    runWebsiteEffect(
+      Effect.gen(function* () {
+        const data = yield* routeRequest(() =>
+          blogPostLoader({ data: { slug: params.slug } }),
+        );
+        // Load the MDX module before rendering so client navigation does not
+        // suspend on an empty article and shift the footer.
+        yield* routeRequest(() =>
+          Promise.resolve(blogClient.get(data.path)?.preload()),
+        );
+        return data;
+      }),
+    ),
   head: ({ loaderData }) => {
     // A missing post keeps the root noindex and gets no canonical or preview.
     if (!loaderData) return { meta: [] };

@@ -4,18 +4,23 @@ import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
 import { openapiPlugin, openapiSource } from "fumadocs-openapi/server";
 import { blog, docs } from "@/lib/collections";
 import { DocumentationError } from "@/lib/content-workflows";
+import { cacheSuccess } from "@/lib/effect-cache";
 import { openapi } from "@/lib/docs/openapi";
 import { i18n, docFileInfo } from "@/lib/i18n";
 import { docsNavigationPlugin } from "@/lib/docs/navigation";
 
-function createDocsSource() {
-  return openapiSource(openapi, {
-    baseDir: "openapi/(generated)",
-    meta: {
-      folderStyle: "separator",
-    },
-    groupBy: "tag",
-  }).then((openapiFiles) =>
+const createDocsSource = Effect.tryPromise({
+  try: () =>
+    openapiSource(openapi, {
+      baseDir: "openapi/(generated)",
+      meta: {
+        folderStyle: "separator",
+      },
+      groupBy: "tag",
+    }),
+  catch: (cause) => DocumentationError.make({ operation: "source", cause }),
+}).pipe(
+  Effect.map((openapiFiles) =>
     loader(
       // oxlint-disable-next-line typescript/no-deprecated -- passing a source record to loader() is a separate migration
       multiple({
@@ -29,21 +34,15 @@ function createDocsSource() {
         plugins: [docsNavigationPlugin(), lucideIconsPlugin(), openapiPlugin()],
       },
     ),
-  );
-}
+  ),
+  Effect.withSpan("Docs.source"),
+);
 
-let cachedSource: undefined | ReturnType<typeof createDocsSource>;
-
-export function getSource() {
-  cachedSource ??= createDocsSource();
-  return cachedSource;
-}
-
-/** The docs source as an Effect. Loading starts once and later runs reuse it. */
-export const loadDocsSource = Effect.tryPromise({
-  try: () => getSource(),
-  catch: (cause) => DocumentationError.make({ operation: "source", cause }),
-});
+/**
+ * The docs source. Loading starts once and later runs reuse it. A failed load
+ * is not kept, so the next request tries again.
+ */
+export const loadDocsSource = cacheSuccess(createDocsSource);
 
 export const blogSource = loader({
   baseUrl: "/blog",

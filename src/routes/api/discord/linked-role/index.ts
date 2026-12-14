@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { setCookie } from "@tanstack/react-start/server";
 import { Effect } from "effect";
+import { SecureRandom } from "effect/crypto";
+import { readEnvString } from "@/lib/discord";
 import {
   getLinkedRoleAuthorizeUrl,
   getLinkedRoleResultUrl,
@@ -13,36 +15,39 @@ function redirect(location: string) {
   return new Response(null, { status: 302, headers: { Location: location } });
 }
 
+const startLinkedRole = Effect.fn("startLinkedRole")(
+  function* (requestUrl: string) {
+    const secureRandom = yield* SecureRandom.SecureRandom;
+    const state = yield* secureRandom.uuidV4();
+    const clientId = yield* readEnvString("DISCORD_CLIENT_ID");
+    const authorizeUrl = getLinkedRoleAuthorizeUrl(clientId, state);
+    if (!authorizeUrl) {
+      yield* Effect.logError(
+        "Discord linked role start failed: DISCORD_CLIENT_ID is not set",
+      );
+      return redirect(getLinkedRoleResultUrl("failed", requestUrl));
+    }
+
+    setCookie("discord_oauth_state", state, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      maxAge: 300,
+      path: "/",
+    });
+    return redirect(authorizeUrl);
+  },
+  Effect.provideService(
+    SecureRandom.SecureRandom,
+    SecureRandom.make(SecureRandom.randomBytesUnsafe),
+  ),
+);
+
 export const Route = createFileRoute("/api/discord/linked-role/")({
   server: {
     handlers: {
-      GET: ({ request }) => {
-        const state = crypto.randomUUID();
-        const authorizeUrl = getLinkedRoleAuthorizeUrl(
-          process.env["DISCORD_CLIENT_ID"],
-          state,
-        );
-        if (!authorizeUrl) {
-          return runWebsiteEffect(
-            Effect.logError(
-              "Discord linked role start failed: DISCORD_CLIENT_ID is not set",
-            ).pipe(
-              Effect.as(
-                redirect(getLinkedRoleResultUrl("failed", request.url)),
-              ),
-            ),
-          );
-        }
-
-        setCookie("discord_oauth_state", state, {
-          httpOnly: true,
-          secure: true,
-          sameSite: "lax",
-          maxAge: 300,
-          path: "/",
-        });
-        return redirect(authorizeUrl);
-      },
+      GET: ({ request }) =>
+        runWebsiteEffect(startLinkedRole(request.url), request.signal),
     },
   },
 });

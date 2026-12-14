@@ -18,9 +18,9 @@ function redirectBetterAuthErrorPage(request: Request): Response | undefined {
 export const Route = createFileRoute("/api/auth/$")({
   server: {
     handlers: {
-      GET: async ({ request }) =>
+      GET: ({ request }) =>
         redirectBetterAuthErrorPage(request) ?? auth.handler(request),
-      POST: async ({ request }) => auth.handler(request),
+      POST: ({ request }) => auth.handler(request),
     },
   },
 });

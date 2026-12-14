@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Effect } from "effect";
 import { loadAvatar } from "@/lib/avatar-proxy";
 import { runWebsiteEffect } from "@/lib/effect-runtime";
 
@@ -10,26 +11,29 @@ export const Route = createFileRoute("/api/avatar/$userId")({
     handlers: {
       // Serving the image from our origin keeps the email hash on the server
       // and keeps visitors' IP addresses away from Gravatar.
-      GET: async ({ params, request }) => {
-        let avatar;
-        try {
-          avatar = await runWebsiteEffect(
-            loadAvatar(params.userId),
-            request.signal,
-          );
-        } catch {
-          // The avatar component shows the user's initials instead.
-          return noStore(502);
-        }
-        if (!avatar) return noStore(404);
-        return new Response(avatar.body, {
-          headers: {
-            "content-type": avatar.contentType,
-            "cache-control": "public, max-age=86400",
-            "x-content-type-options": "nosniff",
-          },
-        });
-      },
+      GET: ({ params, request }) =>
+        runWebsiteEffect(
+          loadAvatar(params.userId).pipe(
+            Effect.map((avatar) =>
+              avatar
+                ? new Response(avatar.body, {
+                    headers: {
+                      "content-type": avatar.contentType,
+                      "cache-control": "public, max-age=86400",
+                      "x-content-type-options": "nosniff",
+                    },
+                  })
+                : noStore(404),
+            ),
+            // The avatar component shows the user's initials instead.
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Avatar request failed", cause).pipe(
+                Effect.as(noStore(502)),
+              ),
+            ),
+          ),
+          request.signal,
+        ),
     },
   },
 });

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import type * as PageTree from "fumadocs-core/page-tree";
 import { createFromSource } from "fumadocs-core/search/server";
 import { DocumentationError } from "@/lib/content-workflows";
+import { cacheSuccess } from "@/lib/effect-cache";
 import type { Locale } from "@/lib/i18n";
 import { replaceSdkReleaseTokens } from "@/lib/sdk-release";
 
@@ -178,21 +179,18 @@ const createSearchAPI = Effect.fn("Docs.searchAPI")(function* (locale: Locale) {
 
 // Each search API keeps its built index. Only created APIs are kept, so a
 // failed source load retries on the next request.
-const searchAPIs = new Map<
-  Locale,
-  Effect.Success<ReturnType<typeof createSearchAPI>>
->();
+const searchAPIs = {
+  en: cacheSuccess(createSearchAPI("en")),
+  de: cacheSuccess(createSearchAPI("de")),
+  pl: cacheSuccess(createSearchAPI("pl")),
+  ru: cacheSuccess(createSearchAPI("ru")),
+} satisfies Record<Locale, unknown>;
 
 /** The static search index for one locale. */
 export const docsSearchIndex = Effect.fn("Docs.searchIndex")(function* (
   locale: Locale,
 ) {
-  let api = searchAPIs.get(locale);
-  if (!api) {
-    api = yield* createSearchAPI(locale);
-    searchAPIs.set(locale, api);
-  }
-  const searchAPI = api;
+  const searchAPI = yield* searchAPIs[locale];
   return yield* Effect.tryPromise({
     try: () => searchAPI.staticGET(),
     catch: searchFailure,

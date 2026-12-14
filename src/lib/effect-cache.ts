@@ -1,0 +1,22 @@
+import { Effect, Option, Ref } from "effect";
+
+/**
+ * Runs `load` and keeps its value for the life of the Worker isolate. A
+ * failed or interrupted load keeps nothing, so the next caller tries again.
+ *
+ * Callers that arrive during the first load run their own load instead of
+ * waiting for it. Workers must not resume one request from the work of
+ * another request.
+ */
+export function cacheSuccess<A, E, R>(
+  load: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> {
+  const cached = Ref.makeUnsafe(Option.none<A>());
+  return Ref.get(cached).pipe(
+    Effect.flatMap((current) =>
+      Option.isSome(current)
+        ? Effect.succeed(current.value)
+        : load.pipe(Effect.tap((value) => Ref.set(cached, Option.some(value)))),
+    ),
+  );
+}

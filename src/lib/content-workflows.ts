@@ -25,6 +25,17 @@ export class DocumentationError extends Schema.TaggedError<
   }
 }
 
+/**
+ * Loads a docs module on demand, so routes that do not need the docs source
+ * or the Markdown renderer do not bundle them.
+ */
+export function importDocsModule<A>(load: () => Promise<A>) {
+  return Effect.tryPromise({
+    try: load,
+    catch: (cause) => DocumentationError.make({ operation: "source", cause }),
+  });
+}
+
 export class DocumentationSource extends Context.Service<
   DocumentationSource,
   {

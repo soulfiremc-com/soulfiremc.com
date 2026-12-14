@@ -1,3 +1,4 @@
+import { runWebsiteEffect } from "@/lib/effect-runtime";
 import { translate, resolveMessage } from "@/lib/messages";
 import { isLocale } from "@/lib/i18n";
 import {
@@ -9,7 +10,7 @@ import { TranslatedMessage } from "@/components/translated-message";
 import { ProviderFaq } from "@/components/provider-faq";
 import { ListYourShopCredenza } from "@/components/list-your-shop-credenza";
 import { createProviderFaqJsonLd } from "@/lib/provider-faq-data";
-import { Schema, Effect, Number as EffectNumber } from "effect";
+import { Clock, Schema, Effect, Number as EffectNumber } from "effect";
 import { usePartnerListViewed } from "@/hooks/use-partner-list-viewed";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
@@ -1075,19 +1076,22 @@ export const Route = createFileRoute("/{-$lang}/get-accounts/")({
   search: {
     middlewares: [stripSearchParams({ badges: [], sort: "default" })],
   },
-  loader: async ({ context }) => {
-    void context.queryClient
-      .query(allAccountLiveShopDataQueryOptions)
-      .catch(noop);
-    const discordInvites = context.queryClient
-      .query(accountsDiscordInvitesQueryOptions)
-      .catch(noop);
-    void context.queryClient.query(accountReviewsQueryOptions).catch(noop);
-    // The prerendered page must include the member badges. A streamed
-    // fallback swaps in late in the large document and shifts each card.
-    if (import.meta.env.SSR) await discordInvites;
-    return { renderedAt: Date.now() };
-  },
+  loader: ({ context }) =>
+    runWebsiteEffect(
+      Effect.gen(function* () {
+        void context.queryClient
+          .query(allAccountLiveShopDataQueryOptions)
+          .catch(noop);
+        const discordInvites = context.queryClient
+          .query(accountsDiscordInvitesQueryOptions)
+          .catch(noop);
+        void context.queryClient.query(accountReviewsQueryOptions).catch(noop);
+        // The prerendered page must include the member badges. A streamed
+        // fallback swaps in late in the large document and shifts each card.
+        if (import.meta.env.SSR) yield* Effect.promise(() => discordInvites);
+        return { renderedAt: yield* Clock.currentTimeMillis };
+      }),
+    ),
   head: ({ params }) => {
     const locale = isLocale(params.lang) ? params.lang : "en";
     return {

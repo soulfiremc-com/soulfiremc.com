@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  isNotFound,
+  isRedirect,
+  notFound,
+  redirect,
+} from "@tanstack/react-router";
+import { Effect, Exit } from "effect";
+import { cacheSuccess } from "../src/lib/effect-cache";
+import { routeRequest, runWebsiteEffect } from "../src/lib/effect-runtime";
+
+await test("a cached load keeps its value and retries after a failure", async () => {
+  let attempts = 0;
+  const load = cacheSuccess(
+    Effect.suspend(() => {
+      attempts++;
+      return attempts === 1 ? Effect.fail("offline") : Effect.succeed(attempts);
+    }),
+  );
+
+  assert.ok(Exit.isFailure(await Effect.runPromiseExit(load)));
+  assert.equal(await Effect.runPromise(load), 2);
+  assert.equal(await Effect.runPromise(load), 2);
+  assert.equal(attempts, 2);
+});
+
+await test("route redirects and not-found results reach the router unchanged", async () => {
+  const signIn = redirect({ href: "/auth/sign-in" });
+  await assert.rejects(runWebsiteEffect(Effect.fail(signIn)), (error) => {
+    assert.ok(isRedirect(error));
+    assert.equal(error, signIn);
+    return true;
+  });
+
+  // A server function rejects with the router's own not-found value.
+  await assert.rejects(
+    runWebsiteEffect(
+      routeRequest(() =>
+        // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- server functions reject with the router's not-found object
+        Promise.reject(notFound()),
+      ),
+    ),
+    (error) => isNotFound(error),
+  );
+  await assert.rejects(
+    runWebsiteEffect(
+      routeRequest(() => Promise.reject(new Error("D1_ERROR: secret"))),
+    ),
+    { message: "Request failed" },
+  );
+});

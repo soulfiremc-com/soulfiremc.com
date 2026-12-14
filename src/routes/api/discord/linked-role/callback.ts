@@ -27,7 +27,7 @@ class DiscordAccountLookupError extends Schema.TaggedError<
 export const Route = createFileRoute("/api/discord/linked-role/callback")({
   server: {
     handlers: {
-      GET: async ({ request }) => {
+      GET: ({ request }) => {
         const check = checkLinkedRoleCallback(
           new URL(request.url).searchParams,
           getCookie("discord_oauth_state"),

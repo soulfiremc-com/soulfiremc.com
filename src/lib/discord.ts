@@ -88,7 +88,7 @@ export function runWithDiscordLookupScope<T>(callback: () => T): T {
 }
 
 /** Reads an optional Worker variable. A missing or invalid value is empty. */
-function readEnvString(name: string) {
+export function readEnvString(name: string) {
   return Config.String(name).pipe(
     Config.withDefault(""),
     Effect.provideService(

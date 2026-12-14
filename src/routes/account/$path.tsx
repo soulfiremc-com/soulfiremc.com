@@ -1,33 +1,30 @@
-import { Record as EffectRecord } from "effect";
-import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import { Effect, Record as EffectRecord } from "effect";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { Settings } from "@/components/auth/settings/settings";
 import { SiteShell } from "@/components/site-shell";
 import { AUTH_UI_VIEW_PATHS } from "@/lib/auth-ui-config";
 import { authPageTitle } from "@/lib/auth-ui-titles";
-import { ensureRouteSession } from "@/lib/route-session";
+import { runWebsiteEffect } from "@/lib/effect-runtime";
+import { requireRouteSession } from "@/lib/route-session";
 
 const validAccountPathSegments = new Set(
   EffectRecord.values<string, string | undefined>(AUTH_UI_VIEW_PATHS.settings),
 );
 
 export const Route = createFileRoute("/account/$path")({
-  async beforeLoad({ params: { path }, context: { queryClient }, location }) {
-    if (!validAccountPathSegments.has(path)) {
-      throw notFound();
-    }
-
-    const session = await ensureRouteSession({ queryClient });
-
-    if (!session) {
-      throw redirect({
-        to: "/auth/$path",
-        params: { path: AUTH_UI_VIEW_PATHS.auth.signIn },
-        search: { redirectTo: location.href },
-      });
-    }
-
-    return { session };
-  },
+  beforeLoad: ({ params: { path }, context: { queryClient }, location }) =>
+    runWebsiteEffect(
+      Effect.gen(function* () {
+        if (!validAccountPathSegments.has(path)) {
+          return yield* Effect.fail(notFound());
+        }
+        const session = yield* requireRouteSession(
+          { queryClient },
+          location.href,
+        );
+        return { session };
+      }),
+    ),
   head: ({ params: { path } }) => ({
     meta: [
       { title: authPageTitle(path, "en") },

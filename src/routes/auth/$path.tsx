@@ -1,4 +1,4 @@
-import { Record as EffectRecord } from "effect";
+import { Effect, Record as EffectRecord } from "effect";
 import { viewPaths } from "@better-auth-ui/core";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Auth } from "@/components/auth/auth";
@@ -12,7 +12,8 @@ import {
   DEFAULT_AUTH_REDIRECT_PATH,
 } from "@/lib/auth-ui-config";
 import { authPageTitle } from "@/lib/auth-ui-titles";
-import { ensureRouteSession } from "@/lib/route-session";
+import { type RouteControl, runWebsiteEffect } from "@/lib/effect-runtime";
+import { loadRouteSession } from "@/lib/route-session";
 
 const validAuthPathSegments = new Set([
   ...EffectRecord.values<string, string | undefined>({ ...viewPaths.auth }),
@@ -33,34 +34,39 @@ const signedOutOnlyPaths = new Set(
 );
 
 export const Route = createFileRoute("/auth/$path")({
-  async beforeLoad({ params: { path }, context: { queryClient }, location }) {
-    if (!validAuthPathSegments.has(path)) {
-      // Guessed paths such as `/auth/login` most likely mean sign-in.
-      throw redirect({
-        to: "/auth/$path",
-        params: { path: AUTH_UI_VIEW_PATHS.auth.signIn },
-        search: location.search,
-      });
-    }
+  beforeLoad: ({ params: { path }, context: { queryClient }, location }) =>
+    runWebsiteEffect(
+      Effect.gen(function* () {
+        if (!validAuthPathSegments.has(path)) {
+          // Guessed paths such as `/auth/login` most likely mean sign-in.
+          return yield* Effect.fail<RouteControl>(
+            redirect({
+              to: "/auth/$path",
+              params: { path: AUTH_UI_VIEW_PATHS.auth.signIn },
+              search: location.search,
+            }),
+          );
+        }
 
-    if (
-      signedOutOnlyPathSegments.has(path) &&
-      (await ensureRouteSession({ queryClient }))
-    ) {
-      const target = authRedirectPath(
-        "redirectTo" in location.search
-          ? location.search.redirectTo
-          : undefined,
-      );
-      const targetPath = target.split(/[?#]/u, 1)[0];
-      // A redirect back to this form would loop.
-      throw redirect({
-        href: signedOutOnlyPaths.has(targetPath ?? "")
-          ? DEFAULT_AUTH_REDIRECT_PATH
-          : target,
-      });
-    }
-  },
+        if (!signedOutOnlyPathSegments.has(path)) return undefined;
+        if (!(yield* loadRouteSession({ queryClient }))) return undefined;
+
+        const target = authRedirectPath(
+          "redirectTo" in location.search
+            ? location.search.redirectTo
+            : undefined,
+        );
+        const targetPath = target.split(/[?#]/u, 1)[0];
+        // A redirect back to this form would loop.
+        return yield* Effect.fail<RouteControl>(
+          redirect({
+            href: signedOutOnlyPaths.has(targetPath ?? "")
+              ? DEFAULT_AUTH_REDIRECT_PATH
+              : target,
+          }),
+        );
+      }),
+    ),
   head: ({ params: { path } }) => ({
     meta: [
       { title: authPageTitle(path, "en") },

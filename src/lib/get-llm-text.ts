@@ -8,7 +8,6 @@ import {
   fullDocumentationText,
   type DocumentationPage,
 } from "@/lib/content-workflows";
-import { runWebsiteEffect } from "@/lib/effect-runtime";
 
 const sourceFailure = (cause: unknown) =>
   DocumentationError.make({ operation: "source", cause });
@@ -40,11 +39,7 @@ export function llmText(page: DocumentationPage) {
   );
 }
 
-export function getFullLLMText(signal?: AbortSignal) {
-  return runWebsiteEffect(
-    fullDocumentationText().pipe(
-      Effect.provideService(DocumentationSource, documentationSource),
-    ),
-    signal,
-  );
-}
+/** Every guide page as one Markdown text. */
+export const fullLLMText = fullDocumentationText().pipe(
+  Effect.provideService(DocumentationSource, documentationSource),
+);

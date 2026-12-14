@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { DocumentationError } from "@/lib/content-workflows";
+import { importDocsModule } from "@/lib/content-workflows";
 import { runWebsiteEffect } from "@/lib/effect-runtime";
 import { isLocale } from "@/lib/i18n";
 
@@ -8,20 +8,14 @@ type DocsMarkdownContext = { params: DocsMarkdownParams; request: Request };
 
 const markdownHeaders = { "Content-Type": "text/markdown; charset=utf-8" };
 
-// The docs source and Markdown renderer load on demand, so other routes do
-// not bundle them.
-const importModule = <A>(load: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: load,
-    catch: (cause) => DocumentationError.make({ operation: "source", cause }),
-  });
-
 const findPage = Effect.fn("Docs.markdownPage")(function* ({
   lang,
   _splat,
 }: DocsMarkdownParams) {
   if (lang && !isLocale(lang)) return undefined;
-  const { loadDocsSource } = yield* importModule(() => import("@/lib/source"));
+  const { loadDocsSource } = yield* importDocsModule(
+    () => import("@/lib/source"),
+  );
   const source = yield* loadDocsSource;
   const slugs = _splat?.split("/").filter(Boolean) ?? [];
   return source.getPage(slugs, isLocale(lang) ? lang : "en");
@@ -39,7 +33,9 @@ const markdownResponse = Effect.fn("Docs.markdownResponse")(function* (
   const page = yield* findPage(params);
   if (!page) return notFoundResponse();
 
-  const { llmText } = yield* importModule(() => import("@/lib/get-llm-text"));
+  const { llmText } = yield* importDocsModule(
+    () => import("@/lib/get-llm-text"),
+  );
   const text = yield* llmText(page);
   return new Response(text, { headers: markdownHeaders });
 });

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Effect } from "effect";
 import { runWebsiteEffect } from "@/lib/effect-runtime";
 import {
   isSameSiteRequest,
@@ -14,12 +15,13 @@ export const Route = createFileRoute("/api/outbound-click")({
     handlers: {
       // Browsers send `ping` requests and beacons as POST. The handler reads
       // only the URL, never the body, IP address, user agent, or cookies.
-      POST: async ({ request }) => {
+      POST: ({ request }) => {
         if (!isSameSiteRequest(request.headers)) return noContent(403);
         const click = parseOutboundClick(new URL(request.url).searchParams);
         if (!click) return noContent(400);
-        await runWebsiteEffect(recordOutboundClick(click));
-        return noContent(204);
+        return runWebsiteEffect(
+          recordOutboundClick(click).pipe(Effect.as(noContent(204))),
+        );
       },
     },
   },

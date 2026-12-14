@@ -5,10 +5,11 @@ import { lazy, Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n-react";
 
-const LazyReviewModeration = lazy(async () => {
-  const { ReviewModeration } = await import("./review-moderation");
-  return { default: ReviewModeration };
-});
+const LazyReviewModeration = lazy(() =>
+  import("./review-moderation").then(({ ReviewModeration }) => ({
+    default: ReviewModeration,
+  })),
+);
 
 export function ReviewModerationTabLabel() {
   const t = useT();
