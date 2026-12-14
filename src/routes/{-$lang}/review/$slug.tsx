@@ -131,6 +131,10 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
     onSignInRequired: () => {
       setShowSignInPrompt(true);
     },
+    onSaved: (result) => {
+      setDraft(null);
+      setSaved(result);
+    },
   });
 
   const listingLink = (label: string, variant: "default" | "muted") => (
@@ -233,13 +237,7 @@ function ReviewPageContent({ target }: { target: ReviewTarget }) {
           body: draft?.body ?? currentReview?.body ?? "",
         }}
         pending={pending}
-        onSubmit={(review) => {
-          void sendReview(review).then((result) => {
-            if (!result) return;
-            setDraft(null);
-            setSaved(result);
-          });
-        }}
+        onSubmit={sendReview}
       >
         {({ fields, canSubmit }) => (
           <Card>

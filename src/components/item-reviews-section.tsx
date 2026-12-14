@@ -1,5 +1,6 @@
 "use client";
 
+import { useAtomSet } from "@effect/atom-react";
 import { Number as EffectNumber } from "effect";
 
 import { useT, useLocale } from "@/lib/i18n-react";
@@ -68,8 +69,8 @@ import {
 } from "@/lib/review-core";
 import type { ReviewDraft } from "@/lib/review-draft";
 import { ratingCountKey } from "@/lib/rating-count";
+import { removeReviewAtom } from "@/lib/review-action-atoms";
 import { getReviewLinkUrl } from "@/lib/review-links";
-import type { ReviewMutationResult } from "@/lib/review-mutations";
 import { cn, generateN } from "@/lib/utils";
 import { ReviewStars } from "./review-stars";
 
@@ -520,7 +521,7 @@ function ItemReviewsSectionContent({
   // the sign-in.
   const signedIn = sessionPending || Boolean(session?.user);
 
-  const sendReview = useSaveReview({
+  const saveReview = useSaveReview({
     itemType,
     slug,
     invited: false,
@@ -530,44 +531,34 @@ function ItemReviewsSectionContent({
       setComposerOpen(false);
       setShowSignInPrompt(true);
     },
+    onSaved: (saved) => {
+      setDraft(null);
+      setComposerOpen(false);
+      toast.success(
+        t(currentReview ? "reviews.reviewUpdated" : "reviews.reviewSaved"),
+        {
+          description: t(
+            saved.held
+              ? "reviews.own.held.description"
+              : "reviews.savedDescription",
+          ),
+        },
+      );
+    },
   });
 
-  const saveReview = async (review: ReviewDraft) => {
-    const saved = await sendReview(review);
-    if (!saved) return;
-    setDraft(null);
-    setComposerOpen(false);
-    toast.success(
-      t(currentReview ? "reviews.reviewUpdated" : "reviews.reviewSaved"),
-      {
-        description: t(
-          saved.held
-            ? "reviews.own.held.description"
-            : "reviews.savedDescription",
-        ),
+  const remove = useAtomSet(removeReviewAtom({ itemType, slug }));
+  const removeReview = () => {
+    remove({
+      deleteReview,
+      t,
+      onSignInRequired: () => {
+        setShowSignInPrompt(true);
       },
-    );
-  };
-
-  const removeReview = async () => {
-    let result: ReviewMutationResult;
-    try {
-      result = await deleteReview(slug);
-    } catch {
-      toast.error(t("reviews.errors.removeFailed"), {
-        description: t("reviews.errors.connectionDescription"),
-      });
-      return;
-    }
-    if (result.skipped) return;
-    if (result.error === "unauthorized") {
-      setShowSignInPrompt(true);
-      return;
-    }
-    if (!result.error) {
-      setDraft(null);
-      toast(t("reviews.reviewRemoved"));
-    }
+      onRemoved: () => {
+        setDraft(null);
+      },
+    });
   };
 
   const writeButton = (
@@ -736,12 +727,12 @@ function ItemReviewsSectionContent({
         editing={currentReview !== undefined}
         signedIn={signedIn}
         pending={pending}
-        onSubmit={(review) => void saveReview(review)}
+        onSubmit={saveReview}
       />
       <ReviewRemoveDialog
         open={confirmRemove}
         onOpenChange={setConfirmRemove}
-        onConfirm={() => void removeReview()}
+        onConfirm={removeReview}
       />
       <SignInRequiredCredenza
         open={showSignInPrompt}

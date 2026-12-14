@@ -109,6 +109,10 @@ Do not acquire a network wait through an interruption-masked resource acquisitio
 Email callbacks compose `authNotificationEffects` with `WebsiteMailer`. Finish each submitted email call before returning from cancellation.
 Never add automatic retries to email, writes, or authorization-code exchange.
 
+React code runs Effects only through function atoms built with `websiteRuntime.fn` from `src/lib/atom-runtime.ts`, read with `useAtomSet` and `useAtomValue` from `@effect/atom-react`. Do not call `Effect.runPromise` in components or hooks.
+Use `{ mode: "promise" }` when React Query or a form needs a promise, `Atom.keepAlive` when an action must finish after unmount, and mounted atoms for timers that end with the component.
+`src/lib/review-mutations.ts` and `src/lib/review-action-atoms.ts` are the reference feature. Tests replace the runtime layer with `AtomRegistry.make({ initialValues: [[websiteRuntime.layer, layer]] })`.
+
 ## Analytics consent
 
 - Ask for consent only for tracking that stores an identifier in the visitor's browser, such as a cookie, local storage, or session storage.

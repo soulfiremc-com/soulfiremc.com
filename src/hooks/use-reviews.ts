@@ -1,6 +1,7 @@
 "use client";
 
-import { Record as EffectRecord } from "effect";
+import { useAtomSet } from "@effect/atom-react";
+import { Effect, Record as EffectRecord } from "effect";
 
 import {
   useMutation,
@@ -25,6 +26,8 @@ import {
 import {
   type ReviewMutationResult,
   type ReviewMutationVariables,
+  reviewMutationAtom,
+  ReviewMutationRequestError,
   reviewMutationKey,
   reviewMutationOptions,
   selectReviewMutationSlug,
@@ -114,14 +117,22 @@ export function useReviews(
     });
   }, [itemType, queryClient]);
   const mutationKey = reviewMutationKey(itemType, session?.user.id);
+  const runMutation = useAtomSet(
+    reviewMutationAtom({ itemType, viewerId: session?.user.id }),
+    { mode: "promise" },
+  );
   const { mutateAsync } = useMutation(
     reviewMutationOptions({
       itemType,
       viewerId: session?.user.id,
-      queryClient,
-      executeTurnstile,
-      submitReview: submitReviewServerFn,
-      deleteReview: deleteReviewServerFn,
+      mutate: (variables) =>
+        runMutation({
+          variables,
+          queryClient,
+          executeTurnstile,
+          submitReview: submitReviewServerFn,
+          deleteReview: deleteReviewServerFn,
+        }),
     }),
   );
   const pendingSlugs = useMutationState({
@@ -161,28 +172,33 @@ export function useReviews(
     writtenReviewsPage,
   ]);
 
-  const mutateReview = async (
+  const mutateReview = (
     variables: ReviewMutationVariables,
-  ): Promise<ReviewMutationResult> => {
-    if (!session?.user && !sessionPending) {
-      return { error: "unauthorized" };
-    }
+  ): Effect.Effect<ReviewMutationResult, ReviewMutationRequestError> =>
+    Effect.suspend(() => {
+      if (!session?.user && !sessionPending) {
+        return Effect.succeed({ error: "unauthorized" } as const);
+      }
 
-    if (
-      loading ||
-      refreshing ||
-      queryClient.isMutating({
-        mutationKey,
-        exact: true,
-        predicate: (mutation) =>
-          selectReviewMutationSlug(mutation) === variables.slug,
-      }) > 0
-    ) {
-      return { error: null, skipped: true };
-    }
+      if (
+        loading ||
+        refreshing ||
+        queryClient.isMutating({
+          mutationKey,
+          exact: true,
+          predicate: (mutation) =>
+            selectReviewMutationSlug(mutation) === variables.slug,
+        }) > 0
+      ) {
+        return Effect.succeed({ error: null, skipped: true } as const);
+      }
 
-    return mutateAsync(variables);
-  };
+      return Effect.tryPromise({
+        try: () => mutateAsync(variables),
+        catch: (cause) =>
+          ReviewMutationRequestError.make({ operation: "mutate", cause }),
+      });
+    });
 
   const upsertReview = (
     slug: string,

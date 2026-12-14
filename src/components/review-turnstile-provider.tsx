@@ -8,21 +8,16 @@ import {
   type TurnstileProps,
 } from "react-turnstile";
 
-import { createReviewChallenge } from "@/lib/review-challenge";
+import {
+  createReviewChallenge,
+  ReviewChallengeError,
+} from "@/lib/review-challenge";
 import {
   ReviewTurnstileContext,
   type ReviewTurnstileContextValue,
 } from "./review-turnstile-context";
 
 const TURNSTILE_ACTION = "review";
-
-function toError(message: string, error?: unknown) {
-  if (error instanceof Error) {
-    return error;
-  }
-
-  return new Error(message);
-}
 
 export function ReviewTurnstileProvider({ children }: { children: ReactNode }) {
   const siteKey = import.meta.env.VITE_REVIEW_TURNSTILE_SITE_KEY;
@@ -64,23 +59,23 @@ export function ReviewTurnstileProvider({ children }: { children: ReactNode }) {
 
   const executeTurnstile = useCallback(() => {
     if (!siteKey) {
-      return Promise.reject(
-        new Error("Cloudflare Turnstile is not configured for this site."),
+      return Effect.fail(
+        ReviewChallengeError.make({
+          message: "Cloudflare Turnstile is not configured for this site.",
+        }),
       );
     }
 
     const boundTurnstile = widgetRef.current;
     if (!boundTurnstile) {
-      return Promise.reject(
-        new Error("Cloudflare Turnstile is still loading. Please try again."),
+      return Effect.fail(
+        ReviewChallengeError.make({
+          message: "Cloudflare Turnstile is still loading. Please try again.",
+        }),
       );
     }
 
-    return Effect.runPromise(
-      challenge
-        .execute(boundTurnstile)
-        .pipe(Effect.mapError((error) => toError(error.message, error.cause))),
-    );
+    return challenge.execute(boundTurnstile);
   }, [challenge, siteKey]);
 
   const handleLoad = useCallback<NonNullable<TurnstileProps["onLoad"]>>(

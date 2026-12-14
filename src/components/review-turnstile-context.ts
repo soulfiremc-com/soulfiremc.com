@@ -1,12 +1,18 @@
+import { Effect } from "effect";
 import { createContext, useContext } from "react";
+import { ReviewChallengeError } from "@/lib/review-challenge";
 
 export type ReviewTurnstileContextValue = {
-  executeTurnstile: () => Promise<string>;
+  executeTurnstile: () => Effect.Effect<string, ReviewChallengeError>;
 };
 
 const DEFAULT_CONTEXT: ReviewTurnstileContextValue = {
   executeTurnstile: () =>
-    Promise.reject(new Error("Cloudflare Turnstile is unavailable.")),
+    Effect.fail(
+      ReviewChallengeError.make({
+        message: "Cloudflare Turnstile is unavailable.",
+      }),
+    ),
 };
 
 export const ReviewTurnstileContext =

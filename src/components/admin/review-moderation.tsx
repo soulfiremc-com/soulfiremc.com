@@ -1,6 +1,8 @@
 "use client";
 
-import { Schema } from "effect";
+import { useAtomSet } from "@effect/atom-react";
+import { Effect, Schema } from "effect";
+import { Atom } from "effect/reactivity";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -37,6 +39,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { websiteRuntime } from "@/lib/atom-runtime";
 import { type Locale, localizePath } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/messages";
@@ -60,6 +63,36 @@ class ModerationStaleError extends Schema.TaggedError<
   ModerationStaleError,
   { readonly brand: unique symbol }
 >()("ModerationStaleError", {}) {}
+
+type ModerationInput = {
+  body: string;
+  commentStatus: "approved" | "rejected";
+  reviewId: string;
+};
+
+/**
+ * Approves or rejects one review comment. React Query runs it as the mutation
+ * function and keeps the pending comment. The atom stays alive, so a decision
+ * finishes even when the panel unmounts.
+ */
+const sendModeration = (data: ModerationInput) =>
+  // React Query shows a connection error for request failures.
+  Effect.promise(() => moderateReviewCommentServerFn({ data })).pipe(
+    Effect.flatMap((result) =>
+      result.ok
+        ? Effect.void
+        : Effect.fail(
+            result.error === "stale"
+              ? ModerationStaleError.make()
+              : ModerationAccessError.make(),
+          ),
+    ),
+    Effect.withSpan("moderateReviewComment"),
+  );
+
+const moderateCommentAtom = websiteRuntime
+  .fn((data: ModerationInput) => sendModeration(data))
+  .pipe(Atom.keepAlive);
 
 function getInitial(name: string) {
   return name.trim().charAt(0).toUpperCase() || "?";
@@ -166,26 +199,9 @@ export function ReviewModeration() {
     },
     [queryClient],
   );
+  const moderate = useAtomSet(moderateCommentAtom, { mode: "promise" });
   const moderation = useMutation({
-    mutationFn: async ({
-      body,
-      commentStatus,
-      reviewId,
-    }: {
-      body: string;
-      commentStatus: "approved" | "rejected";
-      reviewId: string;
-    }) => {
-      const result = await moderateReviewCommentServerFn({
-        data: { body, commentStatus, reviewId },
-      });
-
-      if (!result.ok) {
-        throw result.error === "stale"
-          ? ModerationStaleError.make()
-          : ModerationAccessError.make();
-      }
-    },
+    mutationFn: (variables: ModerationInput) => moderate(variables),
     onError: (error) => {
       if (Schema.is(ModerationStaleError)(error)) {
         toast.error(t("admin.reviews.stale.title"), {

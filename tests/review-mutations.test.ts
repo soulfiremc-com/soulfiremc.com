@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MutationObserver, QueryClient } from "@tanstack/react-query";
+import { Cause, Effect, Exit } from "effect";
+import { AtomRegistry } from "effect/reactivity";
+import { ReviewChallengeError } from "@/lib/review-challenge";
 import {
+  type ReviewMutationContext,
+  reviewMutationAtom,
   reviewMutationKey,
   reviewMutationOptions,
   selectReviewMutationSlug,
@@ -17,18 +22,30 @@ function deferred<T>() {
   return { promise, resolve: settle };
 }
 
-function setup(
-  overrides: Partial<Parameters<typeof reviewMutationOptions>[0]> = {},
-) {
+function setup(overrides: Partial<ReviewMutationContext> = {}) {
   const queryClient = new QueryClient();
-  const options = reviewMutationOptions({
-    itemType: "account",
-    viewerId: "viewer",
+  const context: ReviewMutationContext = {
     queryClient,
-    executeTurnstile: () => Promise.resolve("token"),
+    executeTurnstile: () => Effect.succeed("token"),
     submitReview: () => Promise.resolve(savedReview),
     deleteReview: () => Promise.resolve({ ok: true }),
     ...overrides,
+  };
+  const registry = AtomRegistry.make();
+  const atom = reviewMutationAtom({ itemType: "account", viewerId: "viewer" });
+  registry.mount(atom);
+  const options = reviewMutationOptions({
+    itemType: "account",
+    viewerId: "viewer",
+    // Matches `useAtomSet(atom, { mode: "promise" })`.
+    mutate: async (variables) => {
+      registry.set(atom, { ...context, variables });
+      const exit = await Effect.runPromiseExit(
+        AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
+      );
+      if (Exit.isSuccess(exit)) return exit.value;
+      throw Cause.squash(exit.cause);
+    },
   });
   return { queryClient, observer: new MutationObserver(queryClient, options) };
 }
@@ -38,7 +55,7 @@ await test("pending mutations remain shared through verification and cache refre
   const refresh = deferred<undefined>();
   const refreshStarted = deferred<undefined>();
   const { queryClient, observer } = setup({
-    executeTurnstile: () => verification.promise,
+    executeTurnstile: () => Effect.promise(() => verification.promise),
     submitReview: ({ data }) => {
       assert.equal(data.turnstileToken, "verified");
       return Promise.resolve(savedReview);
@@ -86,7 +103,8 @@ await test("pending mutations remain shared through verification and cache refre
 
 await test("verification failures skip submission and invalidation and release pending state", async () => {
   const { queryClient, observer } = setup({
-    executeTurnstile: () => Promise.reject(new Error("Unexpected test call")),
+    executeTurnstile: () =>
+      Effect.fail(ReviewChallengeError.make({ message: "Turnstile failed" })),
     submitReview: () => assert.fail(),
   });
   queryClient.invalidateQueries = () => assert.fail();
@@ -106,7 +124,7 @@ await test("verification failures skip submission and invalidation and release p
 
 await test("edits verify again and rejected deletes do not refresh reviews", async () => {
   const { queryClient, observer } = setup({
-    executeTurnstile: () => Promise.resolve("edit-token"),
+    executeTurnstile: () => Effect.succeed("edit-token"),
     submitReview: ({ data }) => {
       assert.equal(data.turnstileToken, "edit-token");
       assert.equal(data.body, "");
@@ -218,5 +236,27 @@ await test("held ratings report the hold so the form can say so", async () => {
     }),
     { error: null, held: true },
   );
+  queryClient.clear();
+});
+
+await test("overlapping saves for different items each get their own result", async () => {
+  const first = deferred<{ ok: true; ratingStatus: "pending" }>();
+  const { queryClient, observer } = setup({
+    submitReview: ({ data }) =>
+      data.itemSlug === "first" ? first.promise : Promise.resolve(savedReview),
+  });
+  queryClient.invalidateQueries = () => Promise.resolve();
+  const second = new MutationObserver(queryClient, observer.options);
+  const review = {
+    action: "upsert",
+    rating: 4,
+    body: "",
+    invited: false,
+  } as const;
+  const firstResult = observer.mutate({ ...review, slug: "first" } as const);
+  const secondResult = second.mutate({ ...review, slug: "second" } as const);
+  first.resolve({ ok: true, ratingStatus: "pending" });
+  assert.deepEqual(await firstResult, { error: null, held: true });
+  assert.deepEqual(await secondResult, { error: null });
   queryClient.clear();
 });
