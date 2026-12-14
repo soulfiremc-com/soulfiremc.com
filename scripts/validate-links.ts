@@ -15,8 +15,10 @@ import {
 } from "next-validate-link";
 import { remark } from "remark";
 import remarkMdx from "remark-mdx";
+import { Effect, Schema } from "effect";
 import { decodeDocsMeta } from "./lib/docs-meta";
 import { printLine } from "./lib/output";
+import { runMain } from "./lib/run-main";
 
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 const DOCS_DIR = path.join(process.cwd(), "content", "docs");
@@ -36,28 +38,63 @@ type RouteFile = FileObject & {
   routeValue: { slug: string | string[] };
 };
 
-async function checkLinks() {
-  await checkNavigation();
-  const files = await getFiles();
-  const publicUrls = await getPublicUrls();
+// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
+class ValidateLinksError extends Schema.TaggedError<
+  ValidateLinksError,
+  { readonly brand: unique symbol }
+>()("ValidateLinksError", {
+  message: Schema.String,
+  cause: Schema.optionalKey(Schema.Unknown),
+}) {}
 
-  const scanned = await scanURLs({
-    preset: "tanstack-start",
-    populate: {
-      "docs/[[..._splat]]": files
-        .filter((file) => file.populateKey === "docs/[[..._splat]]")
-        .map((file) => ({
-          value: { _splat: file.routeValue.slug },
-          hashes: file.hashes,
-        })),
-      "blog/[slug]": files
-        .filter((file) => file.populateKey === "blog/[slug]")
-        .map((file) => ({
-          value: file.routeValue,
-          hashes: file.hashes,
-        })),
-    },
+const fail = (message: string) => ValidateLinksError.make({ message });
+
+const toValidateLinksError = (cause: unknown) =>
+  ValidateLinksError.make({
+    message: cause instanceof Error ? cause.message : String(cause),
+    cause,
   });
+
+const tryPromise = <A>(run: () => PromiseLike<A>) =>
+  Effect.tryPromise({ try: run, catch: toValidateLinksError });
+
+const readText = (filePath: string) =>
+  tryPromise(() => readFile(filePath, "utf8"));
+
+const readDocsMeta = (filePath: string) =>
+  readText(filePath).pipe(
+    Effect.flatMap((text) =>
+      Effect.try({
+        try: () => decodeDocsMeta(text),
+        catch: toValidateLinksError,
+      }),
+    ),
+  );
+
+const checkLinks = Effect.fn("checkLinks")(function* () {
+  yield* checkNavigation();
+  const files = yield* getFiles();
+  const publicUrls = yield* getPublicUrls();
+
+  const scanned = yield* tryPromise(() =>
+    scanURLs({
+      preset: "tanstack-start",
+      populate: {
+        "docs/[[..._splat]]": files
+          .filter((file) => file.populateKey === "docs/[[..._splat]]")
+          .map((file) => ({
+            value: { _splat: file.routeValue.slug },
+            hashes: file.hashes,
+          })),
+        "blog/[slug]": files
+          .filter((file) => file.populateKey === "blog/[slug]")
+          .map((file) => ({
+            value: file.routeValue,
+            hashes: file.hashes,
+          })),
+      },
+    }),
+  );
 
   for (const url of [
     ...publicUrls,
@@ -86,14 +123,14 @@ async function checkLinks() {
       destination.startsWith("/docs/") &&
       !files.some((file) => file.url === destination)
     ) {
-      throw new Error(
+      return yield* fail(
         `Broken documentation redirect: ${slug} -> ${destination}`,
       );
     }
   }
 
-  printErrors(
-    await validateFiles(files, {
+  const results = yield* tryPromise(() =>
+    validateFiles(files, {
       scanned,
       markdown: {
         components: {
@@ -102,35 +139,40 @@ async function checkLinks() {
       },
       checkRelativePaths: "as-url",
     }),
-    true,
   );
-}
+  return yield* Effect.sync(() => {
+    printErrors(results, true);
+  });
+});
 
-async function checkNavigation() {
-  const metadataFiles = await walkFiles(DOCS_DIR, (filePath) =>
+const checkNavigation = Effect.fn("checkNavigation")(function* () {
+  const metadataFiles = yield* walkFiles(DOCS_DIR, (filePath) =>
     /^meta(?:\.(en|de|pl|ru))?\.json$/u.test(path.basename(filePath)),
   );
   for (const filePath of metadataFiles) {
-    const metadata = decodeDocsMeta(await readFile(filePath, "utf8"));
+    const metadata = yield* readDocsMeta(filePath);
     if (!metadata.pages) continue;
     const directory = path.dirname(filePath);
     const index = metadata.pagesIndex ?? "index";
     if (!metadata.root && metadata.pages.includes(index)) {
-      throw new Error(
+      return yield* fail(
         `Section overview must be its collapsible heading, not a child: ${filePath}`,
       );
     }
     if (metadata.pagesIndex) {
       const indexPath = path.resolve(directory, metadata.pagesIndex);
-      const matches = await Promise.allSettled([
-        access(`${indexPath}.mdx`),
-        access(`${indexPath}.md`),
-      ]);
-      if (!matches.some((result) => result.status === "fulfilled")) {
-        throw new Error(`Missing section overview in ${filePath}`);
+      const matches = yield* Effect.all(
+        [
+          Effect.isSuccess(tryPromise(() => access(`${indexPath}.mdx`))),
+          Effect.isSuccess(tryPromise(() => access(`${indexPath}.md`))),
+        ],
+        { concurrency: "unbounded" },
+      );
+      if (!matches.some(Boolean)) {
+        return yield* fail(`Missing section overview in ${filePath}`);
       }
     }
-    const entries = await readdir(path.dirname(filePath));
+    const entries = yield* tryPromise(() => readdir(path.dirname(filePath)));
     for (const page of metadata.pages) {
       // Fumadocs expands virtual sources and rest entries at load time.
       if (page.startsWith("...")) continue;
@@ -139,12 +181,12 @@ async function checkNavigation() {
         !entries.includes(`${page}.mdx`) &&
         !entries.includes(`${page}.md`)
       ) {
-        throw new Error(`Missing sidebar entry ${page} in ${filePath}`);
+        return yield* fail(`Missing sidebar entry ${page} in ${filePath}`);
       }
     }
   }
 
-  const pageFiles = await walkMdxFiles(DOCS_DIR);
+  const pageFiles = yield* walkMdxFiles(DOCS_DIR);
   const files: VirtualFile[] = pageFiles.map((filePath) => ({
     type: "page",
     path: toPosixPath(path.relative(DOCS_DIR, filePath)),
@@ -155,12 +197,12 @@ async function checkNavigation() {
     files.push({
       type: "meta",
       path: toPosixPath(path.relative(DOCS_DIR, filePath)),
-      data: decodeDocsMeta(await readFile(filePath, "utf8")),
+      data: yield* readDocsMeta(filePath),
     });
   }
   const source = loader({ baseUrl: "/docs", i18n, source: { files } });
   const visible = new Set<string>();
-  function collect(nodes: PageTreeNode[]) {
+  function collect(nodes: PageTreeNode[]): string | undefined {
     for (const node of nodes) {
       const page =
         node.type === "page"
@@ -170,82 +212,99 @@ async function checkNavigation() {
             : undefined;
       if (page) {
         if (visible.has(page.url)) {
-          throw new Error(`Duplicate sidebar page: ${page.url}`);
+          return `Duplicate sidebar page: ${page.url}`;
         }
         visible.add(page.url);
       }
-      if (node.type === "folder") collect(node.children);
+      if (node.type === "folder") {
+        const duplicate = collect(node.children);
+        if (duplicate) return duplicate;
+      }
     }
+    return undefined;
   }
-  for (const locale of locales) collect(source.getPageTree(locale).children);
+  for (const locale of locales) {
+    const duplicate = collect(source.getPageTree(locale).children);
+    if (duplicate) return yield* fail(duplicate);
+  }
   for (const page of source.getLanguages().flatMap(({ pages }) => pages)) {
     if (!visible.has(page.url)) {
-      throw new Error(
+      return yield* fail(
         `Documentation page is missing from the sidebar: ${page.url}`,
       );
     }
   }
-  printLine(
-    `Checked sidebar ownership for ${pageFiles.length} documentation pages.`,
-  );
-}
+  return yield* Effect.sync(() => {
+    printLine(
+      `Checked sidebar ownership for ${pageFiles.length} documentation pages.`,
+    );
+  });
+});
 
-async function getFiles(): Promise<RouteFile[]> {
-  const [docsFiles, blogFiles] = await Promise.all([
-    getDocsFiles(),
-    getBlogFiles(),
-  ]);
+const getFiles = Effect.fn("getFiles")(function* () {
+  const [docsFiles, blogFiles] = yield* Effect.all(
+    [getDocsFiles(), getBlogFiles()],
+    { concurrency: "unbounded" },
+  );
 
   return [...docsFiles, ...blogFiles];
-}
+});
 
-async function getPublicUrls(): Promise<string[]> {
-  const files = await walkFiles(PUBLIC_DIR);
+const getPublicUrls = Effect.fn("getPublicUrls")(function* () {
+  const files = yield* walkFiles(PUBLIC_DIR);
 
   return files.map(
     (filePath) => `/${toPosixPath(path.relative(PUBLIC_DIR, filePath))}`,
   );
-}
+});
 
-async function getDocsFiles(): Promise<RouteFile[]> {
-  const files = await walkMdxFiles(DOCS_DIR);
+const getDocsFiles = Effect.fn("getDocsFiles")(function* () {
+  const files = yield* walkMdxFiles(DOCS_DIR);
 
-  return Promise.all(
-    files.map(async (filePath) => {
-      const content = await readFile(filePath, "utf8");
-      const slugs = getDocsSlugs(filePath);
+  return yield* Effect.forEach(
+    files,
+    (filePath) =>
+      readText(filePath).pipe(
+        Effect.map((content): RouteFile => {
+          const slugs = getDocsSlugs(filePath);
 
-      return {
-        path: filePath,
-        content,
-        url: localizePath(toDocsUrl(slugs), docFileInfo(filePath).locale),
-        hashes: getHeadings(content),
-        populateKey: "docs/[[..._splat]]",
-        routeValue: { slug: slugs },
-      } satisfies RouteFile;
-    }),
+          return {
+            path: filePath,
+            content,
+            url: localizePath(toDocsUrl(slugs), docFileInfo(filePath).locale),
+            hashes: getHeadings(content),
+            populateKey: "docs/[[..._splat]]",
+            routeValue: { slug: slugs },
+          };
+        }),
+      ),
+    { concurrency: "unbounded" },
   );
-}
+});
 
-async function getBlogFiles(): Promise<RouteFile[]> {
-  const files = await walkMdxFiles(BLOG_DIR);
+const getBlogFiles = Effect.fn("getBlogFiles")(function* () {
+  const files = yield* walkMdxFiles(BLOG_DIR);
 
-  return Promise.all(
-    files.map(async (filePath) => {
-      const content = await readFile(filePath, "utf8");
-      const slug = getBlogSlug(filePath);
+  return yield* Effect.forEach(
+    files,
+    (filePath) =>
+      readText(filePath).pipe(
+        Effect.map((content): RouteFile => {
+          const slug = getBlogSlug(filePath);
 
-      return {
-        path: filePath,
-        content,
-        url: `/blog/${slug}`,
-        hashes: getHeadings(content),
-        populateKey: "blog/[slug]",
-        routeValue: { slug },
-      } satisfies RouteFile;
-    }),
+          return {
+            path: filePath,
+            content,
+            url: `/blog/${slug}`,
+            hashes: getHeadings(content),
+            populateKey: "blog/[slug]",
+            routeValue: { slug },
+          };
+        }),
+      ),
+    { concurrency: "unbounded" },
   );
-}
+});
 
 function getHeadings(content: string): string[] {
   const tree = remark().use(remarkMdx).parse(content);
@@ -314,32 +373,41 @@ function toPosixPath(value: string): string {
   return value.split(path.sep).join("/");
 }
 
-async function walkMdxFiles(dir: string): Promise<string[]> {
+function walkMdxFiles(dir: string) {
   return walkFiles(dir, (filePath) => filePath.endsWith(".mdx"));
 }
 
-async function walkFiles(
+const walkFiles: (
   dir: string,
-  predicate: (filePath: string) => boolean = () => true,
-): Promise<string[]> {
-  const entries = await readdir(dir, { withFileTypes: true });
-  const nested = await Promise.all(
-    entries.map(async (entry) => {
-      const fullPath = path.join(dir, entry.name);
+  predicate?: (filePath: string) => boolean,
+) => Effect.Effect<string[], ValidateLinksError> = Effect.fn("walkFiles")(
+  function* (
+    dir: string,
+    predicate: (filePath: string) => boolean = () => true,
+  ) {
+    const entries = yield* tryPromise(() =>
+      readdir(dir, { withFileTypes: true }),
+    );
+    const nested = yield* Effect.forEach(
+      entries,
+      (entry) => {
+        const fullPath = path.join(dir, entry.name);
 
-      if (entry.isDirectory()) {
-        return walkFiles(fullPath, predicate);
-      }
+        if (entry.isDirectory()) {
+          return walkFiles(fullPath, predicate);
+        }
 
-      if (entry.isFile() && predicate(fullPath)) {
-        return [fullPath];
-      }
+        if (entry.isFile() && predicate(fullPath)) {
+          return Effect.succeed([fullPath]);
+        }
 
-      return [];
-    }),
-  );
+        return Effect.succeed([]);
+      },
+      { concurrency: "unbounded" },
+    );
 
-  return nested.flat().toSorted();
-}
+    return nested.flat().toSorted();
+  },
+);
 
-await checkLinks();
+runMain(checkLinks());

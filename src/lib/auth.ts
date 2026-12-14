@@ -20,11 +20,13 @@ import {
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { emailHarmony } from "better-auth-harmony";
 import { eq } from "drizzle-orm";
+import { Effect, Random, Schema } from "effect";
 import { CAPTCHA_ENDPOINTS } from "@/lib/auth/captcha-endpoints";
 import { db } from "@/lib/db";
 import * as generatedAuthSchema from "@/lib/db/auth-schema";
 import { user as authUser } from "@/lib/db/auth-schema";
 import * as schema from "@/lib/db/schema";
+import { runWebsiteEffect } from "@/lib/effect-runtime";
 import {
   authNotifications,
   EMAIL_OTP_EXPIRATION_SECONDS,
@@ -111,32 +113,74 @@ const USERNAME_NOUNS = [
   "wren",
 ].toSorted();
 
-function randomArrayValue(values: string[]): string {
-  return values[Math.floor(Math.random() * values.length)] ?? "user";
+// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
+class UsernameLookupError extends Schema.TaggedError<
+  UsernameLookupError,
+  { readonly brand: unique symbol }
+>()("UsernameLookupError", { cause: Schema.Unknown }) {}
+
+const USERNAME_ATTEMPTS = 10;
+const HEX_DIGITS_PER_INT = 6;
+
+function randomArrayValue(values: string[]) {
+  return Random.nextIntBetween(0, values.length, { halfOpen: true }).pipe(
+    Effect.map((index) => values[index] ?? "user"),
+  );
 }
 
-function generateGenericUsername(): string {
-  const adjective = randomArrayValue(USERNAME_ADJECTIVES);
-  const noun = randomArrayValue(USERNAME_NOUNS);
-  const suffix = Math.floor(Math.random() * 9000 + 1000);
+const randomHex = Random.nextIntBetween(0, 16 ** HEX_DIGITS_PER_INT, {
+  halfOpen: true,
+}).pipe(
+  Effect.map((value) => value.toString(16).padStart(HEX_DIGITS_PER_INT, "0")),
+);
+
+const generateGenericUsername = Effect.gen(function* () {
+  const adjective = yield* randomArrayValue(USERNAME_ADJECTIVES);
+  const noun = yield* randomArrayValue(USERNAME_NOUNS);
+  const suffix = yield* Random.nextIntBetween(1000, 9999);
   return `${adjective}_${noun}_${suffix}`;
-}
+});
 
-async function generateUniqueUsername() {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const candidate = generateGenericUsername();
-    const existingUser = await db.query.user.findFirst({
-      where: eq(authUser.username, candidate),
-      columns: { id: true },
-    });
+const usernameExists = (candidate: string) =>
+  Effect.tryPromise({
+    try: () =>
+      db.query.user.findFirst({
+        where: eq(authUser.username, candidate),
+        columns: { id: true },
+      }),
+    catch: (cause) => UsernameLookupError.make({ cause }),
+  }).pipe(
+    Effect.map((existingUser) => existingUser !== undefined),
+    // A submitted D1 read must finish before the request publishes its bookmark.
+    Effect.uninterruptible,
+  );
 
-    if (!existingUser) {
-      return candidate;
+const generateUniqueUsername = Effect.fn("generateUniqueUsername")(
+  function* () {
+    for (let attempt = 0; attempt < USERNAME_ATTEMPTS; attempt++) {
+      const candidate = yield* generateGenericUsername;
+      if (!(yield* usernameExists(candidate))) {
+        return candidate;
+      }
     }
-  }
 
-  return `user_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
-}
+    return `user_${yield* randomHex}${yield* randomHex}`;
+  },
+);
+
+const prepareUserCreate = Effect.fn("prepareUserCreate")(function* <
+  User extends Record<string, unknown>,
+>(user: User) {
+  const uniqueUsername = yield* generateUniqueUsername();
+
+  return {
+    data: {
+      ...user,
+      username: user["username"] ?? uniqueUsername,
+      displayUsername: user["displayUsername"] ?? uniqueUsername,
+    },
+  };
+});
 
 // @ts-expect-error -- better-auth-harmony 1.3.2 types its hooks with
 // better-call 1.3.2, while @better-auth/core uses better-call 1.4.4. Their
@@ -197,17 +241,7 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => {
-          const uniqueUsername = await generateUniqueUsername();
-
-          return {
-            data: {
-              ...user,
-              username: user["username"] ?? uniqueUsername,
-              displayUsername: user["displayUsername"] ?? uniqueUsername,
-            },
-          };
-        },
+        before: (user) => runWebsiteEffect(prepareUserCreate(user)),
       },
     },
   },
@@ -228,9 +262,8 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
-    async sendResetPassword({ user, url }): Promise<void> {
-      await authNotifications.sendPasswordReset({ user, url });
-    },
+    sendResetPassword: ({ user, url }) =>
+      authNotifications.sendPasswordReset({ user, url }),
     autoSignIn: true,
     revokeSessionsOnPasswordReset: true,
   },
@@ -244,23 +277,13 @@ export const auth = betterAuth({
   user: {
     changeEmail: {
       enabled: true,
-      async sendChangeEmailConfirmation({
-        user,
-        newEmail,
-        url,
-      }): Promise<void> {
-        await authNotifications.sendChangeEmailConfirmation({
-          user,
-          newEmail,
-          url,
-        });
-      },
+      sendChangeEmailConfirmation: ({ user, newEmail, url }) =>
+        authNotifications.sendChangeEmailConfirmation({ user, newEmail, url }),
     },
     deleteUser: {
       enabled: true,
-      async sendDeleteAccountVerification({ user, url }): Promise<void> {
-        await authNotifications.sendDeleteAccountVerification({ user, url });
-      },
+      sendDeleteAccountVerification: ({ user, url }) =>
+        authNotifications.sendDeleteAccountVerification({ user, url }),
     },
   },
   plugins: [
@@ -272,9 +295,8 @@ export const auth = betterAuth({
       otpOptions: {
         period: TWO_FACTOR_OTP_EXPIRATION_MINUTES,
         storeOTP: "hashed",
-        async sendOTP({ user, otp }): Promise<void> {
-          await authNotifications.sendTwoFactorOTP({ user, otp });
-        },
+        sendOTP: ({ user, otp }) =>
+          authNotifications.sendTwoFactorOTP({ user, otp }),
       },
     }),
     username(),
@@ -287,9 +309,8 @@ export const auth = betterAuth({
         enabled: true,
         verifyCurrentEmail: true,
       },
-      async sendVerificationOTP({ email, otp, type }): Promise<void> {
-        await authNotifications.sendEmailOTP({ email, otp, type });
-      },
+      sendVerificationOTP: ({ email, otp, type }) =>
+        authNotifications.sendEmailOTP({ email, otp, type }),
     }),
     passkey(),
     admin(),

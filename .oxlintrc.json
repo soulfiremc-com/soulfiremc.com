@@ -634,7 +634,6 @@
     },
     {
       "files": [
-        "src/lib/auth.ts",
         "src/lib/db/schema.ts",
         "src/routes/api/discord/linked-role/index.ts"
       ],
@@ -676,7 +675,6 @@
         "scripts/fetch-discord-icons.ts",
         "scripts/register-discord-metadata.ts",
         "scripts/sdk-source.ts",
-        "scripts/sync-sdk-version.ts",
         "src/lib/auth.ts",
         "src/routes/api/discord/linked-role/index.ts",
         "vite.config.ts"
@@ -694,17 +692,10 @@
         "scripts/generate-sdk-code.ts",
         "scripts/lib/java-metadata.ts",
         "scripts/register-discord-metadata.ts",
-        "scripts/sync-sdk-version.ts",
         "vite.config.ts"
       ],
       "rules": {
         "effecttsgo/global-json": "off"
-      }
-    },
-    {
-      "files": ["src/lib/auth.ts"],
-      "rules": {
-        "effecttsgo/global-random": "off"
       }
     },
     {

@@ -56,11 +56,19 @@ const discordInviteSchema = Schema.Struct({
 
 export type DiscordInviteResponse = typeof discordInviteSchema.Type;
 
-type LinkedRoleMetadata = {
-  platform_name: string;
-  platform_username: string | null;
-  metadata: Record<string, string | number | boolean>;
-};
+const linkedRoleMetadataSchema = Schema.Struct({
+  platform_name: Schema.String,
+  platform_username: Schema.NullOr(Schema.String),
+  metadata: Schema.Record(
+    Schema.String,
+    Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]),
+  ),
+});
+const encodeLinkedRoleMetadata = Schema.encodeEffect(
+  Schema.fromJsonString(linkedRoleMetadataSchema),
+);
+
+type LinkedRoleMetadata = typeof linkedRoleMetadataSchema.Type;
 
 function createLookupScope() {
   return {
@@ -119,24 +127,21 @@ export function getDiscordUserEffect(accessToken: string) {
   );
 }
 
-export function pushLinkedRoleMetadataEffect(
-  accessToken: string,
-  metadata: LinkedRoleMetadata,
-) {
-  return readEnvString("DISCORD_CLIENT_ID").pipe(
-    Effect.flatMap((appId) =>
-      requestVoid(
-        HttpClientRequest.put(
-          `${DISCORD_API_BASE}/users/@me/applications/${appId}/role-connection`,
-          {
-            headers: { Authorization: `Bearer ${accessToken}` },
-            body: HttpBody.text(JSON.stringify(metadata), "application/json"),
-          },
-        ),
+export const pushLinkedRoleMetadataEffect = Effect.fn("pushLinkedRoleMetadata")(
+  function* (accessToken: string, metadata: LinkedRoleMetadata) {
+    const appId = yield* readEnvString("DISCORD_CLIENT_ID");
+    const body = yield* encodeLinkedRoleMetadata(metadata);
+    return yield* requestVoid(
+      HttpClientRequest.put(
+        `${DISCORD_API_BASE}/users/@me/applications/${appId}/role-connection`,
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: HttpBody.text(body, "application/json"),
+        },
       ),
-    ),
-  );
-}
+    );
+  },
+);
 
 function normalizeInviteUrl(url: string): string | null {
   try {

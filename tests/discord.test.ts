@@ -129,6 +129,10 @@ await test("Discord OAuth requests read the client credentials from the environm
   assert.ok(
     push.url.endsWith("/users/@me/applications/client-id/role-connection"),
   );
+  assert.equal(
+    push.body,
+    '{"platform_name":"SoulFire","platform_username":null,"metadata":{}}',
+  );
 });
 
 await test("Discord resolves relative redirects, bounds redirect loops, and accepts direct codes", async (t) => {
