@@ -697,15 +697,6 @@
       }
     },
     {
-      "files": [
-        "src/lib/db/schema.ts",
-        "src/routes/api/discord/linked-role/index.ts"
-      ],
-      "rules": {
-        "effecttsgo/crypto-random-uuid": "off"
-      }
-    },
-    {
       "files": ["src/lib/db/auth-schema.ts"],
       "rules": {
         "effecttsgo/global-date": "off"
@@ -778,14 +769,6 @@
       }
     },
     {
-      // Browser UI code uses DOM timers and Math.random outside any Effect program.
-      "files": ["src/components/**/*.tsx"],
-      "rules": {
-        "effecttsgo/global-random": "off",
-        "effecttsgo/global-timers": "off"
-      }
-    },
-    {
       // node:test suites set process.env and stub timers.
       "files": ["tests/**"],
       "rules": {
@@ -802,13 +785,6 @@
         "effecttsgo/crypto-random-uuid-in-effect": "off",
         "effecttsgo/global-date-in-effect": "off",
         "effecttsgo/yield-in-call-argument": "off"
-      }
-    },
-    {
-      // Scripts and tool config run as plain synchronous Node programs, not Effect code.
-      "files": ["scripts/**/*.ts", "*.config.ts"],
-      "rules": {
-        "effecttsgo/schema-sync": "off"
       }
     },
     {
