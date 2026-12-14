@@ -186,7 +186,7 @@ class StaticImageAccessError extends Schema.TaggedError<
 
 function operation<A>(name: string, work: () => PromiseLike<A>) {
   return Effect.tryPromise({
-    try: async () => work(),
+    try: () => work(),
     catch: (cause) => StaticImageError.make({ operation: name, cause }),
   }).pipe(Effect.uninterruptible);
 }
