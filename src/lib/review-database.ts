@@ -16,7 +16,7 @@ export const reviewDatabaseLayer = Layer.succeed(ReviewDatabase, {
 /** An executing D1 statement must finish before the response publishes its bookmark. */
 export function reviewQuery<A>(operation: string, run: () => PromiseLike<A>) {
   return Effect.tryPromise({
-    try: async () => run(),
+    try: () => run(),
     catch: (cause) => ReviewStoreError.make({ operation, cause }),
   }).pipe(Effect.uninterruptible);
 }
