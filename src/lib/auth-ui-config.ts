@@ -79,14 +79,9 @@ export type AuthTarget<View extends string> =
   | { view?: View; path: string };
 
 /** TypeScript cannot rule out empty strings or untyped plugin callers. */
-export function requireAuthTarget(
+export function hasAuthTarget(
   view: string | undefined,
   path: string | undefined,
 ) {
-  if (!view && !path) {
-    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
-    throw new Error(
-      "[Better Auth UI] Either `view` or `path` must be provided",
-    );
-  }
+  return Boolean(view || path);
 }

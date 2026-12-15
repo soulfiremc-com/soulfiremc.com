@@ -1,6 +1,7 @@
 "use client";
 
-import { type AuthTarget, requireAuthTarget } from "@/lib/auth-ui-config";
+import { AuthViewError } from "@/components/auth/auth-view-error";
+import { type AuthTarget, hasAuthTarget } from "@/lib/auth-ui-config";
 import type { AdminView } from "@better-auth-ui/core";
 import { useAuth, useAuthenticate, useAuthPlugin } from "@better-auth-ui/react";
 import { ShieldAlertIcon, UsersIcon } from "lucide-react";
@@ -17,12 +18,17 @@ export type AdminProps = AuthTarget<AdminView | string> & {
 };
 
 /** Render a finite, static administration route and plugin-contributed tabs. */
-export function Admin({ className, hideNav, path, view }: AdminProps) {
+export function Admin(props: AdminProps) {
+  const { plugins } = useAuth();
+  if (!hasAuthTarget(props.view, props.path) || !plugins.some((plugin) => plugin.id === adminPlugin.id))
+    return <AuthViewError />;
+  return <AdminViewContent {...props} />;
+}
+
+function AdminViewContent({ className, hideNav, path, view }: AdminProps) {
   const { authClient, basePaths, Link, plugins, viewPaths } = useAuth();
   const { localization } = useAuthPlugin(adminPlugin);
   useAuthenticate(authClient);
-
-  requireAuthTarget(view, path);
 
   const contributedTabs = plugins.flatMap((plugin) => plugin.adminTabs ?? []);
   const currentView =

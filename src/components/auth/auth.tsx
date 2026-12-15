@@ -1,6 +1,7 @@
 "use client";
 
-import { type AuthTarget, requireAuthTarget } from "@/lib/auth-ui-config";
+import { AuthViewError } from "@/components/auth/auth-view-error";
+import { type AuthTarget, hasAuthTarget } from "@/lib/auth-ui-config";
 import { Record as EffectRecord, Struct } from "effect";
 import type { AuthView } from "@better-auth-ui/core";
 import { useAuth } from "@better-auth-ui/react";
@@ -66,8 +67,6 @@ export function Auth({ path, view, ...viewProps }: AuthProps) {
   const { basePaths, emailAndPassword, plugins, viewPaths, navigate } =
     useAuth();
 
-  requireAuthTarget(view, path);
-
   const authView =
     view ||
     Struct.keys(viewPaths.auth).find(
@@ -92,6 +91,7 @@ export function Auth({ path, view, ...viewProps }: AuthProps) {
     }
   }, [shouldRedirectToSignIn, navigate, basePaths.auth, viewPaths.auth.signIn]);
 
+  if (!hasAuthTarget(view, path)) return <AuthViewError />;
   if (shouldRedirectToSignIn) {
     return null;
   }
@@ -137,12 +137,7 @@ export function Auth({ path, view, ...viewProps }: AuthProps) {
 
   const AuthView = authView ? AUTH_VIEWS[authView] : undefined;
 
-  if (!AuthView) {
-    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
-    throw new Error(
-      `[Better Auth UI] Unknown view "${authView}". Valid views are: ${Struct.keys(AUTH_VIEWS).join(", ")}`,
-    );
-  }
+  if (!AuthView) return <AuthViewError />;
 
   return (
     <AuthView {...viewProps} />

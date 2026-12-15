@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   authRedirectPath,
   isAuthUiPath,
-  requireAuthTarget,
+  hasAuthTarget,
   signInReturnPath,
 } from "../src/lib/auth-ui-config";
 
@@ -79,13 +79,9 @@ void test("header sign-in on an auth page keeps its redirect target", () => {
 });
 
 void test("auth views require a nonempty explicit name or route path", () => {
-  requireAuthTarget("signIn", undefined);
-  requireAuthTarget(undefined, "sign-in");
-  requireAuthTarget("activity", "activity");
-  assert.throws(() => {
-    requireAuthTarget(undefined, undefined);
-  }, /Either `view` or `path`/u);
-  assert.throws(() => {
-    requireAuthTarget("", "");
-  }, /Either `view` or `path`/u);
+  assert.equal(hasAuthTarget("signIn", undefined), true);
+  assert.equal(hasAuthTarget(undefined, "sign-in"), true);
+  assert.equal(hasAuthTarget("activity", "activity"), true);
+  assert.equal(hasAuthTarget(undefined, undefined), false);
+  assert.equal(hasAuthTarget("", ""), false);
 });

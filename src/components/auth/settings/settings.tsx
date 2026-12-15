@@ -1,6 +1,7 @@
 "use client";
 
-import { type AuthTarget, requireAuthTarget } from "@/lib/auth-ui-config";
+import { AuthViewError } from "@/components/auth/auth-view-error";
+import { type AuthTarget, hasAuthTarget } from "@/lib/auth-ui-config";
 import { Record as EffectRecord } from "effect";
 import type { SettingsView } from "@better-auth-ui/core";
 import { useAuth, useAuthenticate } from "@better-auth-ui/react";
@@ -31,8 +32,6 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
     useAuth();
   useAuthenticate(authClient);
 
-  requireAuthTarget(view, path);
-
   const currentView = useMemo(() => {
     if (view) return view;
     if (!path) return undefined;
@@ -47,18 +46,15 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
     return match?.[0] as SettingsView | undefined;
   }, [view, path, viewPaths.settings, plugins]);
 
-  if (!currentView) {
-    const validPaths = [
-      viewPaths.settings,
-      ...plugins.map((plugin) => plugin.viewPaths?.settings),
-    ]
-      .flatMap((source) => EffectRecord.values<string, string | undefined>({ ...source }))
-      .join(", ");
-    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
-    throw new Error(
-      `[Better Auth UI] Unknown settings path "${path}". Valid paths are: ${validPaths}`,
-    );
-  }
+  if (
+    !hasAuthTarget(view, path) ||
+    !currentView ||
+    (currentView !== "account" &&
+      currentView !== "security" &&
+      !plugins.some((plugin) =>
+        plugin.settingsTabs?.some((tab) => tab.view === currentView),
+      ))
+  ) return <AuthViewError />;
 
   return (
     <Tabs

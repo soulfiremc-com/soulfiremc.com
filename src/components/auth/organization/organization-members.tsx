@@ -1,5 +1,6 @@
 "use client"
 
+import { AuthViewError } from "@/components/auth/auth-view-error"
 import { Record as EffectRecord } from "effect"
 import type { ReactNode } from "react"
 
@@ -101,27 +102,23 @@ export type OrganizationMembersProps = {
   pageSize?: number
 }
 
-function validatePageSize(pageSize?: number) {
+/** Only mount the table and fetch its rows for a valid page size. */
+export function OrganizationMembers(props: OrganizationMembersProps & ComponentProps<"div">) {
+  const { pageSize } = props
+  const { plugins } = useAuth()
   if (
-    pageSize !== undefined &&
-    (!Number.isInteger(pageSize) || pageSize <= 0)
-  ) {
-    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
-    throw new RangeError("pageSize must be a positive integer")
-  }
-
-  return pageSize
+    !plugins.some((plugin) => plugin.id === organizationPlugin.id) ||
+    (pageSize !== undefined && (!Number.isInteger(pageSize) || pageSize <= 0))
+  )
+    return <AuthViewError />
+  return <MembersTable {...props} />
 }
 
-/**
- * Organization members table with title, invite control, and per-row actions.
- */
-export function OrganizationMembers({
+function MembersTable({
   className,
   pageSize,
   ...props
 }: OrganizationMembersProps & ComponentProps<"div">) {
-  const validatedPageSize = validatePageSize(pageSize)
   const { authClient, localization } = useAuth<OrganizationAuthClient>()
   const {
     localization: organizationLocalization,
@@ -134,10 +131,10 @@ export function OrganizationMembers({
   const { data: activeOrganization, isPending: activeOrganizationPending } =
     useActiveOrganization(authClient)
 
-  const paged = validatedPageSize !== undefined
+  const paged = pageSize !== undefined
   const tableState = useOrganizationTableState(
     "organizationMembers",
-    validatedPageSize ?? ORGANIZATION_TABLE_PAGE_SIZE,
+    pageSize ?? ORGANIZATION_TABLE_PAGE_SIZE,
     MEMBER_COLUMN_IDS
   )
   const { columnFilters, globalFilter, pagination, sorting } = tableState

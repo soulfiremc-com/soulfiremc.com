@@ -1,6 +1,7 @@
 "use client";
 
-import { type AuthTarget, requireAuthTarget } from "@/lib/auth-ui-config";
+import { AuthViewError } from "@/components/auth/auth-view-error";
+import { type AuthTarget, hasAuthTarget } from "@/lib/auth-ui-config";
 import { Record as EffectRecord } from "effect";
 import type {
   OrganizationAuthClient,
@@ -37,14 +38,19 @@ export type OrganizationProps = AuthTarget<OrganizationView | string> & {
  * people (members / invitations). Path segments come from
  * `useAuthPlugin(organizationPlugin).viewPaths.organization`.
  */
-export function Organization({
+export function Organization(props: OrganizationProps) {
+  const { plugins } = useAuth();
+  if (!hasAuthTarget(props.view, props.path) || !plugins.some((plugin) => plugin.id === organizationPlugin.id))
+    return <AuthViewError />;
+  return <OrganizationContent {...props} />;
+}
+
+function OrganizationContent({
   className,
   hideNav,
   path,
   view,
 }: OrganizationProps) {
-  requireAuthTarget(view, path);
-
   const { authClient, basePaths, localization, navigate, plugins } =
     useAuth<OrganizationAuthClient>();
   useAuthenticate(authClient);
@@ -65,14 +71,26 @@ export function Organization({
     [plugins],
   );
   const rolesEnabled = dynamicAccessControl?.enabled === true;
+  const currentView = useMemo(() => {
+    const matches = (id: string, segment: string | undefined) =>
+      view ? id === view : segment === path;
+    const builtin = EffectRecord.toEntries(organizationViewPaths.organization)
+      .find(([id, segment]) =>
+        (id !== "roles" || rolesEnabled) &&
+        (id !== "teams" || teams) &&
+        matches(id, segment),
+      );
+    return builtin?.[0] ?? extensionTabs.find((tab) => matches(tab.id, tab.path))?.id;
+  }, [extensionTabs, view, path, organizationViewPaths.organization, rolesEnabled, teams]);
+
   const canReadRoles = useHasPermission(authClient, {
     organizationId: activeOrganization?.id,
     permissions: { ac: ["read"] },
-    enabled: rolesEnabled && Boolean(activeOrganization?.id),
+    enabled: Boolean(currentView) && rolesEnabled && Boolean(activeOrganization?.id),
   });
 
   useEffect(() => {
-    if (!isPending && !activeOrganization) {
+    if (currentView && !isPending && !activeOrganization) {
       navigate({
         to: `${basePaths.settings}/${organizationViewPaths.settings?.organizations}`,
         replace: true,
@@ -80,41 +98,14 @@ export function Organization({
     }
   }, [
     basePaths.settings,
+    currentView,
     isPending,
     navigate,
     organizationViewPaths.settings?.organizations,
     activeOrganization,
   ]);
 
-  const currentView = useMemo(() => {
-    if (view) return view === "roles" && !rolesEnabled ? undefined : view;
-
-    const match = [
-      ...EffectRecord.toEntries(organizationViewPaths.organization).filter(
-        ([name]) => rolesEnabled || name !== "roles",
-      ),
-      ...extensionTabs.map((tab) => [tab.id, tab.path] as const),
-    ].find(([, segment]) => segment === path);
-
-    return match?.[0] as OrganizationView | undefined;
-  }, [
-    extensionTabs,
-    view,
-    path,
-    organizationViewPaths.organization,
-    rolesEnabled,
-  ]);
-
-  if (!currentView) {
-    const validPaths = EffectRecord.toEntries(organizationViewPaths.organization)
-      .filter(([name]) => rolesEnabled || name !== "roles")
-      .map(([, segment]) => segment)
-      .join(", ");
-    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
-    throw new Error(
-      `[Better Auth UI] Unknown organization path "${path}". Valid paths are: ${validPaths}`,
-    );
-  }
+  if (!currentView) return <AuthViewError />;
 
   if (!isPending && !activeOrganization) {
     return null;
