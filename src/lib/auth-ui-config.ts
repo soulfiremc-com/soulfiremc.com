@@ -72,3 +72,21 @@ export function signInReturnPath(currentPath: string, redirectTo: string) {
     ? authRedirectPath(redirectTo)
     : authRedirectPath(currentPath);
 }
+
+/** A view can be selected explicitly, by its route path, or by both. */
+export type AuthTarget<View extends string> =
+  | { view: View; path?: string }
+  | { view?: View; path: string };
+
+/** TypeScript cannot rule out empty strings or untyped plugin callers. */
+export function requireAuthTarget(
+  view: string | undefined,
+  path: string | undefined,
+) {
+  if (!view && !path) {
+    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
+    throw new Error(
+      "[Better Auth UI] Either `view` or `path` must be provided",
+    );
+  }
+}

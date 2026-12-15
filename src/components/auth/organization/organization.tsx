@@ -1,5 +1,6 @@
 "use client";
 
+import { type AuthTarget, requireAuthTarget } from "@/lib/auth-ui-config";
 import { Record as EffectRecord } from "effect";
 import type {
   OrganizationAuthClient,
@@ -26,12 +27,9 @@ import { OrganizationRoles } from "./organization-roles";
 import { OrganizationSettings } from "./organization-settings";
 import { OrganizationTeams } from "./organization-teams";
 
-export type OrganizationProps = {
+export type OrganizationProps = AuthTarget<OrganizationView | string> & {
   className?: string;
   hideNav?: boolean;
-  path?: string;
-  /** @remarks `OrganizationView` */
-  view?: OrganizationView | string;
 };
 
 /**
@@ -45,12 +43,7 @@ export function Organization({
   path,
   view,
 }: OrganizationProps) {
-  if (!view && !path) {
-    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
-    throw new Error(
-      "[Better Auth UI] Either `view` or `path` must be provided",
-    );
-  }
+  requireAuthTarget(view, path);
 
   const { authClient, basePaths, localization, navigate, plugins } =
     useAuth<OrganizationAuthClient>();

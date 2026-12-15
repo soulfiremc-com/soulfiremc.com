@@ -1,5 +1,4 @@
 import {
-  docFileInfo,
   formatLocaleDate,
   isLocale,
   localizePath,
@@ -56,7 +55,11 @@ import {
   withSiteName,
   jsonLdScript,
 } from "@/lib/seo";
-import { getDocsLanguages, loadDocsSource } from "@/lib/source";
+import {
+  docContentLocale,
+  getDocsLanguages,
+  loadDocsSource,
+} from "@/lib/source";
 import { getMDXComponents } from "@/mdx-components";
 
 // Only API reference pages need the OpenAPI UI and its Markdown renderer, so
@@ -111,7 +114,7 @@ const loadDocsPage = Effect.fn("Docs.page")(function* (
     try: () => source.serializePageTree(source.getPageTree(locale)),
     catch: (cause) => DocumentationError.make({ operation: "page", cause }),
   });
-  const contentLocale = docFileInfo(page.path).locale;
+  const contentLocale = yield* docContentLocale(page.path);
   const languages = yield* getDocsLanguages(slugs);
   const title = page.data.title;
   const imageUrl = getDocsPageImage(page, contentLocale).url;

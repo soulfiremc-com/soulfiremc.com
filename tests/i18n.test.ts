@@ -5,6 +5,7 @@ import {
   Path,
   Record as EffectRecord,
   Schema,
+  Result,
 } from "effect";
 import { getRenderedPageSitemap } from "../src/lib/sitemap";
 import assert from "node:assert/strict";
@@ -91,16 +92,29 @@ void test("locale links preserve download choices and anchors without changing s
 });
 
 void test("doc filenames strip grouping folders and locale suffixes from URLs", () => {
-  assert.deepEqual(docFileInfo("(main)/(automation)/sdk/index.ru.mdx"), {
-    locale: "ru",
-    path: "/docs/sdk",
-    slugs: ["sdk"],
-  });
-  assert.deepEqual(docFileInfo("(main)/start-here/gui-mode.mdx"), {
-    locale: "en",
-    path: "/docs/start-here/gui-mode",
-    slugs: ["start-here", "gui-mode"],
-  });
+  assert.deepEqual(
+    docFileInfo("(main)/(automation)/sdk/index.ru.mdx"),
+    Result.succeed({
+      locale: "ru",
+      path: "/docs/sdk",
+      slugs: ["sdk"],
+    }),
+  );
+  assert.deepEqual(
+    docFileInfo("(main)/start-here/gui-mode.mdx"),
+    Result.succeed({
+      locale: "en",
+      path: "/docs/start-here/gui-mode",
+      slugs: ["start-here", "gui-mode"],
+    }),
+  );
+});
+
+void test("the docs index reports the offending path for a non-Markdown file", () => {
+  assert.deepEqual(
+    docFileInfo("sdk/meta.json"),
+    Result.fail("Invalid documentation file: sdk/meta.json"),
+  );
 });
 
 const decodeCatalog = Schema.decodeUnknownEffect(
@@ -150,7 +164,10 @@ effectTest(
         for (const slugs of [[], ["start-here"], ["start-here", "gui-mode"]]) {
           const page = source.getPage(slugs, locale);
           assert.ok(page);
-          assert.equal(docFileInfo(page.path).locale, locale);
+          assert.equal(
+            (yield* Effect.fromResult(docFileInfo(page.path))).locale,
+            locale,
+          );
           assert.equal(
             page.url,
             localizePath(
@@ -162,7 +179,10 @@ effectTest(
         }
         const fallback = source.getPage(["server", "docker"], locale);
         assert.ok(fallback);
-        assert.equal(docFileInfo(fallback.path).locale, "en");
+        assert.equal(
+          (yield* Effect.fromResult(docFileInfo(fallback.path))).locale,
+          "en",
+        );
       }
     }),
   { layer: NodeServices.layer },

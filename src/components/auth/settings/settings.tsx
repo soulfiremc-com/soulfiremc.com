@@ -1,5 +1,6 @@
 "use client";
 
+import { type AuthTarget, requireAuthTarget } from "@/lib/auth-ui-config";
 import { Record as EffectRecord } from "effect";
 import type { SettingsView } from "@better-auth-ui/core";
 import { useAuth, useAuthenticate } from "@better-auth-ui/react";
@@ -11,11 +12,8 @@ import { cn } from "@/lib/utils";
 import { AccountSettings } from "./account/account-settings";
 import { SecuritySettings } from "./security/security-settings";
 
-export type SettingsProps = {
+export type SettingsProps = AuthTarget<SettingsView> & {
   className?: string;
-  path?: string;
-  /** @remarks `SettingsView` */
-  view?: SettingsView;
   hideNav?: boolean;
 };
 
@@ -33,12 +31,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
     useAuth();
   useAuthenticate(authClient);
 
-  if (!view && !path) {
-    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
-    throw new Error(
-      "[Better Auth UI] Either `view` or `path` must be provided",
-    );
-  }
+  requireAuthTarget(view, path);
 
   const currentView = useMemo(() => {
     if (view) return view;

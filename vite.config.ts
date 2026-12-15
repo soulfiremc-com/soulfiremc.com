@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import {
@@ -33,18 +34,19 @@ const sitemapHost = "https://soulfiremc.com";
 const docLanguages: Record<string, Locale[]> = {};
 function getDocsPrerenderPages() {
   const directory = resolve("content/docs");
-  const pages = readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.mdx?$/u.test(entry.name))
-    .map((entry) => {
-      const file = docFileInfo(
-        relative(directory, join(entry.parentPath, entry.name)).replaceAll(
-          "\\",
-          "/",
-        ),
-      );
-      (docLanguages[file.path] ??= []).push(file.locale);
-      return { path: localizePath(file.path, file.locale) };
-    });
+  const pages = readdirSync(directory, {
+    recursive: true,
+    withFileTypes: true,
+  }).flatMap((entry) => {
+    if (!entry.isFile()) return [];
+    const parsed = docFileInfo(
+      relative(directory, join(entry.parentPath, entry.name)),
+    );
+    if (Result.isFailure(parsed)) return [];
+    const file = parsed.success;
+    (docLanguages[file.path] ??= []).push(file.locale);
+    return { path: localizePath(file.path, file.locale) };
+  });
   return [
     ...pages,
     ...locales.flatMap((locale) =>

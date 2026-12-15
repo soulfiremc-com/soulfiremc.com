@@ -1,5 +1,6 @@
 "use client";
 
+import { type AuthTarget, requireAuthTarget } from "@/lib/auth-ui-config";
 import { Record as EffectRecord, Struct } from "effect";
 import type { AuthView } from "@better-auth-ui/core";
 import { useAuth } from "@better-auth-ui/react";
@@ -16,13 +17,10 @@ import { SignOut } from "./sign-out";
 import { SignUp } from "./sign-up";
 import { VerifyEmail } from "./verify-email";
 
-export type AuthProps = {
+export type AuthProps = AuthTarget<AuthView> & {
   className?: string;
-  path?: string;
   socialLayout?: SocialLayout;
   socialPosition?: "top" | "bottom";
-  /** @remarks `AuthView` */
-  view?: AuthView;
 };
 
 /**
@@ -37,7 +35,7 @@ const PASSWORD_ONLY_VIEWS = [
   "resetLinkSent",
 ];
 
-const AUTH_VIEWS: Partial<Record<AuthView, ComponentType<AuthProps>>> = {
+const AUTH_VIEWS: Partial<Record<AuthView, ComponentType<Omit<AuthProps, "path" | "view">>>> = {
   callback: AuthCallback,
   error: AuthError,
   redirect: AuthRedirect,
@@ -68,12 +66,7 @@ export function Auth({ path, view, ...viewProps }: AuthProps) {
   const { basePaths, emailAndPassword, plugins, viewPaths, navigate } =
     useAuth();
 
-  if (!view && !path) {
-    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
-    throw new Error(
-      "[Better Auth UI] Either `view` or `path` must be provided",
-    );
-  }
+  requireAuthTarget(view, path);
 
   const authView =
     view ||

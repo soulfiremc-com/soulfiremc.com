@@ -109,7 +109,7 @@ effectTest(
 );
 
 effectTest(
-  "HTTP retries a broken response stream and preserves status errors when cleanup fails",
+  "HTTP retries a broken response stream and aborts the unread 404 response",
   () =>
     Effect.gen(function* () {
       let calls = 0;
@@ -128,23 +128,16 @@ effectTest(
       const text = yield* requestText("https://example.com");
       assert.equal(text, "complete");
       assert.equal(calls, 2);
-      fetch.mock.mockImplementation(() =>
-        Promise.resolve(
-          new Response(
-            new ReadableStream({
-              cancel() {
-                // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
-                throw new Error("Cleanup failed");
-              },
-            }),
-            { status: 404 },
-          ),
-        ),
-      );
+      let signal: AbortSignal | null | undefined;
+      fetch.mock.mockImplementation((_url, init) => {
+        signal = init.signal;
+        return Promise.resolve(new Response("missing", { status: 404 }));
+      });
       yield* assertFails(requestText("https://example.com"), {
         reason: "status",
         status: 404,
       });
+      assert.equal(signal?.aborted, true);
       assert.equal(fetch.mock.callCount(), 3);
     }),
   options,
@@ -204,9 +197,10 @@ effectTest(
 );
 
 effectTest(
-  "oversized responses close their reader without replaying the request",
+  "oversized responses preserve the decode error when reader cleanup rejects",
   () =>
     Effect.gen(function* () {
+      const runPromise = yield* runInTest();
       let closed = false;
       const body = new ReadableStream({
         start(controller) {
@@ -214,6 +208,7 @@ effectTest(
         },
         cancel() {
           closed = true;
+          return runPromise(Effect.fail("Cleanup failed"));
         },
       });
       const fetch = yield* mockFetchScoped(() =>

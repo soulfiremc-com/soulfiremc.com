@@ -1,4 +1,4 @@
-import { DateTime } from "effect";
+import { DateTime, Result } from "effect";
 import { defineI18n } from "fumadocs-core/i18n";
 
 export const locales = ["en", "de", "pl", "ru"] as const;
@@ -82,8 +82,7 @@ export function docFileInfo(file: string) {
   const match = /^(.*?)(?:\.(en|de|pl|ru))?\.mdx?$/u.exec(
     file.replaceAll("\\", "/"),
   );
-  // oxlint-disable-next-line effect-native/no-throw -- The docs index requires a valid Markdown filename for every page.
-  if (!match) throw new Error(`Invalid documentation file: ${file}`);
+  if (!match) return Result.fail(`Invalid documentation file: ${file}`);
   const [, base = "", localeSuffix] = match;
   const locale = isLocale(localeSuffix) ? localeSuffix : "en";
   const slug = base
@@ -91,7 +90,11 @@ export function docFileInfo(file: string) {
     .replace(/^\//u, "")
     .replace(/(^|\/)index$/u, "");
   const path = `/docs/${slug}`.replace(/\/$/u, "");
-  return { locale, path, slugs: slug.split("/").filter(Boolean) };
+  return Result.succeed({
+    locale,
+    path,
+    slugs: slug.split("/").filter(Boolean),
+  });
 }
 
 /** English-only pages switch to the chosen language's home page. */

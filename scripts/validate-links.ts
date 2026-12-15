@@ -264,22 +264,20 @@ const getDocsFiles = Effect.fn("getDocsFiles")(function* () {
   return yield* Effect.forEach(
     files,
     (filePath) =>
-      readText(filePath).pipe(
-        Effect.map((content): RouteFile => {
-          const slugs = docFileInfo(
-            relativePath(path, DOCS_DIR, filePath),
-          ).slugs;
-
-          return {
-            path: filePath,
-            content,
-            url: localizePath(toDocsUrl(slugs), docFileInfo(filePath).locale),
-            hashes: getHeadings(content),
-            populateKey: "docs/[[..._splat]]",
-            routeValue: { slug: slugs },
-          };
-        }),
-      ),
+      Effect.gen(function* () {
+        const content = yield* readText(filePath);
+        const { slugs, locale } = yield* Effect.fromResult(
+          docFileInfo(relativePath(path, DOCS_DIR, filePath)),
+        ).pipe(Effect.mapError(fail));
+        return {
+          path: filePath,
+          content,
+          url: localizePath(toDocsUrl(slugs), locale),
+          hashes: getHeadings(content),
+          populateKey: "docs/[[..._splat]]",
+          routeValue: { slug: slugs },
+        } satisfies RouteFile;
+      }),
     { concurrency: "unbounded" },
   );
 });

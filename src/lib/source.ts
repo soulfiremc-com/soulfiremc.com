@@ -6,7 +6,7 @@ import { blog, docs } from "@/lib/collections";
 import { DocumentationError } from "@/lib/content-workflows";
 import { cacheSuccess } from "@/lib/effect-cache";
 import { openapi } from "@/lib/docs/openapi";
-import { i18n, docFileInfo } from "@/lib/i18n";
+import { i18n, docFileInfo, type Locale } from "@/lib/i18n";
 import { docsNavigationPlugin } from "@/lib/docs/navigation";
 
 const createDocsSource = Effect.tryPromise({
@@ -49,13 +49,25 @@ export const blogSource = loader({
   source: blog.toFumadocsSource(),
 });
 
+export const docContentLocale = (path: string) =>
+  Effect.fromResult(docFileInfo(path)).pipe(
+    Effect.mapBoth({
+      onFailure: (cause) =>
+        DocumentationError.make({ operation: "page", cause }),
+      onSuccess: (file) => file.locale,
+    }),
+  );
+
 /** Fallback pages must not appear as translated alternatives. */
 export const getDocsLanguages = Effect.fn("Docs.languages")(function* (
   slugs: string[],
 ) {
   const source = yield* loadDocsSource;
-  return i18n.languages.filter((locale) => {
+  const languages: Locale[] = [];
+  for (const locale of i18n.languages) {
     const page = source.getPage(slugs, locale);
-    return page && docFileInfo(page.path).locale === locale;
-  });
+    if (page && (yield* docContentLocale(page.path)) === locale)
+      languages.push(locale);
+  }
+  return languages;
 });

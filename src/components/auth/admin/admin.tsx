@@ -1,5 +1,6 @@
 "use client";
 
+import { type AuthTarget, requireAuthTarget } from "@/lib/auth-ui-config";
 import type { AdminView } from "@better-auth-ui/core";
 import { useAuth, useAuthenticate, useAuthPlugin } from "@better-auth-ui/react";
 import { ShieldAlertIcon, UsersIcon } from "lucide-react";
@@ -10,11 +11,9 @@ import { cn } from "@/lib/utils";
 
 import { AdminUsers } from "./admin-users";
 
-export type AdminProps = {
+export type AdminProps = AuthTarget<AdminView | string> & {
   className?: string;
   hideNav?: boolean;
-  path?: string;
-  view?: AdminView | string;
 };
 
 /** Render a finite, static administration route and plugin-contributed tabs. */
@@ -23,12 +22,7 @@ export function Admin({ className, hideNav, path, view }: AdminProps) {
   const { localization } = useAuthPlugin(adminPlugin);
   useAuthenticate(authClient);
 
-  if (!view && !path) {
-    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
-    throw new Error(
-      "[Better Auth UI] Either `view` or `path` must be provided",
-    );
-  }
+  requireAuthTarget(view, path);
 
   const contributedTabs = plugins.flatMap((plugin) => plugin.adminTabs ?? []);
   const currentView =
