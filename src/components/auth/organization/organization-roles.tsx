@@ -19,7 +19,7 @@ import {
 } from "@better-auth-ui/react/plugins/organization";
 import { useAtomSet } from "@effect/atom-react";
 import { Filter, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import { Effect } from "effect";
+import { Effect, Record as EffectRecord } from "effect";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -109,13 +109,13 @@ const roleColumns = roleColumnHelper.columns([
   }),
   roleColumnHelper.accessor(
     (role) =>
-      Object.values(role.permission).reduce(
+      EffectRecord.values(role.permission).reduce(
         (total, actions) => total + actions.length,
         0,
       ),
     { id: "permissions", enableGlobalFilter: false },
   ),
-  roleColumnHelper.accessor((role) => Object.keys(role.permission), {
+  roleColumnHelper.accessor((role) => EffectRecord.keys(role.permission), {
     id: "permissionResources",
     enableGlobalFilter: false,
     enableHiding: false,
@@ -213,7 +213,7 @@ export function OrganizationRoles({
         const query = String(value).toLowerCase();
         return (
           row.original.role.toLowerCase().includes(query) ||
-          Object.entries(row.original.permission).some(
+          EffectRecord.toEntries(row.original.permission).some(
             ([resource, actions]) =>
               resource.toLowerCase().includes(query) ||
               actions.some((action) => action.toLowerCase().includes(query)),
@@ -234,7 +234,7 @@ export function OrganizationRoles({
   const permissionResources = Array.from(
     new Set(
       (roles.data ?? EMPTY_ROLES).flatMap((role) =>
-        Object.keys(role.permission),
+        EffectRecord.keys(role.permission),
       ),
     ),
   ).sort();
@@ -317,7 +317,7 @@ export function OrganizationRoles({
                     resource}{" "}
                   (
                   {permissionFacetRows?.filter((row) =>
-                    Object.hasOwn(row.original.permission, resource),
+                    EffectRecord.has(row.original.permission, resource),
                   ).length ?? 0}
                   )
                 </DropdownMenuRadioItem>
@@ -538,7 +538,7 @@ function OrganizationRoleRow({
       <TableCell className="font-medium">{role.role}</TableCell>
       {showPermissions && (
         <TableCell>
-          {Object.values(role.permission).reduce(
+          {EffectRecord.values(role.permission).reduce(
             (total, actions) => total + actions.length,
             0,
           )}
@@ -688,7 +688,7 @@ function RoleDialog({
         value.additionalFields,
       );
       return saveRole({
-        checkAccess: Object.values(value.permission).some(
+        checkAccess: EffectRecord.values(value.permission).some(
           (actions) => actions.length > 0,
         )
           ? () =>
@@ -808,13 +808,13 @@ function RoleDialog({
                   <legend className="text-sm font-medium">
                     {localization.permissions}
                   </legend>
-                  {Object.entries(registry).map(([resource, definition]) => (
+                  {EffectRecord.toEntries(registry).map(([resource, definition]) => (
                     <div className="flex flex-col gap-2" key={resource}>
                       <p className="text-sm font-medium">
                         {definition.label ?? resource}
                       </p>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        {Object.entries(definition.actions).map(
+                        {EffectRecord.toEntries(definition.actions).map(
                           ([action, label]) => (
                             <RolePermissionCheckbox
                               action={action}

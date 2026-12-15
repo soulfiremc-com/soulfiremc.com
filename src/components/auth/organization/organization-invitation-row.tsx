@@ -14,7 +14,7 @@ import {
   useInviteMember
 } from "@better-auth-ui/react/plugins/organization"
 import type { Invitation } from "better-auth/client"
-import { DateTime } from "effect"
+import { DateTime, Record as EffectRecord } from "effect"
 import { Send, X } from "lucide-react"
 import { toast } from "sonner"
 
@@ -154,7 +154,7 @@ export function OrganizationInvitationRow({
               disabled={resendPending}
               onClick={() =>
                 resendInvitation({
-                  ...Object.fromEntries(
+                  ...EffectRecord.fromEntries(
                     invitationFields.flatMap((field) => {
                       const value = (
                         invitation as unknown as Record<string, unknown>

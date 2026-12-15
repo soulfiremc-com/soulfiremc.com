@@ -1,5 +1,6 @@
 "use client";
 
+import { Record as EffectRecord } from "effect";
 import {
   getAdditionalFieldDefaultValues,
   getAdditionalFieldSubmitValues,
@@ -167,7 +168,7 @@ export function InviteMemberDialog({
   });
 
   useEffect(() => {
-    const keys = Object.keys(assignableRoles);
+    const keys = EffectRecord.keys(assignableRoles);
     const current = form.getFieldValue("roles");
     const kept = current.filter((entry) => keys.includes(entry));
     const roles =
@@ -188,7 +189,7 @@ export function InviteMemberDialog({
       previousOrganizationId.current !== activeOrganizationId;
 
     if (open || organizationChanged) {
-      const fallback = pickDefaultRole(Object.keys(assignableRoles));
+      const fallback = pickDefaultRole(EffectRecord.keys(assignableRoles));
       form.reset({
         additionalFields: getAdditionalFieldDefaultValues(invitationFields),
         email: "",
@@ -276,7 +277,7 @@ export function InviteMemberDialog({
                         : [...selectedRoles, role],
                     );
 
-                  const roleItems = Object.entries(assignableRoles).map(
+                  const roleItems = EffectRecord.toEntries(assignableRoles).map(
                     ([key, label]) => ({
                       value: key,
                       label: label,
@@ -314,7 +315,7 @@ export function InviteMemberDialog({
                             align="start"
                             className="w-(--anchor-width)"
                           >
-                            {Object.entries(assignableRoles).map(
+                            {EffectRecord.toEntries(assignableRoles).map(
                               ([key, label]) => {
                                 const checked = selectedRoles.includes(key);
 

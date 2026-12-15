@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import { getAuthErrorCode } from "@better-auth-ui/core";
 
 import type { Locale } from "@/lib/i18n";
@@ -45,7 +46,7 @@ const serverErrorKeys: Record<string, MessageKey> = {
 /** The catalog key for a known Better Auth error code. */
 export function authErrorMessageKey(error: unknown): MessageKey | undefined {
   const code = getAuthErrorCode(error);
-  return code && Object.hasOwn(serverErrorKeys, code)
+  return code && EffectRecord.has(serverErrorKeys, code)
     ? serverErrorKeys[code]
     : undefined;
 }

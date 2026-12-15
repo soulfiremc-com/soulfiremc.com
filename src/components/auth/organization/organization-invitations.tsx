@@ -14,7 +14,7 @@ import {
   useListOrganizationInvitations
 } from "@better-auth-ui/react/plugins/organization"
 import type { Invitation } from "better-auth/client"
-import { DateTime } from "effect"
+import { DateTime, Record as EffectRecord } from "effect"
 import { Filter, Search, X } from "lucide-react"
 import { type ComponentProps, useState } from "react"
 import { toast } from "sonner"
@@ -265,7 +265,7 @@ export function OrganizationInvitations({
                   {organizationLocalization.all}
                 </DropdownMenuRadioItem>
 
-                {Object.entries(roles).map(([key, label]) => (
+                {EffectRecord.toEntries(roles).map(([key, label]) => (
                   <DropdownMenuRadioItem key={key} value={key}>
                     {label} (
                     {roleFacetRows?.filter((row) =>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Record as EffectRecord } from "effect";
 import type { SettingsView } from "@better-auth-ui/core";
 import { useAuth, useAuthenticate } from "@better-auth-ui/react";
 import { Shield, User2 } from "lucide-react";
@@ -46,7 +47,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
       viewPaths.settings,
       ...plugins.map((plugin) => plugin.viewPaths?.settings),
     ]
-      .flatMap((source) => Object.entries(source ?? {}))
+      .flatMap((source) => EffectRecord.toEntries<string, string | undefined>({ ...source }))
       .find(([, segment]) => segment === path);
 
     return match?.[0] as SettingsView | undefined;
@@ -57,7 +58,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
       viewPaths.settings,
       ...plugins.map((plugin) => plugin.viewPaths?.settings),
     ]
-      .flatMap((source) => Object.values(source ?? {}))
+      .flatMap((source) => EffectRecord.values<string, string | undefined>({ ...source }))
       .join(", ");
     throw new Error(
       `[Better Auth UI] Unknown settings path "${path}". Valid paths are: ${validPaths}`,

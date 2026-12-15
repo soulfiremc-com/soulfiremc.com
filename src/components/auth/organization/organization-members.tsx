@@ -1,5 +1,6 @@
 "use client"
 
+import { Record as EffectRecord } from "effect"
 import type { ReactNode } from "react"
 
 import { getClampedTablePageIndex } from "@better-auth-ui/core"
@@ -419,7 +420,7 @@ export function OrganizationMembers({
                   {organizationLocalization.all}
                 </DropdownMenuRadioItem>
 
-                {Object.entries(roles).map(([role, label]) => (
+                {EffectRecord.toEntries(roles).map(([role, label]) => (
                   <DropdownMenuRadioItem key={role} value={role}>
                     {label}
                     {!paged &&

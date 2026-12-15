@@ -1,5 +1,6 @@
 "use client";
 
+import { Record as EffectRecord } from "effect";
 import type {
   OrganizationAuthClient,
   OrganizationView,
@@ -95,7 +96,7 @@ export function Organization({
     if (view) return view === "roles" && !rolesEnabled ? undefined : view;
 
     const match = [
-      ...Object.entries(organizationViewPaths.organization).filter(
+      ...EffectRecord.toEntries(organizationViewPaths.organization).filter(
         ([name]) => rolesEnabled || name !== "roles",
       ),
       ...extensionTabs.map((tab) => [tab.id, tab.path] as const),
@@ -111,7 +112,7 @@ export function Organization({
   ]);
 
   if (!currentView) {
-    const validPaths = Object.entries(organizationViewPaths.organization)
+    const validPaths = EffectRecord.toEntries(organizationViewPaths.organization)
       .filter(([name]) => rolesEnabled || name !== "roles")
       .map(([, segment]) => segment)
       .join(", ");

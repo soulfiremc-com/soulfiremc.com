@@ -25,7 +25,7 @@ import {
 import { useActiveMemberRole } from "@better-auth-ui/react/plugins/organization";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { keepPreviousData } from "@tanstack/react-query";
-import { DateTime, Option } from "effect";
+import { DateTime, Option, Record as EffectRecord } from "effect";
 import {
   columnFilteringFeature,
   createTableHook,
@@ -261,7 +261,7 @@ function ActivityFeed({
     wait: DEFAULT_TABLE_SEARCH_DEBOUNCE_MS,
   });
   const eventOptions = useMemo(
-    () => Object.entries(localization.eventLabels),
+    () => EffectRecord.toEntries(localization.eventLabels),
     [localization.eventLabels],
   );
   const offset = pagination.pageIndex * pagination.pageSize;

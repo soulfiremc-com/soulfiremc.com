@@ -1,5 +1,6 @@
 "use client";
 
+import { Number as EffectNumber } from "effect";
 import type { OrganizationLocalization } from "@better-auth-ui/core/plugins/organization";
 import {
   ChevronLeft,
@@ -81,7 +82,7 @@ export function OrganizationTablePagination({
               {Array.from(
                 new Set([...ORGANIZATION_TABLE_PAGE_SIZE_OPTIONS, pageSize]),
               )
-                .sort((left, right) => left - right)
+                .sort(EffectNumber.Order)
                 .map((size) => (
                   <DropdownMenuRadioItem key={size} value={String(size)}>
                     {size}

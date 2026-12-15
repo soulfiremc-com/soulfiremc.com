@@ -1,5 +1,6 @@
 "use client"
 
+import { Record as EffectRecord } from "effect"
 import type { ReactNode } from "react"
 
 import { formatAdditionalFieldValue } from "@better-auth-ui/core"
@@ -98,7 +99,7 @@ export function OrganizationMemberRow({
   const roleLabel = memberRoleLabels(member.role, mergedRoles).join(", ")
   const teamNames = memberTeams.data?.map((team) => team.name).join(", ")
 
-  const assignableRoles = Object.entries(mergedRoles).filter(
+  const assignableRoles = EffectRecord.toEntries(mergedRoles).filter(
     ([key]) => isOwner || key !== creatorRole
   )
 

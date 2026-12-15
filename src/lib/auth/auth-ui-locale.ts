@@ -1,3 +1,4 @@
+import { Record as EffectRecord } from "effect";
 import {
   type AuthLocale,
   type AuthPlugin,
@@ -16,8 +17,8 @@ type MessageTree = { [key: string]: string | MessageTree };
  * `authUi.dash.eventLabels.user-banned`.
  */
 function localizeTree<T>(tree: T, path: string, locale: Locale): T {
-  return Object.fromEntries(
-    Object.entries(tree as MessageTree).map(([name, value]) => {
+  return EffectRecord.fromEntries(
+    EffectRecord.toEntries(tree as MessageTree).map(([name, value]) => {
       const key = `${path}.${name.replaceAll("_", "-")}`;
       if (typeof value !== "string")
         return [name, localizeTree(value, key, locale)];
@@ -35,7 +36,7 @@ export function authUiLocale(
     languageTag: locale,
     direction: "ltr",
     localization: localizeTree(localization, "authUi", locale),
-    plugins: Object.fromEntries(
+    plugins: EffectRecord.fromEntries(
       plugins.map((plugin) => [
         plugin.id,
         localizeTree(plugin.localization ?? {}, `authUi.${plugin.id}`, locale),

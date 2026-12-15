@@ -1,5 +1,6 @@
 "use client";
 
+import { Struct } from "effect";
 import {
   type ApiKeyAuthClient,
   apiKeyExpirationDaysToSeconds,
@@ -92,7 +93,7 @@ export function CreateApiKeyDialog({
         ...(organizationId ? { organizationId } : {}),
       };
       return createApiKey(
-        Object.keys(payload).length > 0 ? payload : undefined,
+        Struct.keys(payload).length > 0 ? payload : undefined,
         {
           onSuccess: (result) => {
             handleOpenChange(false);

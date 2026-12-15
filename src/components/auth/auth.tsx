@@ -1,5 +1,6 @@
 "use client";
 
+import { Record as EffectRecord, Struct } from "effect";
 import type { AuthView } from "@better-auth-ui/core";
 import { useAuth } from "@better-auth-ui/react";
 import { type ComponentType, useEffect } from "react";
@@ -75,7 +76,7 @@ export function Auth({ path, view, ...viewProps }: AuthProps) {
 
   const authView =
     view ||
-    (Object.keys(viewPaths.auth) as AuthView[]).find(
+    Struct.keys(viewPaths.auth).find(
       (key) => viewPaths.auth[key] === path,
     );
 
@@ -112,7 +113,7 @@ export function Auth({ path, view, ...viewProps }: AuthProps) {
       view ??
       authView ??
       (pluginAuthPaths &&
-        Object.keys(pluginAuthPaths).find(
+        EffectRecord.keys(pluginAuthPaths).find(
           (key) => pluginAuthPaths[key] === path,
         ));
     if (!pluginView) continue;
@@ -144,7 +145,7 @@ export function Auth({ path, view, ...viewProps }: AuthProps) {
 
   if (!AuthView) {
     throw new Error(
-      `[Better Auth UI] Unknown view "${authView}". Valid views are: ${Object.keys(AUTH_VIEWS).join(", ")}`,
+      `[Better Auth UI] Unknown view "${authView}". Valid views are: ${Struct.keys(AUTH_VIEWS).join(", ")}`,
     );
   }
 
