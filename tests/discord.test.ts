@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test as bunTest } from "bun:test";
-import test from "node:test";
 import { Deferred, Effect, Exit, Fiber } from "effect";
+import type { HttpClient } from "effect/http";
 import {
   exchangeDiscordCodeEffect,
   fetchDiscordInviteEffect,
@@ -13,13 +13,13 @@ import {
 import { effectTest, runEffectTest } from "./effect-test";
 import { assertFails } from "./support/effect";
 import {
-  mockFetch,
   mockFetchScoped,
   requestBodyText,
   mockHttpClient,
 } from "./support/http";
 import { runInTest } from "./support/run-in-test";
 import { withEnv } from "./support/env";
+import { randomUuid } from "./support/random";
 
 // Each test sends its Discord requests to its fetch mock.
 const options = { layer: mockHttpClient };
@@ -193,7 +193,7 @@ bunTest(
       runEffectTest(
         () =>
           Effect.gen(function* () {
-            const runPromise = yield* runInTest;
+            const runPromise = yield* runInTest();
             const response = yield* Deferred.make<Response>();
             const fetch = yield* mockFetchScoped(() =>
               Deferred.await(response).pipe(runPromise),
@@ -251,7 +251,7 @@ bunTest(
       runEffectTest(
         () =>
           Effect.gen(function* () {
-            const runPromise = yield* runInTest;
+            const runPromise = yield* runInTest();
             let signal: AbortSignal | undefined;
             const fetch = yield* mockFetchScoped(
               (_url: string, init: RequestInit) => {
@@ -394,28 +394,40 @@ effectTest(
 
 // Each simulated request runs its own Effect inside its own lookup scope, as
 // the Worker does for every request.
-await test("Discord pending lookups stay within their request scope", async (t) => {
-  const code = crypto.randomUUID();
-  const fetch = mockFetch(t, () => Promise.resolve(Response.json({ code })));
-  const responses: unknown[] = [];
-  const requests = Array.from({ length: 2 }, () =>
-    runWithDiscordLookupScope(() =>
-      runEffectTest(
-        () =>
+effectTest(
+  "Discord pending lookups stay within their request scope",
+  () =>
+    Effect.gen(function* () {
+      const code = yield* randomUuid;
+      const fetch = yield* mockFetchScoped(() =>
+        Promise.resolve(Response.json({ code })),
+      );
+      const runPromise = yield* runInTest<HttpClient.HttpClient>();
+      const responses: unknown[] = [];
+      // The lookup scope follows the Promise that starts inside it.
+      const requests = Array.from({ length: 2 }, () =>
+        runWithDiscordLookupScope(() =>
           Effect.all(
             [fetchDiscordInviteEffect(code), fetchDiscordInviteEffect(code)],
-            {
-              concurrency: "unbounded",
-            },
-          ).pipe(Effect.map((response) => responses.push(response))),
-        options,
-      ),
-    ),
-  );
-  await Promise.all(requests);
-  assert.deepEqual(responses, [
-    [{ code }, { code }],
-    [{ code }, { code }],
-  ]);
-  assert.equal(fetch.mock.callCount(), 2);
-});
+            { concurrency: "unbounded" },
+          ).pipe(
+            Effect.map((response) => responses.push(response)),
+            runPromise,
+          ),
+        ),
+      );
+      yield* Effect.forEach(
+        requests,
+        (request) => Effect.promise(() => request),
+        {
+          concurrency: "unbounded",
+        },
+      );
+      assert.deepEqual(responses, [
+        [{ code }, { code }],
+        [{ code }, { code }],
+      ]);
+      assert.equal(fetch.mock.callCount(), 2);
+    }),
+  options,
+);

@@ -15,7 +15,7 @@ effectTest(
   "HTTP timeouts abort the transport without starting another attempt",
   () =>
     Effect.gen(function* () {
-      const runPromise = yield* runInTest;
+      const runPromise = yield* runInTest();
       let signal: AbortSignal | undefined;
       const fetch = yield* mockFetchScoped((_url, init) => {
         signal = init.signal ?? undefined;
@@ -153,7 +153,7 @@ effectTest(
   "Effect-clock deadlines release pending headers even if transport ignores abort",
   () =>
     Effect.gen(function* () {
-      const runPromise = yield* runInTest;
+      const runPromise = yield* runInTest();
       let signal: AbortSignal | null | undefined;
       const fetch = yield* mockFetchScoped((_url, init) => {
         signal = init.signal;

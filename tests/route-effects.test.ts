@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import test from "node:test";
 import {
   isNotFound,
   isRedirect,
@@ -10,6 +9,7 @@ import { Effect, Exit } from "effect";
 import { cacheSuccess } from "../src/lib/effect-cache";
 import { routeRequest, runWebsiteEffect } from "../src/lib/effect-runtime";
 import { effectTest } from "./effect-test";
+import { assertFails, rejection } from "./support/effect";
 
 effectTest("a cached load keeps its value and retries after a failure", () =>
   Effect.gen(function* () {
@@ -33,50 +33,68 @@ effectTest("a cached load keeps its value and retries after a failure", () =>
   }),
 );
 
-await test("route redirects and not-found results reach the router unchanged", async () => {
-  const signIn = redirect({ href: "/auth/sign-in" });
-  await assert.rejects(runWebsiteEffect(Effect.fail(signIn)), (error) => {
-    assert.ok(isRedirect(error));
-    assert.equal(error, signIn);
-    return true;
-  });
+effectTest(
+  "route redirects and not-found results reach the router unchanged",
+  () =>
+    Effect.gen(function* () {
+      const signIn = redirect({ href: "/auth/sign-in" });
+      yield* assertFails(
+        Effect.promise(() => runWebsiteEffect(Effect.fail(signIn))),
+        (error) => {
+          assert.ok(isRedirect(error));
+          assert.equal(error, signIn);
+          return true;
+        },
+      );
 
-  // A server function rejects with the router's own not-found value.
-  await assert.rejects(
-    runWebsiteEffect(
-      routeRequest(() =>
-        // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- server functions reject with the router's not-found object
-        Promise.reject(notFound()),
-      ),
-    ),
-    (error) => isNotFound(error),
-  );
-  await assert.rejects(
-    runWebsiteEffect(
-      routeRequest(() => Promise.reject(new Error("D1_ERROR: secret"))),
-    ),
-    { message: "Request failed" },
-  );
-});
+      // A server function rejects with the router's own not-found value.
+      yield* assertFails(
+        Effect.promise(() =>
+          runWebsiteEffect(
+            routeRequest(() =>
+              // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- server functions reject with the router's not-found object
+              Promise.reject(notFound()),
+            ),
+          ),
+        ),
+        (error) => isNotFound(error),
+      );
+      yield* assertFails(
+        Effect.promise(() =>
+          runWebsiteEffect(
+            routeRequest(() => Promise.reject(new Error("D1_ERROR: secret"))),
+          ),
+        ),
+        { message: "Request failed" },
+      );
+    }),
+);
 
-await test("an abort interrupts the program and rejects with the signal's reason", async () => {
-  const events: string[] = [];
-  const controller = new AbortController();
-  const reason = new Error("navigation left the page");
-  const result = runWebsiteEffect(
-    Effect.sync(() => {
-      events.push("started");
-    }).pipe(
-      Effect.andThen(Effect.never),
-      Effect.ensuring(
+effectTest(
+  "an abort interrupts the program and rejects with the signal's reason",
+  () => {
+    // The router owns this controller and aborts when navigation leaves the page.
+    const controller = new AbortController();
+    return Effect.gen(function* () {
+      const events: string[] = [];
+      const reason = new Error("navigation left the page");
+      const result = runWebsiteEffect(
         Effect.sync(() => {
-          events.push("finalized");
-        }),
-      ),
-    ),
-    controller.signal,
-  );
-  controller.abort(reason);
-  await assert.rejects(result, (error) => error === reason);
-  assert.deepEqual(events, ["started", "finalized"]);
-});
+          events.push("started");
+        }).pipe(
+          Effect.andThen(Effect.never),
+          Effect.ensuring(
+            Effect.sync(() => {
+              events.push("finalized");
+            }),
+          ),
+        ),
+        controller.signal,
+      );
+      controller.abort(reason);
+      const error = yield* rejection(() => result);
+      assert.equal(error, reason);
+      assert.deepEqual(events, ["started", "finalized"]);
+    });
+  },
+);

@@ -1,5 +1,4 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
 import { Effect, Schema } from "effect";
 import {
   createDiscordEmbed,
@@ -79,47 +78,51 @@ effectTest("omits unsupported URLs instead of creating unsafe buttons", () =>
   }),
 );
 
-void test("uses the Discord API component and button values", async () => {
-  const { ButtonStyle, ComponentType } = await import("discord-api-types/v10");
-  assert.deepEqual(
-    createDiscordEmbed({
-      title: "Guide",
-      url: "https://example.com/guide",
-      thumbnail: "https://example.com/thumb.png",
-      images: ["https://example.com/image.png"],
-    }),
-    {
-      type: ComponentType.Container,
-      components: [
-        {
-          type: ComponentType.Section,
-          components: [
-            {
-              type: ComponentType.TextDisplay,
-              content: "## [Guide](https://example.com/guide)",
+effectTest("uses the Discord API component and button values", () =>
+  Effect.gen(function* () {
+    const { ButtonStyle, ComponentType } = yield* Effect.promise(
+      () => import("discord-api-types/v10"),
+    );
+    assert.deepEqual(
+      createDiscordEmbed({
+        title: "Guide",
+        url: "https://example.com/guide",
+        thumbnail: "https://example.com/thumb.png",
+        images: ["https://example.com/image.png"],
+      }),
+      {
+        type: ComponentType.Container,
+        components: [
+          {
+            type: ComponentType.Section,
+            components: [
+              {
+                type: ComponentType.TextDisplay,
+                content: "## [Guide](https://example.com/guide)",
+              },
+            ],
+            accessory: {
+              type: ComponentType.Thumbnail,
+              media: { url: "https://example.com/thumb.png" },
             },
-          ],
-          accessory: {
-            type: ComponentType.Thumbnail,
-            media: { url: "https://example.com/thumb.png" },
           },
-        },
-        {
-          type: ComponentType.MediaGallery,
-          items: [{ media: { url: "https://example.com/image.png" } }],
-        },
-        {
-          type: ComponentType.ActionRow,
-          components: [
-            {
-              type: ComponentType.Button,
-              style: ButtonStyle.Link,
-              label: "View page",
-              url: "https://example.com/guide",
-            },
-          ],
-        },
-      ],
-    },
-  );
-});
+          {
+            type: ComponentType.MediaGallery,
+            items: [{ media: { url: "https://example.com/image.png" } }],
+          },
+          {
+            type: ComponentType.ActionRow,
+            components: [
+              {
+                type: ComponentType.Button,
+                style: ButtonStyle.Link,
+                label: "View page",
+                url: "https://example.com/guide",
+              },
+            ],
+          },
+        ],
+      },
+    );
+  }),
+);

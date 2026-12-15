@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect } from "effect";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import {
@@ -14,6 +15,7 @@ import {
 import { LocaleLink } from "@/components/locale-link";
 import { LocaleProvider } from "@/components/locale-provider";
 import { Route as LangRoute } from "@/routes/{-$lang}/route";
+import { effectTest } from "./effect-test";
 
 function parse(href: string): ParsedLocation {
   const router = createRouter({
@@ -62,7 +64,7 @@ void test("/en URLs redirect to the unprefixed URL with an encoded path, query a
   assert.equal(englishRedirect("/en/docs/a%3Fb"), "/docs/a%3Fb");
 });
 
-async function renderLinks(hrefs: string[]) {
+const renderLinks = Effect.fn("renderLinks")(function* (hrefs: string[]) {
   const root = createRootRoute({
     component: () =>
       createElement(LocaleProvider, {
@@ -80,23 +82,23 @@ async function renderLinks(hrefs: string[]) {
       initialEntries: ["/de/docs/troubleshooting"],
     }),
   });
-  await router.load();
+  yield* Effect.promise(() => router.load());
   const html = renderToString(createElement(RouterProvider, { router }));
   return [...html.matchAll(/<a ([^>]*)>/gu)].map((match) => ({
     href: /href="([^"]*)"/u.exec(match[1] ?? "")?.[1],
     active: (match[1] ?? "").includes('data-status="active"'),
   }));
-}
+});
 
-void test("locale links route by path and keep queries and fragments", async () => {
-  assert.deepEqual(
-    await renderLinks([
+effectTest("locale links route by path and keep queries and fragments", () =>
+  Effect.gen(function* () {
+    const links = yield* renderLinks([
       "/docs/troubleshooting#collect-a-useful-report",
       "/docs/troubleshooting?tab=linux",
       "#cli-flags",
       "/blog",
-    ]),
-    [
+    ]);
+    assert.deepEqual(links, [
       {
         href: "/de/docs/troubleshooting#collect-a-useful-report",
         active: true,
@@ -104,6 +106,6 @@ void test("locale links route by path and keep queries and fragments", async () 
       { href: "/de/docs/troubleshooting?tab=linux", active: false },
       { href: "#cli-flags", active: false },
       { href: "/blog", active: false },
-    ],
-  );
-});
+    ]);
+  }),
+);

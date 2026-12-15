@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { Effect, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { effectTest } from "./effect-test";
 import { defined } from "./support/defined";
 import { requestSite } from "./support/http";
@@ -26,7 +27,7 @@ function attribute(tag: string, name: string) {
 
 /** Requests a page from the running site. */
 const request = (path: string, init?: { redirect?: RequestRedirect }) =>
-  Effect.promise(() => requestSite(new URL(path, baseUrl), init));
+  requestSite(new URL(path, baseUrl), init);
 
 (baseUrl ? effectTest : effectTest.skip)(
   "provider pages serve localized content, canonical metadata and reciprocal language links",
@@ -132,5 +133,5 @@ const request = (path: string, init?: { redirect?: RequestRedirect }) =>
       const missing = yield* request("/pl/get-proxies/not-a-real-provider");
       assert.equal(missing.status, 404);
     }),
-  { timeout: 60_000 },
+  { layer: FetchHttpClient.layer, timeout: 60_000 },
 );

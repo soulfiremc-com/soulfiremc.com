@@ -118,7 +118,7 @@ effectTest(
     Effect.gen(function* () {
       const mailer = yield* makeMailer;
       const requested = Latch.makeUnsafe();
-      const runPromise = yield* runInTest;
+      const runPromise = yield* runInTest();
       let signal: AbortSignal | null | undefined;
       yield* mockFetchScoped((_url, init) => {
         signal = init.signal;

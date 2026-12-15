@@ -1,9 +1,10 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
+import { Effect } from "effect";
 import {
   preloadDocsContentForHydration,
   setDocsContentPreloader,
 } from "../src/lib/docs/hydration";
+import { effectTest } from "./effect-test";
 
 function rootWithPath(path: string | null) {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
@@ -15,18 +16,23 @@ function rootWithPath(path: string | null) {
   } as unknown as ParentNode;
 }
 
-void test("hydration preloads the server-rendered docs page", async () => {
-  const loaded: string[] = [];
-  setDocsContentPreloader((path) => Promise.resolve(loaded.push(path)));
+/** Runs the hydration preload, which returns a Promise. */
+const preload = (path: string | null) =>
+  Effect.promise(() => preloadDocsContentForHydration(rootWithPath(path)));
 
-  await preloadDocsContentForHydration(rootWithPath("how-to/commands.mdx"));
-  await preloadDocsContentForHydration(rootWithPath(null));
+effectTest("hydration preloads the server-rendered docs page", () =>
+  Effect.gen(function* () {
+    const loaded: string[] = [];
+    setDocsContentPreloader((path) => Promise.resolve(loaded.push(path)));
 
-  assert.deepEqual(loaded, ["how-to/commands.mdx"]);
-});
+    yield* preload("how-to/commands.mdx");
+    yield* preload(null);
 
-void test("a failed preload does not block hydration", async () => {
+    assert.deepEqual(loaded, ["how-to/commands.mdx"]);
+  }),
+);
+
+effectTest("a failed preload does not block hydration", () => {
   setDocsContentPreloader(() => Promise.reject(new Error("chunk failed")));
-
-  await preloadDocsContentForHydration(rootWithPath("start-here/index.mdx"));
+  return preload("start-here/index.mdx");
 });

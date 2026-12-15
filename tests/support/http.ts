@@ -1,4 +1,4 @@
-import { mock, type TestContext } from "node:test";
+import { mock } from "node:test";
 import { Effect, Layer, Option } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
@@ -10,16 +10,6 @@ const requestUrl = (input: Parameters<Fetch>[0]) =>
 const unexpected: Fetch = (input) =>
   Promise.reject(new Error(`Unexpected request: ${requestUrl(input)}`));
 let active: Fetch = unexpected;
-
-/** Sends the test HTTP client's requests to a mock for the rest of the test. */
-export function mockFetch(t: TestContext, implementation: FetchMock) {
-  const fetch = t.mock.fn(implementation);
-  active = (input, init) => fetch(requestUrl(input), init ?? {});
-  t.after(() => {
-    active = unexpected;
-  });
-  return fetch;
-}
 
 /**
  * Sends the test HTTP client's requests to a mock until the scope closes. Use
@@ -38,7 +28,7 @@ export const mockFetchScoped = (implementation: FetchMock) =>
       }),
   );
 
-/** An HTTP client that sends requests to the current `mockFetch` mock. */
+/** An HTTP client that sends requests to the current `mockFetchScoped` mock. */
 export const mockHttpClient = Layer.merge(
   FetchHttpClient.layer,
   Layer.succeed(FetchHttpClient.Fetch, (input, init) => active(input, init)),
@@ -52,21 +42,17 @@ export function requestBodyText(init: RequestInit): string {
 }
 
 /**
- * Requests a page from a running site and hands back the Web response. The
- * 15 second deadline covers the response headers.
+ * Requests a page from a running site and gives the Web response. The 15
+ * second deadline covers the response headers. Provide `FetchHttpClient.layer`.
  */
-export function requestSite(
+export const requestSite = (
   url: URL,
   init: { redirect?: RequestRedirect } = {},
-): Promise<Response> {
-  return Effect.runPromise(
-    HttpClient.get(url).pipe(
-      Effect.map((response) =>
-        HttpClientResponse.toWeb(response).pipe(Option.getOrThrow),
-      ),
-      Effect.timeout("15 seconds"),
-      Effect.provideService(FetchHttpClient.RequestInit, init),
-      Effect.provide(FetchHttpClient.layer),
+) =>
+  HttpClient.get(url).pipe(
+    Effect.map((response) =>
+      HttpClientResponse.toWeb(response).pipe(Option.getOrThrow),
     ),
+    Effect.timeout("15 seconds"),
+    Effect.provideService(FetchHttpClient.RequestInit, init),
   );
-}

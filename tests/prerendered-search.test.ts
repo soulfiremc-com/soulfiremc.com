@@ -12,7 +12,11 @@ test("query-dependent content matches the default static page before hydration",
   };
   function Listing({ search }: { search: typeof defaults }) {
     const value = usePrerenderedSearch(search, defaults);
-    return createElement("main", null, JSON.stringify(value));
+    return createElement(
+      "main",
+      null,
+      `${value.category ?? "all"} ${value.sort} ${value.badges.join(",")}`,
+    );
   }
   const staticHtml = renderToString(
     createElement(Listing, { search: defaults }),

@@ -189,7 +189,7 @@ effectTest(
       const ready = yield* Deferred.make<undefined>();
       // Page text that never arrives, so every started page stays pending.
       const blocked = yield* Deferred.make<string>();
-      const runPromise = yield* runInTest;
+      const runPromise = yield* runInTest();
       const pages = Array.from(
         { length: 10 },
         (_, index): DocumentationPage => ({
@@ -468,7 +468,7 @@ effectTest(
     Effect.gen(function* () {
       const started = yield* Deferred.make<undefined>();
       const statement = yield* Deferred.make<undefined>();
-      const runPromise = yield* runInTest;
+      const runPromise = yield* runInTest();
       let settled = false;
       const fiber = yield* Effect.forkChild(
         query("publish-review", () => {
