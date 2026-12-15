@@ -1,13 +1,18 @@
-import { Effect, Record as EffectRecord } from "effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import {
+  Effect,
+  FileSystem,
+  Path,
+  Record as EffectRecord,
+  Schema,
+} from "effect";
 import { getRenderedPageSitemap } from "../src/lib/sitemap";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
 import test from "node:test";
 import { decodeDocsMeta } from "../scripts/lib/docs-meta";
 import { effectTest } from "./effect-test";
 import { defined } from "./support/defined";
-import { decodeJsonRecord } from "./support/json";
+import { readJsonRecord, readText } from "./support/files";
 import { loader, type VirtualFile } from "fumadocs-core/source";
 import type { Node } from "fumadocs-core/page-tree";
 import {
@@ -98,48 +103,42 @@ void test("doc filenames strip grouping folders and locale suffixes from URLs", 
   });
 });
 
+const decodeCatalog = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),
+);
+
 const docsSource = Effect.gen(function* () {
-  const root = join(process.cwd(), "content/docs");
-  const entries: (
-    | VirtualFile
-    | { type: "meta-text"; path: string; text: string }
-  )[] = [];
-  function walk(directory: string) {
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      const path = join(directory, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (/\.mdx?$/u.test(entry.name))
-        entries.push({
-          type: "page",
-          path: relative(root, path),
-          data: {
-            title: /^title: (.+)$/mu.exec(readFileSync(path, "utf8"))?.[1],
-          },
-        });
-      else if (/^meta(?:\.(de|pl|ru))?\.json$/u.test(entry.name))
-        entries.push({
-          type: "meta-text",
-          path: relative(root, path),
-          text: readFileSync(path, "utf8"),
-        });
-    }
-  }
-  walk(root);
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = path.resolve("content/docs");
+  const names = yield* fs.readDirectory(root, { recursive: true });
   const files = yield* Effect.forEach(
-    entries,
-    (entry) =>
-      entry.type === "meta-text"
-        ? decodeDocsMeta(entry.text).pipe(
-            Effect.map((data): VirtualFile => ({
-              type: "meta",
-              path: entry.path,
-              data,
-            })),
-          )
-        : Effect.succeed(entry),
+    names,
+    (name) => {
+      const base = path.basename(name);
+      const file = path.join(root, name);
+      if (/\.mdx?$/u.test(base))
+        return fs.readFileString(file).pipe(
+          Effect.map((text): VirtualFile[] => [
+            {
+              type: "page",
+              path: name,
+              data: { title: /^title: (.+)$/mu.exec(text)?.[1] },
+            },
+          ]),
+        );
+      if (/^meta(?:\.(de|pl|ru))?\.json$/u.test(base))
+        return fs.readFileString(file).pipe(
+          Effect.flatMap(decodeDocsMeta),
+          Effect.map((data): VirtualFile[] => [
+            { type: "meta", path: name, data },
+          ]),
+        );
+      return Effect.succeed([]);
+    },
     { concurrency: "unbounded" },
   );
-  return loader({ baseUrl: "/docs", i18n, source: { files } });
+  return loader({ baseUrl: "/docs", i18n, source: { files: files.flat() } });
 });
 
 effectTest(
@@ -166,57 +165,46 @@ effectTest(
         assert.equal(docFileInfo(fallback.path).locale, "en");
       }
     }),
+  { layer: NodeServices.layer },
 );
-
-const readMeta = (path: string) => decodeJsonRecord(readFileSync(path, "utf8"));
 
 effectTest(
   "every titled docs folder has localized metadata with the English page order",
   () =>
     Effect.gen(function* () {
-      const root = join(process.cwd(), "content/docs");
-      function walk(directory: string) {
-        const names = readdirSync(directory, { withFileTypes: true });
-        if (names.some((entry) => entry.name === "meta.json")) {
-          const { title, description, ...english } = readMeta(
-            join(directory, "meta.json"),
-          );
-          for (const locale of locales.filter((value) => value !== "en")) {
-            const file = join(directory, `meta.${locale}.json`);
-            const label = relative(root, file);
-            if (title === undefined) {
-              assert.ok(
-                !names.some((entry) => entry.name === `meta.${locale}.json`),
-              );
-              continue;
-            }
-            assert.ok(
-              names.some((entry) => entry.name === `meta.${locale}.json`),
-              `${label} is missing`,
-            );
-            const localized = readMeta(file);
-            assert.equal(typeof localized["title"], "string", `${label} title`);
-            assert.equal(
-              localized["description"] === undefined,
-              description === undefined,
-              `${label} description`,
-            );
-            const {
-              title: _title,
-              description: _description,
-              ...structure
-            } = localized;
-            assert.deepEqual(
-              structure,
-              english,
-              `${label} differs from English`,
-            );
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = path.resolve("content/docs");
+      const listing = yield* fs.readDirectory(root, { recursive: true });
+      const names = new Set(listing);
+      for (const name of names) {
+        if (path.basename(name) !== "meta.json") continue;
+        const directory = path.dirname(name);
+        const { title, description, ...english } = yield* readJsonRecord(
+          path.join(root, name),
+        );
+        for (const locale of locales.filter((value) => value !== "en")) {
+          const label = path.join(directory, `meta.${locale}.json`);
+          if (title === undefined) {
+            assert.ok(!names.has(label));
+            continue;
           }
+          assert.ok(names.has(label), `${label} is missing`);
+          const localized = yield* readJsonRecord(path.join(root, label));
+          assert.equal(typeof localized["title"], "string", `${label} title`);
+          assert.equal(
+            localized["description"] === undefined,
+            description === undefined,
+            `${label} description`,
+          );
+          const {
+            title: _title,
+            description: _description,
+            ...structure
+          } = localized;
+          assert.deepEqual(structure, english, `${label} differs from English`);
         }
-        for (const entry of names)
-          if (entry.isDirectory()) walk(join(directory, entry.name));
       }
-      walk(root);
 
       const folderNames: unknown[] = [];
       const collect = (nodes: Node[]) => {
@@ -226,10 +214,12 @@ effectTest(
             collect(node.children);
           }
       };
-      collect((yield* docsSource).getPageTree("de").children);
+      const source = yield* docsSource;
+      collect(source.getPageTree("de").children);
       assert.ok(folderNames.includes("Benutzerhandbuch"), String(folderNames));
       assert.ok(!folderNames.includes("User guide"));
     }),
+  { layer: NodeServices.layer },
 );
 
 void test("canonical and reciprocal hreflang links omit query data and use English x-default", () => {
@@ -297,46 +287,52 @@ void test("sitemap excludes fallback clones and advertises only real translation
   );
 });
 
-void test("translation catalogs use stable keys and preserve English interpolation tokens", () => {
-  const catalogs = ["de", "pl", "ru"].map(
-    (locale) =>
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double implements only the members this test uses
-      JSON.parse(
-        readFileSync(`src/lib/messages/${locale}.json`, "utf8"),
-      ) as Record<string, string>,
-  );
-  for (const catalog of catalogs) {
-    assert.deepEqual(
-      EffectRecord.keys(catalog).toSorted(),
-      EffectRecord.keys(defined(catalogs[0])).toSorted(),
-    );
-    for (const [key, value] of EffectRecord.toEntries(catalog)) {
-      assert.ok(isMessageKey(key), key);
-      assert.match(key, /^[a-z][a-zA-Z0-9-]*(\.[a-zA-Z0-9-]+)+$/u);
-      assert.ok(value.trim());
-      assert.deepEqual(
-        (en[key].match(/\{\w+\}/gu) ?? []).toSorted(),
-        (value.match(/\{\w+\}/gu) ?? []).toSorted(),
-        key,
+effectTest(
+  "translation catalogs use stable keys and preserve English interpolation tokens",
+  () =>
+    Effect.gen(function* () {
+      const catalogs = yield* Effect.forEach(
+        ["de", "pl", "ru"],
+        (locale) =>
+          readText(`src/lib/messages/${locale}.json`).pipe(
+            Effect.flatMap(decodeCatalog),
+          ),
+        { concurrency: "unbounded" },
       );
-    }
-  }
-  // Brand and service names are the only values that may use the English text.
-  const untranslated = /^(common\.brand|social\.[a-z]+)$/u;
-  for (const [index, catalog] of catalogs.entries()) {
-    assert.deepEqual(
-      EffectRecord.keys(en).filter(
-        (key) => !(key in catalog) && !untranslated.test(key),
-      ),
-      [],
-      defined(["de", "pl", "ru"][index]),
-    );
-  }
-  assert.equal(
-    translate("pl", "download.downloadFor", { os: "Linux" }),
-    "Pobierz dla Linux",
-  );
-});
+      for (const catalog of catalogs) {
+        assert.deepEqual(
+          EffectRecord.keys(catalog).toSorted(),
+          EffectRecord.keys(defined(catalogs[0])).toSorted(),
+        );
+        for (const [key, value] of EffectRecord.toEntries(catalog)) {
+          assert.ok(isMessageKey(key), key);
+          assert.match(key, /^[a-z][a-zA-Z0-9-]*(\.[a-zA-Z0-9-]+)+$/u);
+          assert.ok(value.trim());
+          assert.deepEqual(
+            (en[key].match(/\{\w+\}/gu) ?? []).toSorted(),
+            (value.match(/\{\w+\}/gu) ?? []).toSorted(),
+            key,
+          );
+        }
+      }
+      // Brand and service names are the only values that may use the English text.
+      const untranslated = /^(common\.brand|social\.[a-z]+)$/u;
+      for (const [index, catalog] of catalogs.entries()) {
+        assert.deepEqual(
+          EffectRecord.keys(en).filter(
+            (key) => !(key in catalog) && !untranslated.test(key),
+          ),
+          [],
+          defined(["de", "pl", "ru"][index]),
+        );
+      }
+      assert.equal(
+        translate("pl", "download.downloadFor", { os: "Linux" }),
+        "Pobierz dla Linux",
+      );
+    }),
+  { layer: NodeServices.layer },
+);
 
 void test("translation keys resolve in English and fall back without displaying identifiers", () => {
   assert.equal(translate("en", "footer.discordHelp"), "Get help on Discord");

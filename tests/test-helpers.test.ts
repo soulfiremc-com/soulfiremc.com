@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { Clock, Effect, Fiber } from "effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Clock, Effect, Fiber, FileSystem, Path } from "effect";
 import { effectTest } from "./effect-test";
 import { assertFails, rejection } from "./support/effect";
+import { readJsonRecord, readText } from "./support/files";
 import { encodeJsonEffect } from "./support/json";
+import { randomUuid } from "./support/random";
 import { mockTimers, tick } from "./support/timers";
 
 effectTest("mockTimers fires timers only when tick reaches them", () =>
@@ -58,5 +61,37 @@ effectTest("encodeJsonEffect writes the same text as JSON.stringify", () =>
       c: null,
     });
     assert.equal(text, '{"a":[1,"x"],"c":null}');
+  }),
+);
+
+effectTest(
+  "readText and readJsonRecord read files and reject JSON that is not an object",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const object = path.join(directory, "object.json");
+      const list = path.join(directory, "list.json");
+      yield* fs.writeFileString(object, '{"title":"Docs"}');
+      yield* fs.writeFileString(list, "[1]");
+      const text = yield* readText(object);
+      assert.equal(text, '{"title":"Docs"}');
+      const record = yield* readJsonRecord(object);
+      assert.deepEqual(record, { title: "Docs" });
+      yield* assertFails(readJsonRecord(list));
+    }),
+  { layer: NodeServices.layer },
+);
+
+effectTest("randomUuid gives a different version 4 UUID each time", () =>
+  Effect.gen(function* () {
+    const first = yield* randomUuid;
+    const second = yield* randomUuid;
+    assert.match(
+      first,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+    );
+    assert.notEqual(first, second);
   }),
 );

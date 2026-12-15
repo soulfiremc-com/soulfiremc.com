@@ -1,10 +1,11 @@
-import { Record as EffectRecord } from "effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Effect, Record as EffectRecord } from "effect";
 import { createElement } from "react";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { defined } from "./support/defined";
-import { decodeJsonRecord } from "./support/json";
+import { effectTest } from "./effect-test";
+import { readJsonRecord } from "./support/files";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createProviderFaqJsonLd, providerFaqs } from "@/lib/provider-faq-data";
 import { ReviewSummaryBadge } from "@/components/review-summary-badge";
@@ -28,42 +29,47 @@ import {
 } from "@/lib/provider-i18n";
 import { getPageMeta } from "@/lib/seo";
 
-void test("all provider descriptions, offer details, badges and FAQs have translations", () => {
-  const messages = new Set<string>();
-  for (const provider of [...accounts, ...proxies]) {
-    for (const field of [
-      "summary",
-      "price",
-      "priceDetails",
-      "couponDiscount",
-      "linkDiscountMessage",
-    ] as const) {
-      const value = (provider as Record<string, unknown>)[field];
-      if (typeof value === "string" && /[a-z]/iu.test(value))
-        messages.add(value);
-    }
-  }
-  for (const badge of [
-    ...EffectRecord.values(accountBadges),
-    ...EffectRecord.values(proxyBadges),
-    ...EffectRecord.values(CATEGORY_CONFIG),
-  ]) {
-    messages.add(badge.label);
-    messages.add(badge.description);
-  }
-  for (const items of EffectRecord.values(providerFaqs))
-    for (const item of items) {
-      messages.add(item.question);
-      messages.add(item.answer);
-    }
-  for (const locale of ["de", "pl", "ru"] as const) {
-    const catalog = decodeJsonRecord(
-      readFileSync(`src/lib/messages/${locale}.json`, "utf8"),
-    );
-    for (const message of messages)
-      assert.ok(catalog[message], `${locale}: ${message}`);
-  }
-});
+effectTest(
+  "all provider descriptions, offer details, badges and FAQs have translations",
+  () =>
+    Effect.gen(function* () {
+      const messages = new Set<string>();
+      for (const provider of [...accounts, ...proxies]) {
+        for (const field of [
+          "summary",
+          "price",
+          "priceDetails",
+          "couponDiscount",
+          "linkDiscountMessage",
+        ] as const) {
+          const value = (provider as Record<string, unknown>)[field];
+          if (typeof value === "string" && /[a-z]/iu.test(value))
+            messages.add(value);
+        }
+      }
+      for (const badge of [
+        ...EffectRecord.values(accountBadges),
+        ...EffectRecord.values(proxyBadges),
+        ...EffectRecord.values(CATEGORY_CONFIG),
+      ]) {
+        messages.add(badge.label);
+        messages.add(badge.description);
+      }
+      for (const items of EffectRecord.values(providerFaqs))
+        for (const item of items) {
+          messages.add(item.question);
+          messages.add(item.answer);
+        }
+      for (const locale of ["de", "pl", "ru"] as const) {
+        const catalog = yield* readJsonRecord(
+          `src/lib/messages/${locale}.json`,
+        );
+        for (const message of messages)
+          assert.ok(catalog[message], `${locale}: ${message}`);
+      }
+    }),
+  { layer: NodeServices.layer },
+);
 
 void test("provider metadata localizes IDs, navigation and descriptions while retaining offers and identities", () => {
   const source = {

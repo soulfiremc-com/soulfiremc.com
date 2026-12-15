@@ -1,38 +1,42 @@
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Schema } from "effect";
 import {
+  NodeCatalog,
   recipeSchema,
   validateRecipe,
-  type CatalogNode,
 } from "../scripts/lib/script-recipes";
 import { effectTest } from "./effect-test";
 import { defined } from "./support/defined";
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- public/docs/node-catalog.json is generated from the server and has this shape
-const catalogFile = JSON.parse(
-  readFileSync("public/docs/node-catalog.json", "utf8"),
-) as { nodes: CatalogNode[] };
-const catalog = catalogFile.nodes;
-const fixtureText = readFileSync(
-  "public/docs/scripts/join-log.soulfire-script.json",
-  "utf8",
+import { readText } from "./support/files";
+
+const catalog = readText("public/docs/node-catalog.json").pipe(
+  Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(NodeCatalog))),
+  Effect.map(({ nodes }) => nodes),
 );
 /** Decodes a fresh copy of the join-log recipe, so a test can change it. */
-const fixture = Schema.decodeEffect(Schema.fromJsonString(recipeSchema))(
-  fixtureText,
+const fixture = readText(
+  "public/docs/scripts/join-log.soulfire-script.json",
+).pipe(
+  Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(recipeSchema))),
 );
 type Edge = (typeof recipeSchema.Type)["edges"][number];
 /** Returns the message of the RecipeError that rejects the graph. */
 const rejection = (graph: unknown) =>
-  validateRecipe(graph, catalog).pipe(
-    Effect.flip,
-    Effect.map((error) => error.message),
+  catalog.pipe(
+    Effect.flatMap((nodes) =>
+      validateRecipe(graph, nodes).pipe(
+        Effect.flip,
+        Effect.map((error) => error.message),
+      ),
+    ),
   );
 const withFirstEdge = (change: Partial<Edge>) =>
   Effect.map(fixture, (graph) => {
     const [first, ...rest] = graph.edges;
     return { ...graph, edges: [{ ...defined(first), ...change }, ...rest] };
   });
+const options = { layer: NodeServices.layer };
 
 effectTest(
   "a bot event supplies execution context while a data edge satisfies an action input",
@@ -40,12 +44,14 @@ effectTest(
     Effect.gen(function* () {
       // A rejected recipe fails the test.
       const recipe = yield* fixture;
-      yield* validateRecipe(recipe, catalog);
+      const nodes = yield* catalog;
+      yield* validateRecipe(recipe, nodes);
       const graph = yield* fixture;
       graph.edges.pop();
       const message = yield* rejection(graph);
       assert.match(message, /Missing required input/u);
     }),
+  options,
 );
 
 effectTest(
@@ -62,6 +68,7 @@ effectTest(
         assert.ok(message);
       }
     }),
+  options,
 );
 
 effectTest(
@@ -83,4 +90,5 @@ effectTest(
       const edgeMessage = yield* rejection(duplicateEdge);
       assert.match(edgeMessage, /Multiple sources/u);
     }),
+  options,
 );

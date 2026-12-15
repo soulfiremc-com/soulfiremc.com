@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { Effect, Record as EffectRecord } from "effect";
-import { Miniflare } from "miniflare";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Database, database as requestDatabase } from "@/lib/database";
-import { runWithD1Database } from "@/lib/db";
 import {
   getOutboundClickDailyCounts,
   isSameSiteRequest,
@@ -15,7 +13,8 @@ import {
   buildOutboundLinkClickedProperties,
   partnerLinkProps,
 } from "@/lib/outbound-links";
-import { runEffectTest } from "./effect-test";
+import { effectTest } from "./effect-test";
+import { inD1Request, localD1 } from "./support/d1";
 import { defined } from "./support/defined";
 
 const locales = ["en", "de", "pl", "ru"];
@@ -184,53 +183,19 @@ void test("the click counter rejects requests from other sites", () => {
   assert.equal(isSameSiteRequest(fetchHeaders("same-site")), false);
 });
 
-void test("D1 keeps one daily total per partner and placement", async () => {
-  const runtime = new Miniflare({
-    workers: [
-      {
-        config: {
-          name: "outbound-click-test",
-          compatibilityDate: "2026-04-13",
-          manifest: {
-            mainModule: "worker.js",
-            modules: {
-              "worker.js": {
-                type: "esm",
-                contents:
-                  "export default { fetch() { return new Response(); } }",
-              },
-            },
-          },
-          env: { DB: { type: "d1", id: "outbound-click-db" } },
-        },
-      },
-    ],
-  });
-  try {
-    const binding = await runtime.getD1Database("DB");
-    const migrations = await readdir(
-      new URL("../drizzle-d1/", import.meta.url),
-    );
-    for (const name of migrations
-      .filter((file) => file.endsWith(".sql"))
-      .toSorted()) {
-      const sql = await readFile(
-        new URL(`../drizzle-d1/${name}`, import.meta.url),
-        "utf8",
-      );
-      const statements = sql
-        .split("--> statement-breakpoint")
-        .map((statement) => statement.trim())
-        .filter(Boolean);
-      await binding.batch(
-        statements.map((statement) => binding.prepare(statement)),
-      );
-    }
-    const session = binding.withSession("first-primary");
+effectTest(
+  "D1 keeps one daily total per partner and placement",
+  () =>
+    Effect.gen(function* () {
+      const databases = yield* localD1("outbound-click-test", {
+        DB: "outbound-click-db",
+      });
+      const binding = databases("DB");
+      const session = binding.withSession("first-primary");
 
-    // The D1 session is request-scoped, so the Effect runs inside it.
-    await runWithD1Database({ primary: session, reviews: session }, () =>
-      runEffectTest(() =>
+      // The D1 session is request-scoped, so the Effect runs inside it.
+      yield* inD1Request(
+        { primary: session, reviews: session },
         Effect.gen(function* () {
           const card = {
             partnerId: "localts",
@@ -263,32 +228,40 @@ void test("D1 keeps one daily total per partner and placement", async () => {
           const futureTotals = yield* getOutboundClickDailyCounts("9999-01-01");
           assert.deepEqual(futureTotals, []);
         }).pipe(Effect.provideService(Database, requestDatabase)),
-      ),
+      );
+
+      const rows = yield* Effect.promise(() =>
+        binding
+          .prepare("SELECT * FROM outbound_click_count ORDER BY placement")
+          .all(),
+      );
+      // The table holds only aggregate counts, with no visitor data.
+      assert.deepEqual(EffectRecord.keys(defined(rows.results[0])).toSorted(), [
+        "count",
+        "day",
+        "partner_id",
+        "placement",
+      ]);
+    }),
+  { layer: NodeServices.layer },
+);
+
+effectTest("partner IDs name one shop, proxy provider, or sponsor each", () =>
+  Effect.gen(function* () {
+    const { SHOPS } = yield* Effect.promise(
+      () => import("@/lib/accounts-data"),
     );
-
-    const rows = await binding
-      .prepare("SELECT * FROM outbound_click_count ORDER BY placement")
-      .all();
-    // The table holds only aggregate counts, with no visitor data.
-    assert.deepEqual(EffectRecord.keys(defined(rows.results[0])).toSorted(), [
-      "count",
-      "day",
-      "partner_id",
-      "placement",
-    ]);
-  } finally {
-    await runtime.dispose();
-  }
-});
-
-void test("partner IDs name one shop, proxy provider, or sponsor each", async () => {
-  const { SHOPS } = await import("@/lib/accounts-data");
-  const { PROVIDERS } = await import("@/lib/proxies-data");
-  const { SPONSOR_PARTNER_IDS } = await import("@/lib/outbound-links");
-  const ids = [
-    ...SHOPS.map((shop) => shop.slug),
-    ...PROVIDERS.map((provider) => provider.slug),
-    ...SPONSOR_PARTNER_IDS,
-  ];
-  assert.equal(new Set(ids).size, ids.length);
-});
+    const { PROVIDERS } = yield* Effect.promise(
+      () => import("@/lib/proxies-data"),
+    );
+    const { SPONSOR_PARTNER_IDS } = yield* Effect.promise(
+      () => import("@/lib/outbound-links"),
+    );
+    const ids = [
+      ...SHOPS.map((shop) => shop.slug),
+      ...PROVIDERS.map((provider) => provider.slug),
+      ...SPONSOR_PARTNER_IDS,
+    ];
+    assert.equal(new Set(ids).size, ids.length);
+  }),
+);

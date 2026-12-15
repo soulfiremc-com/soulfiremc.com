@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import test from "node:test";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Effect, FileSystem, Path } from "effect";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JsonLd, JsonLdScript } from "@/components/json-ld";
@@ -13,6 +14,8 @@ import {
   truncateDescription,
   withSiteName,
 } from "@/lib/seo";
+import { effectTest } from "./effect-test";
+import { decodeJsonEffect, encodeJsonEffect } from "./support/json";
 
 void test("long meta descriptions end at a word boundary within 160 characters", () => {
   const description =
@@ -120,13 +123,23 @@ void test("blog posts publish article metadata and BlogPosting data", () => {
   );
 });
 
-void test("every provider logo has a copy that OG images can embed", () => {
-  const logos = [...SHOPS, ...proxies].map((provider) => provider.logo);
-  const missing = logos.filter(
-    (logo) => !existsSync(new URL(`../src/assets${logo}`, import.meta.url)),
-  );
-  assert.deepEqual(missing, []);
-});
+effectTest(
+  "every provider logo has a copy that OG images can embed",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const logos = [...SHOPS, ...proxies].map((provider) => provider.logo);
+      const missing = yield* Effect.filter(logos, (logo) =>
+        path.fromFileUrl(new URL(`../src/assets${logo}`, import.meta.url)).pipe(
+          Effect.flatMap(fs.exists),
+          Effect.map((exists) => !exists),
+        ),
+      );
+      assert.deepEqual(missing, []);
+    }),
+  { layer: NodeServices.layer },
+);
 
 const hostileReview = {
   "@context": "https://schema.org",
@@ -134,20 +147,26 @@ const hostileReview = {
   reviewBody: "</script><script>alert(1)</script><!--",
 } as const;
 
-void test("JSON-LD text cannot close its script element", () => {
-  const { children } = jsonLdScript(hostileReview);
-  assert.ok(!children.includes("<"));
-  assert.deepEqual(JSON.parse(children), hostileReview);
+effectTest("JSON-LD text cannot close its script element", () =>
+  Effect.gen(function* () {
+    const { children } = jsonLdScript(hostileReview);
+    assert.ok(!children.includes("<"));
+    const decoded = yield* decodeJsonEffect(children);
+    assert.deepEqual(decoded, hostileReview);
 
-  for (const element of [
-    createElement(JsonLd, { data: hostileReview }),
-    createElement(JsonLdScript, { json: JSON.stringify(hostileReview) }),
-  ]) {
-    const html = renderToStaticMarkup(element);
-    assert.equal(html.match(/<\/script>/gu)?.length, 1);
-    const json = /^<script type="application\/ld\+json">(.*)<\/script>$/u.exec(
-      html,
-    )?.[1];
-    assert.deepEqual(JSON.parse(json ?? ""), hostileReview);
-  }
-});
+    const json = yield* encodeJsonEffect(hostileReview);
+    for (const element of [
+      createElement(JsonLd, { data: hostileReview }),
+      createElement(JsonLdScript, { json }),
+    ]) {
+      const html = renderToStaticMarkup(element);
+      assert.equal(html.match(/<\/script>/gu)?.length, 1);
+      const text =
+        /^<script type="application\/ld\+json">(.*)<\/script>$/u.exec(
+          html,
+        )?.[1];
+      const rendered = yield* decodeJsonEffect(text ?? "");
+      assert.deepEqual(rendered, hostileReview);
+    }
+  }),
+);

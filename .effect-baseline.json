@@ -1,24 +1,7 @@
 {
-  "tests/d1-database.test.ts#async-function": 8,
-  "tests/d1-database.test.ts#crypto-random-uuid": 6,
-  "tests/d1-database.test.ts#global-date": 3,
-  "tests/d1-database.test.ts#node-builtin-import": 1,
-  "tests/docs-redirects.test.ts#node-builtin-import": 1,
   "tests/effect-test.ts#runtime-execution": 1,
-  "tests/i18n.test.ts#global-json": 1,
-  "tests/i18n.test.ts#node-builtin-import": 2,
-  "tests/outbound-links.test.ts#async-function": 2,
-  "tests/outbound-links.test.ts#node-builtin-import": 1,
-  "tests/provider-i18n.test.ts#node-builtin-import": 1,
   "tests/provider-worker.test.ts#async-function": 3,
   "tests/provider-worker.test.ts#global-json": 3,
   "tests/provider-worker.test.ts#node-builtin-import": 2,
-  "tests/script-recipes.test.ts#global-json": 1,
-  "tests/script-recipes.test.ts#node-builtin-import": 1,
-  "tests/seo.test.ts#global-json": 3,
-  "tests/seo.test.ts#node-builtin-import": 1,
-  "tests/static-images.test.ts#node-builtin-import": 2,
-  "tests/support/env.ts#runtime-execution": 1,
-  "tests/ui-lint-ratchet.test.ts#global-json": 1,
-  "tests/ui-lint-ratchet.test.ts#node-builtin-import": 2
+  "tests/support/env.ts#runtime-execution": 1
 }
