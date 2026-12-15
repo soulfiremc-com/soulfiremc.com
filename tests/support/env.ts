@@ -5,6 +5,7 @@ import { Config, ConfigProvider, Effect, Option } from "effect";
  * Returns `undefined` when the variable is missing or empty.
  */
 export const optionalEnv = (name: string): string | undefined =>
+  // oxlint-disable-next-line eslint/no-restricted-properties -- Bun registers or skips each test synchronously while it loads the file, so the setting must be known before any Effect runs.
   Effect.runSync(
     Effect.gen(function* () {
       const value = yield* Config.option(Config.String(name));

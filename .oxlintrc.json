@@ -712,18 +712,13 @@
       }
     },
     {
-      // .oxlint-effect.json leaves configs, generated code and plain JavaScript out of the Effect
-      // migration. Tests are checked there against .effect-baseline.json while their backlog is
-      // cleared. Remove the test patterns here once that baseline is empty.
+      // Match the Effect lint coverage in .oxlint-effect.json. Configs, generated and plain
+      // JavaScript files may use async functions, the console and Effect.run*.
       "files": [
         "**/*.d.ts",
         "**/*.gen.ts",
         "**/generated/**",
         "**/vendor/**",
-        "**/*.test.*",
-        "**/*.spec.*",
-        "**/__tests__/**",
-        "**/tests/**",
         "**/dist/**",
         "**/build/**",
         "**/node_modules/**",
@@ -737,7 +732,6 @@
         "**/coverage/**",
         "**/target/**",
         "**/components/ui/**",
-        "**/fixtures/**",
         "**/*.min.js",
         "**/public/**",
         "**/.agents/**",

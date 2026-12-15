@@ -58,6 +58,7 @@ function toError(cause: Cause.Cause<unknown>): Error {
  * test hook or a fake that must return one. A failure rejects with its error.
  */
 export function runTestPromise<A, E>(effect: Effect.Effect<A, E>): Promise<A> {
+  // oxlint-disable-next-line eslint/no-restricted-properties -- Bun's test runner and Promise-based fakes take Promises. Every Effect in the tests reaches them here.
   return Effect.runPromise(effect);
 }
 
