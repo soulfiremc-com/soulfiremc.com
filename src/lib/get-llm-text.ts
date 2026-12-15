@@ -28,11 +28,7 @@ const documentationSource: ContextShape = {
             cause: new Error("Not an OpenAPI page"),
           }),
         )
-      : Effect.try({
-          try: () => getOpenApiPageText(page),
-          catch: (cause) =>
-            DocumentationError.make({ operation: "openapi", cause }),
-        }),
+      : getOpenApiPageText(page),
 };
 type ContextShape = Context.Service.Shape<typeof DocumentationSource>;
 

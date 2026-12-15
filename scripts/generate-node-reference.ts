@@ -10,12 +10,12 @@ import { checkOnly, docsOutput } from "./lib/docs-output";
 import {
   builderCalls,
   javaString,
+  metadataItem,
   parsePort,
   type NodePort,
 } from "./lib/java-metadata";
 import { runMain } from "./lib/run-main";
 import { encodeJson, encodePrettyJson, scriptError } from "./lib/script-error";
-import { itemAt } from "../src/lib/item-at";
 
 type Node = {
   type: string;
@@ -46,8 +46,10 @@ const readNodeSources = Effect.fn("readNodeSources")(function* (
   const registry = yield* fs.readFileString(
     path.join(nodesDir, "NodeRegistry.java"),
   );
-  const registered = [...registry.matchAll(/register\((\w+)\.METADATA,/gu)].map(
-    (match) => itemAt(match, 1),
+  const registered = yield* Effect.forEach(
+    registry.matchAll(/register\((\w+)\.METADATA,/gu),
+    (match) => Effect.fromResult(metadataItem(match, 1)),
+    { concurrency: 1 },
   );
   if (registered.length === 0 || new Set(registered).size !== registered.length)
     return yield* scriptError("Invalid node registry");
@@ -98,15 +100,16 @@ const parseNodeMetadata = Effect.fn("parseNodeMetadata")(function* ({
       return yield* scriptError("Invalid StandardPorts constant");
     constants[name] = yield* Effect.fromResult(javaString(match[2]));
   }
-  const categories = [
-    ...categoryRegistry.matchAll(
-      /(\w+) = register\(\s*NodeCategory.of\("([^"]+)", "([^"]+)"/gu,
-    ),
-  ].map((match) => ({
-    constant: itemAt(match, 1),
-    id: itemAt(match, 2),
-    name: itemAt(match, 3),
-  }));
+  const categories = [];
+  for (const match of categoryRegistry.matchAll(
+    /(\w+) = register\(\s*NodeCategory.of\("([^"]+)", "([^"]+)"/gu,
+  )) {
+    categories.push({
+      constant: yield* Effect.fromResult(metadataItem(match, 1)),
+      id: yield* Effect.fromResult(metadataItem(match, 2)),
+      name: yield* Effect.fromResult(metadataItem(match, 3)),
+    });
+  }
   const nodes: Node[] = [];
   for (const { className, file, source } of sources) {
     const metadata =
@@ -126,7 +129,8 @@ const parseNodeMetadata = Effect.fn("parseNodeMetadata")(function* ({
       outputs: [],
       source: `${sdkRepository}/blob/${sdkRevision}/${file}`,
     };
-    const calls = yield* Effect.fromResult(builderCalls(itemAt(metadata, 1)));
+    const declaration = yield* Effect.fromResult(metadataItem(metadata, 1));
+    const calls = yield* Effect.fromResult(builderCalls(declaration));
     for (const call of calls) {
       switch (call.name) {
         case "type": {

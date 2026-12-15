@@ -3,6 +3,11 @@ import { Result, Schema } from "effect";
 import { scriptError, type ScriptError } from "./script-error";
 import { itemAt } from "../../src/lib/item-at";
 
+export const metadataItem = (items: ArrayLike<string>, index: number) =>
+  itemAt(items, index).pipe(
+    Result.mapError((error) => scriptError(error.message)),
+  );
+
 const decodeJavaString = Schema.decodeUnknownResult(
   Schema.fromJsonString(Schema.String),
 );
@@ -62,8 +67,8 @@ export function parseCall(
         scriptError(`Unsupported metadata call: ${source}`),
       );
     return {
-      name: itemAt(match, 1),
-      args: yield* splitArguments(itemAt(match, 2)),
+      name: yield* metadataItem(match, 1),
+      args: yield* splitArguments(yield* metadataItem(match, 2)),
     };
   });
 }
@@ -99,7 +104,7 @@ export function builderCalls(
           scriptError("Incomplete metadata builder call"),
         );
       calls.push({
-        name: itemAt(start, 1),
+        name: yield* metadataItem(start, 1),
         args: yield* splitArguments(rest.slice(start[0].length, end - 1)),
       });
       rest = rest.slice(end).trim();
@@ -229,7 +234,7 @@ export function parsePort(
         scriptError(`Unsupported port definition: ${source}`),
       );
     }
-    const portId = itemAt(args, 0);
+    const portId = yield* metadataItem(args, 0);
     const id = portId.startsWith("StandardPorts.exec(")
       ? `exec_${yield* javaString((yield* parseCall(portId)).args[0])}`
       : portId.startsWith("StandardPorts.")

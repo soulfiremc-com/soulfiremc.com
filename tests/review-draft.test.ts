@@ -49,26 +49,21 @@ await test("review drafts reject invalid stored values", () => {
   }
 });
 
-await test("review drafts survive blocked storage without throwing", () => {
-  const blocked = {
-    getItem: () => {
-      // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
-      throw new Error("blocked");
-    },
-    setItem: () => {
-      // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
-      throw new Error("blocked");
-    },
-    removeItem: () => {
-      // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
-      throw new Error("blocked");
-    },
-  };
-  assert.doesNotThrow(() => {
-    saveReviewDraft("proxy", "x", { rating: 5, body: "" }, blocked);
+for (const method of ["getItem", "setItem", "removeItem"] as const) {
+  await test(`review drafts survive a blocked storage.${method}`, () => {
+    const storage = memoryStorage();
+    let attempts = 0;
+    storage[method] = () => {
+      attempts++;
+      // oxlint-disable-next-line effect-native/no-throw -- Web Storage reports permission failures synchronously.
+      throw new DOMException("blocked", "SecurityError");
+    };
+    saveReviewDraft("proxy", "x", { rating: 5, body: "test" }, storage);
+    assert.equal(takeReviewDraft("proxy", "x", storage), null);
+    assert.equal(attempts, 1);
+    assert.equal(storage.values.size, method === "setItem" ? 0 : 1);
   });
-  assert.equal(takeReviewDraft("proxy", "x", blocked), null);
-});
+}
 
 await test("review summary status separates loading and failures from no ratings", () => {
   assert.equal(

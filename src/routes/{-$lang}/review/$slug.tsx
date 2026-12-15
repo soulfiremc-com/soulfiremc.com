@@ -1,3 +1,5 @@
+import { runWebsiteEffect } from "@/lib/effect-runtime";
+import { Effect } from "effect";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowRight, CircleCheck, RotateCw, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -32,12 +34,12 @@ import { getPageMeta } from "@/lib/seo";
 // The page a shop sends its customers to. Reviews from here carry the
 // Invited label.
 export const Route = createFileRoute("/{-$lang}/review/$slug")({
-  loader: ({ params }) => {
-    const target = getReviewTarget(params.slug);
-    // oxlint-disable-next-line effect-native/no-throw -- TanStack consumes this synchronous route signal. Returning it fails Start serialization.
-    if (!target) throw notFound();
-    return target;
-  },
+  loader: ({ params }) =>
+    runWebsiteEffect(
+      Effect.fromNullishOr(getReviewTarget(params.slug)).pipe(
+        Effect.mapError(() => notFound()),
+      ),
+    ),
   head: ({ loaderData, params }) => {
     if (!loaderData) return { meta: [] };
     const locale = isLocale(params.lang) ? params.lang : "en";

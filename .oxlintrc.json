@@ -54,6 +54,9 @@
     "src/routeTree.gen.ts"
   ],
   "rules": {
+    "effect-native/require-disable-reason": "error",
+    "effect-native/no-fallible-promise": "error",
+    "unicorn/no-useless-switch-case": "error",
     "effect-native/no-throw": "error",
     "effect-native/no-try": "error",
     "effect-native/no-promise-chain": "error",

@@ -1,4 +1,5 @@
-import { prefetchQuery } from "@/lib/effect-runtime";
+import { Effect } from "effect";
+import { prefetchQuery, runWebsiteEffect } from "@/lib/effect-runtime";
 import { translate, resolveMessage, type MessageKey } from "@/lib/messages";
 import { isLocale, localizePath, type Locale } from "@/lib/i18n";
 import {
@@ -150,19 +151,10 @@ type AccountDetailPageData = {
   shop: Shop;
 };
 
-function getAccountDetailPageData({
-  slug,
-  locale,
-}: {
-  slug: string;
-  locale: Locale;
-}): AccountDetailPageData {
-  const shop = getShopBySlug(slug);
-  if (!shop) {
-    // oxlint-disable-next-line effect-native/no-throw -- TanStack consumes this synchronous route signal. Returning it fails Start serialization.
-    throw notFound();
-  }
-
+function getAccountDetailPageData(
+  shop: Shop,
+  locale: Locale,
+): AccountDetailPageData {
   // Show listings in the same category order as the shop list.
   const providers = PROVIDERS.filter(
     (provider) => provider.slug === shop.slug,
@@ -370,32 +362,38 @@ function SocialLinks({
 }
 
 export const Route = createFileRoute("/{-$lang}/get-accounts/$slug")({
-  loader: ({ context, params }) => {
-    const data = getAccountDetailPageData({
-      slug: params.slug,
-      locale: isLocale(params.lang) ? params.lang : "en",
-    });
-    void prefetchQuery(() =>
-      context.queryClient.query(
-        accountLiveShopDataQueryOptions(data.shop.slug),
-      ),
-    );
-    void prefetchQuery(() =>
-      context.queryClient.query(
-        accountDiscordInviteQueryOptions(data.shop.slug),
-      ),
-    );
-    void prefetchQuery(() =>
-      context.queryClient.query(
-        reviewsQueryOptions({
-          itemType: "account",
-          slugs: [data.shop.slug],
-          includeWrittenReviews: true,
-        }),
-      ),
-    );
-    return data;
-  },
+  loader: ({ context, params }) =>
+    runWebsiteEffect(
+      Effect.gen(function* () {
+        const shop = yield* Effect.fromNullishOr(
+          getShopBySlug(params.slug),
+        ).pipe(Effect.mapError(() => notFound()));
+        const data = getAccountDetailPageData(
+          shop,
+          isLocale(params.lang) ? params.lang : "en",
+        );
+        void prefetchQuery(() =>
+          context.queryClient.query(
+            accountLiveShopDataQueryOptions(data.shop.slug),
+          ),
+        );
+        void prefetchQuery(() =>
+          context.queryClient.query(
+            accountDiscordInviteQueryOptions(data.shop.slug),
+          ),
+        );
+        void prefetchQuery(() =>
+          context.queryClient.query(
+            reviewsQueryOptions({
+              itemType: "account",
+              slugs: [data.shop.slug],
+              includeWrittenReviews: true,
+            }),
+          ),
+        );
+        return data;
+      }),
+    ),
   head: ({ loaderData, params }) => {
     const locale = isLocale(params.lang) ? params.lang : "en";
     const t = (message: MessageKey, values?: Record<string, string | number>) =>

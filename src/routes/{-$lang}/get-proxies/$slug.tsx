@@ -1,4 +1,5 @@
-import { prefetchQuery } from "@/lib/effect-runtime";
+import { Effect } from "effect";
+import { prefetchQuery, runWebsiteEffect } from "@/lib/effect-runtime";
 import { isLocale, localizePath, type Locale } from "@/lib/i18n";
 import { translate, type MessageKey } from "@/lib/messages";
 import { localizeProviderData } from "@/lib/provider-i18n";
@@ -227,19 +228,10 @@ function ProxyProviderPageContent({
   );
 }
 
-function getProxyDetailPageData({
-  slug,
-  locale,
-}: {
-  slug: string;
-  locale: Locale;
-}): ProxyDetailPageData {
-  const provider = getProviderBySlug(slug);
-  if (!provider) {
-    // oxlint-disable-next-line effect-native/no-throw -- TanStack consumes this synchronous route signal. Returning it fails Start serialization.
-    throw notFound();
-  }
-
+function getProxyDetailPageData(
+  provider: Provider,
+  locale: Locale,
+): ProxyDetailPageData {
   const productJsonLd: WithContext<Product> = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -315,22 +307,28 @@ function getProxyDetailPageData({
 }
 
 export const Route = createFileRoute("/{-$lang}/get-proxies/$slug")({
-  loader: ({ context, params }) => {
-    const data = getProxyDetailPageData({
-      slug: params.slug,
-      locale: isLocale(params.lang) ? params.lang : "en",
-    });
-    void prefetchQuery(() =>
-      context.queryClient.query(
-        reviewsQueryOptions({
-          itemType: "proxy",
-          slugs: [data.provider.slug],
-          includeWrittenReviews: true,
-        }),
-      ),
-    );
-    return data;
-  },
+  loader: ({ context, params }) =>
+    runWebsiteEffect(
+      Effect.gen(function* () {
+        const provider = yield* Effect.fromNullishOr(
+          getProviderBySlug(params.slug),
+        ).pipe(Effect.mapError(() => notFound()));
+        const data = getProxyDetailPageData(
+          provider,
+          isLocale(params.lang) ? params.lang : "en",
+        );
+        void prefetchQuery(() =>
+          context.queryClient.query(
+            reviewsQueryOptions({
+              itemType: "proxy",
+              slugs: [data.provider.slug],
+              includeWrittenReviews: true,
+            }),
+          ),
+        );
+        return data;
+      }),
+    ),
   head: ({ loaderData, params }) => {
     const locale = isLocale(params.lang) ? params.lang : "en";
     const t = (message: MessageKey, values?: Record<string, string | number>) =>

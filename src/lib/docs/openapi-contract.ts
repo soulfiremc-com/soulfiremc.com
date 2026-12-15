@@ -1,41 +1,56 @@
-import { Record as EffectRecord } from "effect";
+import { Record as EffectRecord, Result, Schema } from "effect";
+
+// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
+class MissingOpenApiSchema extends Schema.TaggedError<
+  MissingOpenApiSchema,
+  { readonly brand: unique symbol }
+>()("MissingOpenApiSchema", { schemaName: Schema.String }) {
+  override get message() {
+    return `Missing OpenAPI schema: ${this.schemaName}`;
+  }
+}
+
+const prefix = "#/components/schemas/";
+const decodePointer = Schema.decodeResult(Schema.StringFromUriComponent);
+
 /** Keep local schema references readable without expanding recursive schemas forever. */
 export function referencedSchemas(
   contract: unknown,
   schemas: Record<string, unknown>,
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  const visited = new Set<object>();
-  function visit(value: unknown) {
-    if (typeof value !== "object" || value === null || visited.has(value))
-      return;
-    visited.add(value);
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        visit(item);
+) {
+  return Result.gen(function* () {
+    const result: Record<string, unknown> = {};
+    const visited = new Set<object>();
+    const pending: unknown[] = [contract];
+    while (pending.length > 0) {
+      const value = pending.pop();
+      if (typeof value !== "object" || value === null || visited.has(value))
+        continue;
+      visited.add(value);
+      if (Array.isArray(value)) {
+        for (const item of value.toReversed()) pending.push(item);
+        continue;
       }
-      return;
-    }
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the visitor only walks JSON objects from the OpenAPI document
-    const object = value as Record<string, unknown>;
-    const reference = object["$ref"];
-    if (
-      typeof reference === "string" &&
-      reference.startsWith("#/components/schemas/")
-    ) {
-      const name = decodeURIComponent(reference.slice(21))
-        .replaceAll("~1", "/")
-        .replaceAll("~0", "~");
-      if (!EffectRecord.has(result, name)) {
-        if (!EffectRecord.has(schemas, name))
-          // oxlint-disable-next-line effect-native/no-throw -- An incomplete OpenAPI document cannot be serialized as a valid contract.
-          throw new Error(`Missing OpenAPI schema: ${name}`);
-        result[name] = schemas[name];
-        visit(schemas[name]);
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the visitor only walks JSON objects from the OpenAPI document
+      const object = value as Record<string, unknown>;
+      // Visit referenced schemas before siblings and preserve their order in the JSON.
+      for (const item of EffectRecord.values(object).toReversed())
+        pending.push(item);
+      const reference = object["$ref"];
+      if (typeof reference === "string" && reference.startsWith(prefix)) {
+        const name = (yield* decodePointer(reference.slice(prefix.length)))
+          .replaceAll("~1", "/")
+          .replaceAll("~0", "~");
+        if (!EffectRecord.has(result, name)) {
+          if (!EffectRecord.has(schemas, name))
+            return yield* Result.fail(
+              MissingOpenApiSchema.make({ schemaName: name }),
+            );
+          result[name] = schemas[name];
+          pending.push(schemas[name]);
+        }
       }
     }
-    for (const item of EffectRecord.values(object)) visit(item);
-  }
-  visit(contract);
-  return result;
+    return result;
+  });
 }

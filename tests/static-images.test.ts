@@ -253,3 +253,10 @@ void test("render static placeholders and responsive URLs while preserving remot
   }
   assert.ok(image.width > 0);
 });
+
+test("an empty variant list keeps the original image", () => {
+  const image = { width: 100, height: 100, variants: [] };
+  const transform = createStaticImageTransformer({ "/raw.png": image });
+  assert.deepEqual(getStaticImageWidths(image, [32]), []);
+  assert.equal(transform("/raw.png", { width: 32 }), "/raw.png");
+});

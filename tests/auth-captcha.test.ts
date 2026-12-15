@@ -5,7 +5,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { betterAuth } from "better-auth/minimal";
 import { captcha, emailOTP, username } from "better-auth/plugins";
 import { CAPTCHA_ENDPOINTS } from "@/lib/auth/captcha-endpoints";
-import { effectTest } from "./effect-test";
+import { readTestBody, effectTest } from "./effect-test";
 import { encodeJsonEffect } from "./support/json";
 
 function createAuth() {
@@ -85,7 +85,7 @@ effectTest(
       for (const [path, body] of requests) {
         const response = yield* post(auth, path, body);
         assert.equal(response.status, 400, path);
-        const error = yield* Effect.promise(() =>
+        const error = yield* readTestBody(() =>
           response.json<{ code?: string }>(),
         );
         assert.equal(error.code, "MISSING_RESPONSE", path);

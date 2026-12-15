@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Effect, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { effectTest } from "./effect-test";
+import { readTestBody, effectTest } from "./effect-test";
 import { defined } from "./support/defined";
 import { requestSite } from "./support/http";
 import { decodeJsonRecordEffect } from "./support/json";
@@ -40,7 +40,7 @@ const request = (path: string, init?: { redirect?: RequestRedirect }) =>
             const path = localizePath(`/get-${kind}${suffix}`, locale);
             const response = yield* request(path);
             assert.equal(response.status, 200, path);
-            const html = yield* Effect.promise(() => response.text());
+            const html = yield* readTestBody(() => response.text());
             assert.equal(
               attribute(/<html\b[^>]*>/u.exec(html)?.[0] ?? "", "lang"),
               locale,

@@ -5,6 +5,7 @@ import { openapiSource } from "fumadocs-openapi/server";
 import {
   formatOpenApiTagName,
   getOpenApiStructuredData,
+  getOpenApiPageText,
   openapi,
 } from "../src/lib/docs/openapi";
 import { effectTest } from "./effect-test";
@@ -33,11 +34,18 @@ effectTest(
       );
       assert.ok(page?.type === "page");
 
-      const structuredData = getOpenApiStructuredData({
+      const apiPage = {
         data: { ...page.data, title: page.data.title ?? "" },
         slugs: ["openapi", "bot-live-service", "acquire-bot-control"],
         url: "/docs/openapi/bot-live-service/acquire-bot-control",
-      });
+      };
+      const structuredData = getOpenApiStructuredData(apiPage);
+      const text = yield* getOpenApiPageText(apiPage);
+      assert.match(
+        text,
+        /### Request, response, and authentication contracts\n\n```json\n/u,
+      );
+      assert.ok(text.includes('"schemas":'));
 
       // The rendered API page has no element with a section ID, so a heading
       // ID here would add a fragment that scrolls nowhere.

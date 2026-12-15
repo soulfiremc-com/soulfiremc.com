@@ -5,7 +5,7 @@ import { splitLocalePath } from "../src/lib/i18n";
 import assert from "node:assert/strict";
 import { oramaStaticClient } from "fumadocs-core/search/client/orama-static";
 import { fromJSON, type SerovalJSON } from "seroval";
-import { effectTest } from "./effect-test";
+import { readTestBody, effectTest } from "./effect-test";
 import { requestSite } from "./support/http";
 import { encodeJsonEffect } from "./support/json";
 import { optionalEnv } from "./support/env";
@@ -56,7 +56,7 @@ const metadata = Effect.fn("metadata")(function* (path: string) {
     response.headers.has("etag"),
     `Metadata is not a static asset: ${path}`,
   );
-  const body = yield* Effect.promise(() => response.json<SerovalJSON>());
+  const body = yield* readTestBody(() => response.json<SerovalJSON>());
   const data = fromJSON<Metadata>(body);
   assert.equal(data.result.url, path);
   assert.ok(data.result.title);

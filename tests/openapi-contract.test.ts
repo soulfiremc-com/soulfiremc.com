@@ -1,4 +1,4 @@
-import { Record as EffectRecord } from "effect";
+import { Record as EffectRecord, Result } from "effect";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { referencedSchemas } from "../src/lib/docs/openapi-contract";
@@ -15,7 +15,9 @@ test("API text includes transitive recursive schemas exactly once", () => {
     Unused: { type: "boolean" },
   };
   const contract = { requestBody: { $ref: "#/components/schemas/Tree" } };
-  const result = referencedSchemas(contract, schemas);
+  const collected = referencedSchemas(contract, schemas);
+  assert.ok(Result.isSuccess(collected));
+  const result = collected.success;
   assert.deepEqual(EffectRecord.keys(result).toSorted(), ["Tree", "Value"]);
   assert.equal(result["Tree"], schemas.Tree);
   assert.equal(result["Value"], schemas.Value);
@@ -28,13 +30,19 @@ test("API schema references decode JSON pointers and reject missing local contra
       { $ref: "#/components/schemas/path~1part~0name" },
       { "path/part~name": schema },
     ),
-    { "path/part~name": schema },
+    Result.succeed({ "path/part~name": schema }),
   );
-  assert.throws(() =>
-    referencedSchemas({ $ref: "#/components/schemas/missing" }, {}),
+  const missing = referencedSchemas(
+    { $ref: "#/components/schemas/missing" },
+    {},
   );
+  assert.ok(Result.isFailure(missing));
+  assert.equal(missing.failure.message, "Missing OpenAPI schema: missing");
+  const malformed = referencedSchemas({ $ref: "#/components/schemas/%XX" }, {});
+  assert.ok(Result.isFailure(malformed));
+  assert.equal(malformed.failure._tag, "SchemaError");
   assert.deepEqual(
     referencedSchemas({ $ref: "https://example.com/schema" }, {}),
-    {},
+    Result.succeed({}),
   );
 });

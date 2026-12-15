@@ -11,7 +11,7 @@ import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { locales, localizePath } from "@/lib/i18n";
 import { translate } from "@/lib/messages";
 import en from "@/lib/messages/en.json";
-import { effectTest } from "./effect-test";
+import { readTestBody, effectTest } from "./effect-test";
 import { defined } from "./support/defined";
 import { optionalEnv } from "./support/env";
 import { decodeJsonEffect } from "./support/json";
@@ -46,7 +46,7 @@ function strings(value: unknown): string[] {
 const dispatch = (mf: Miniflare, path: string) =>
   Effect.promise(() => mf.dispatchFetch(`https://soulfiremc.com${path}`)).pipe(
     Effect.flatMap((response) =>
-      Effect.promise(() => response.text()).pipe(
+      readTestBody(() => response.text()).pipe(
         Effect.map((html) => ({ status: response.status, html })),
       ),
     ),

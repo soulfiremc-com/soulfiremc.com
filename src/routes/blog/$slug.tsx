@@ -1,3 +1,4 @@
+import { serverEffect } from "@/lib/server-effect";
 import { Effect, Schema } from "effect";
 import { discordEmbedScript } from "@/lib/discord-embed";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
@@ -27,15 +28,13 @@ const blogPostLoader = createServerFn({ method: "GET" })
       Schema.Struct({ slug: Schema.String.check(Schema.isMinLength(1)) }),
     ),
   )
-  .handler(({ data }) => {
-    const post = getBlogPostData(data.slug);
-    if (!post) {
-      // oxlint-disable-next-line effect-native/no-throw -- TanStack consumes this synchronous route signal. Returning it fails Start serialization.
-      throw notFound();
-    }
-
-    return post;
-  });
+  .handler(
+    serverEffect(({ slug }: { slug: string }) =>
+      Effect.fromNullishOr(getBlogPostData(slug)).pipe(
+        Effect.mapError(() => notFound()),
+      ),
+    ),
+  );
 
 type RelatedPost = {
   date?: string | undefined;

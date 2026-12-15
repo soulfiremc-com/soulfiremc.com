@@ -1,4 +1,5 @@
-import { Record as EffectRecord, Result, Schema } from "effect";
+import { Record as EffectRecord, Effect, Schema } from "effect";
+import { DocumentationError } from "@/lib/content-workflows";
 import { referencedSchemas } from "./openapi-contract";
 import { createOpenAPI } from "fumadocs-openapi/server";
 import type { OpenAPIPageProps_Spec } from "fumadocs-openapi/ui";
@@ -40,6 +41,7 @@ type OpenApiOperation = {
 
 type OpenApiSection = {
   content: string;
+  operation?: OpenApiOperation;
   heading: string;
 };
 
@@ -89,8 +91,16 @@ export function isOpenApiPage(page: {
   return page.data.type === "openapi";
 }
 
-export function getOpenApiPageText(page: OpenApiPageLike) {
-  const sections = getOpenApiSections(page, true);
+const openApiFailure = (cause: unknown) =>
+  DocumentationError.make({ operation: "openapi", cause });
+
+export const getOpenApiPageText = Effect.fn("OpenApi.pageText")(function* (
+  page: OpenApiPageLike,
+) {
+  const { sections, document } = yield* Effect.try({
+    try: () => getOpenApiSections(page),
+    catch: openApiFailure,
+  });
   const lines = [`# ${page.data.title}`, `URL: ${page.url}`];
 
   if (page.data.description) {
@@ -99,17 +109,30 @@ export function getOpenApiPageText(page: OpenApiPageLike) {
 
   for (const section of sections) {
     lines.push("", `## ${section.heading}`, "", section.content);
+    if (section.operation) {
+      const json = yield* encodeContract(section.operation, document).pipe(
+        Effect.mapError(openApiFailure),
+      );
+      lines.push(
+        "",
+        "### Request, response, and authentication contracts",
+        "",
+        "```json",
+        json,
+        "```",
+      );
+    }
   }
 
   return lines.join("\n");
-}
+});
 
 /**
  * The API page renders no element with a section ID, so search results link
  * to the page itself. The section heading stays searchable in the content.
  */
 export function getOpenApiStructuredData(page: OpenApiPageLike) {
-  const sections = getOpenApiSections(page);
+  const { sections } = getOpenApiSections(page);
 
   return {
     contents: sections.map((section) => ({
@@ -120,10 +143,7 @@ export function getOpenApiStructuredData(page: OpenApiPageLike) {
   };
 }
 
-function getOpenApiSections(
-  page: OpenApiPageLike,
-  includeContracts = false,
-): OpenApiSection[] {
+function getOpenApiSections(page: OpenApiPageLike) {
   const props = page.data.getOpenAPIPageProps();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fumadocs-openapi types the bundled document loosely; the API spec has this shape
   const document = props.payload.bundled as OpenApiContentDocument;
@@ -135,9 +155,8 @@ function getOpenApiSections(
     const operation = pathItem?.[item.method] as OpenApiOperation | undefined;
 
     sections.push({
-      content: includeContracts
-        ? formatContractContent(operation ?? {}, document)
-        : formatSectionContent(operation ?? {}),
+      operation: operation ?? {},
+      content: formatSectionContent(operation ?? {}),
       heading: `${item.method.toUpperCase()} ${item.path}`,
     });
   }
@@ -148,32 +167,27 @@ function getOpenApiSections(
     const operation = pathItem?.[item.method] as OpenApiOperation | undefined;
 
     sections.push({
-      content: includeContracts
-        ? formatContractContent(operation ?? {}, document)
-        : formatSectionContent(operation ?? {}),
+      operation: operation ?? {},
+      content: formatSectionContent(operation ?? {}),
       heading: `Webhook ${item.method.toUpperCase()} /${item.name}`,
     });
   }
 
-  if (sections.length > 0) {
-    return sections;
-  }
-
-  return [
-    {
+  if (sections.length === 0)
+    sections.push({
       content: page.data.description
         ? cleanText(page.data.description)
         : "Generated SoulFire API reference page.",
       heading: page.data.title,
-    },
-  ];
+    });
+  return { sections, document };
 }
 
-const encodeContractJson = Schema.encodeResult(
+const encodeContractJson = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Unknown, { space: 2 }),
 );
 
-function formatContractContent(
+const encodeContract = Effect.fn("OpenApi.encodeContract")(function* (
   operation: OpenApiOperation,
   document: OpenApiContentDocument,
 ) {
@@ -183,21 +197,17 @@ function formatContractContent(
     requestBody: operation.requestBody,
     responses: operation.responses,
   };
-  const schemas = referencedSchemas(
-    contract,
-    document.components?.schemas ?? {},
+  const schemas = yield* Effect.fromResult(
+    referencedSchemas(contract, document.components?.schemas ?? {}),
   );
-  const json = Result.getOrThrow(
-    encodeContractJson({
-      ...contract,
-      components: {
-        securitySchemes: document.components?.securitySchemes,
-        schemas,
-      },
-    }),
-  );
-  return `${formatSectionContent(operation)}\n\n### Request, response, and authentication contracts\n\n\`\`\`json\n${json}\n\`\`\``;
-}
+  return yield* encodeContractJson({
+    ...contract,
+    components: {
+      securitySchemes: document.components?.securitySchemes,
+      schemas,
+    },
+  });
+});
 
 function cleanText(value: string) {
   return value.replaceAll(/\s+/gu, " ").trim();

@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import plugin from "./effect-native.mjs";
@@ -40,4 +44,37 @@ test("the chain rule reports returned and computed Promise calls and leaves Effe
     },
   });
   assert.equal(reports, 3);
+});
+
+test("Oxlint checks reasons and direct body reads but accepts typed reads", () => {
+  const dir = mkdtempSync(join(tmpdir(), "effect-native-"));
+  const file = join(dir, "probe.ts");
+  writeFileSync(
+    file,
+    [
+      "// oxlint-disable-next-line effect-native/no-throw",
+      "function bad() { throw new Error('x') }",
+      "// oxlint-disable-next-line effect-native/no-throw -- Render boundary.",
+      "function render() { throw new Error('x') }",
+      "Effect.promise(() => response.json());",
+      "Effect.promise(() => file.arrayBuffer());",
+      "Effect.tryPromise(() => response.json());",
+      "Effect.promise(() => ready());",
+    ].join("\n"),
+  );
+  const result = spawnSync(
+    "node_modules/.bin/oxlint",
+    ["-f", "unix", "-c", ".oxlint-effect.json", file],
+    { encoding: "utf8" },
+  );
+  rmSync(dir, { recursive: true });
+  assert.equal(result.status, 1, result.stderr);
+  assert.deepEqual(
+    result.stdout.match(/effect-native\([a-z-]+\)/gu)?.toSorted(),
+    [
+      "effect-native(no-fallible-promise)",
+      "effect-native(no-fallible-promise)",
+      "effect-native(require-disable-reason)",
+    ],
+  );
 });
