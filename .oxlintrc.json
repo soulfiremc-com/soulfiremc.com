@@ -712,40 +712,6 @@
       }
     },
     {
-      "files": ["**/*.test.ts", "**/*.test.tsx"],
-      "rules": {
-        // Each test runs its own Effect program, so providing layers there is an entry point.
-        "effecttsgo/strict-effect-provide": "off"
-      }
-    },
-    {
-      // Tests and their helpers build fixtures and await callbacks directly, outside an Effect program.
-      "files": ["tests/**", "**/*.test.ts", "**/*.test.tsx"],
-      "rules": {
-        "effecttsgo/new-promise": "off",
-        "effecttsgo/schema-sync": "off"
-      }
-    },
-    {
-      // node:test suites set process.env and stub timers.
-      "files": ["tests/**"],
-      "rules": {
-        "effecttsgo/global-timers": "off",
-        "effecttsgo/process-env": "off"
-      }
-    },
-    {
-      // effectTest bodies build fixtures with environment variables, random IDs and
-      // dates, and assertions read Effect results inline.
-      "files": ["tests/**"],
-      "rules": {
-        "effecttsgo/process-env-in-effect": "off",
-        "effecttsgo/crypto-random-uuid-in-effect": "off",
-        "effecttsgo/global-date-in-effect": "off",
-        "effecttsgo/yield-in-call-argument": "off"
-      }
-    },
-    {
       // Match the Effect lint coverage in .oxlint-effect.json. Tests, configs, generated and plain
       // JavaScript files may use async functions, the console and Effect.run*.
       "files": [
