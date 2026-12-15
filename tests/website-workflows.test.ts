@@ -33,9 +33,10 @@ import { UnreviewableItemError } from "../src/lib/review-workflows";
 import {
   Database,
   DatabaseError,
-  database as requestDatabase,
+  makeDatabase,
   query,
 } from "../src/lib/database";
+import { db, reviewDb } from "../src/lib/db";
 
 effectTest(
   "provider aggregation bounds concurrency and preserves each provider's result",
@@ -475,7 +476,10 @@ effectTest(
           Deferred.doneUnsafe(started, Exit.succeed(undefined));
           return Deferred.await(statement).pipe(runPromise);
         }).pipe(
-          Effect.provideService(Database, requestDatabase),
+          Effect.provideService(
+            Database,
+            makeDatabase({ primary: db, reviews: reviewDb }),
+          ),
           Effect.onExit(() =>
             Effect.sync(() => {
               settled = true;
