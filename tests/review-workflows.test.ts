@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { effectTest } from "./effect-test";
 import { defined } from "./support/defined";
 import { assertFails } from "./support/effect";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 import {
   deleteReview,
   getPendingComments,
@@ -113,20 +113,19 @@ effectTest(
         });
       }
       const member = dependencies();
-      assert.deepEqual(yield* member(getPendingComments), {
+      const pendingResult = yield* member(getPendingComments);
+      assert.deepEqual(pendingResult, {
         ok: false,
         error: "unauthorized",
       });
-      assert.deepEqual(
-        yield* member(
-          moderateReview({
-            reviewId: "id",
-            commentStatus: "rejected",
-            body: "x",
-          }),
-        ),
-        { ok: false, error: "unauthorized" },
+      const moderation = yield* member(
+        moderateReview({
+          reviewId: "id",
+          commentStatus: "rejected",
+          body: "x",
+        }),
       );
+      assert.deepEqual(moderation, { ok: false, error: "unauthorized" });
     }),
 );
 
@@ -150,7 +149,8 @@ effectTest(
         }),
       });
       const submitted = { ...input, turnstileToken: "one-use-token" };
-      assert.deepEqual(yield* run(submitReview(submitted)), {
+      const submitResult = yield* run(submitReview(submitted));
+      assert.deepEqual(submitResult, {
         ok: true,
         ratingStatus: "approved",
       });
@@ -232,7 +232,8 @@ effectTest(
             verified++;
           }),
         });
-        assert.deepEqual(yield* run(submitReview({ ...input, body })), {
+        const submitResult = yield* run(submitReview({ ...input, body }));
+        assert.deepEqual(submitResult, {
           ok: true,
           ratingStatus: "approved",
         });
@@ -300,7 +301,8 @@ effectTest(
           TurnstileVerificationError.make({ errorCodes: ["action-mismatch"] }),
         ),
       });
-      assert.deepEqual(yield* rejected(submitReview(input)), {
+      const rejection = yield* rejected(submitReview(input));
+      assert.deepEqual(rejection, {
         ok: false,
         error: "verification",
         errorCodes: ["action-mismatch"],
@@ -373,34 +375,33 @@ effectTest(
         },
       };
       const listOptions: unknown[] = [];
-      assert.deepEqual(yield* dependencies({ store })(getReviews(readInput)), {
+      const memberRead = yield* dependencies({ store })(getReviews(readInput));
+      assert.deepEqual(memberRead, {
         summaries,
         userReviews,
         writtenReviews: page,
       });
-      assert.deepEqual(
-        yield* dependencies({
-          user: null,
-          store: {
-            ...store,
-            userReviews: () => Effect.die("Guest personal read"),
-          },
-        })(getReviews(readInput)),
-        {
-          summaries,
-          userReviews: {},
-          writtenReviews: page,
+      const guestRead = yield* dependencies({
+        user: null,
+        store: {
+          ...store,
+          userReviews: () => Effect.die("Guest personal read"),
         },
-      );
+      })(getReviews(readInput));
+      assert.deepEqual(guestRead, {
+        summaries,
+        userReviews: {},
+        writtenReviews: page,
+      });
       // The viewer's own review stays out of the list.
       assert.deepEqual(listOptions, [
         { page: 2, pageSize: 8, excludeUserId: "user-1" },
         { page: 2, pageSize: 8 },
       ]);
-      assert.deepEqual(
-        yield* dependencies()(getReviews({ ...readInput, slugs: ["  "] })),
-        { summaries: {}, userReviews: {} },
+      const blankRead = yield* dependencies()(
+        getReviews({ ...readInput, slugs: ["  "] }),
       );
+      assert.deepEqual(blankRead, { summaries: {}, userReviews: {} });
     }),
 );
 
@@ -420,7 +421,8 @@ effectTest(
           userReviews: () => Effect.succeed({}),
         },
       });
-      assert.deepEqual(yield* run(getReviews(readInput)), {
+      const pageRead = yield* run(getReviews(readInput));
+      assert.deepEqual(pageRead, {
         summaries: { shop: { averageRating: null, reviewCount: 0 } },
         userReviews: {},
         writtenReviews: {
@@ -471,21 +473,21 @@ effectTest(
             }),
         },
       });
-      assert.deepEqual(yield* run(getPendingComments), {
+      const pendingResult = yield* run(getPendingComments);
+      assert.deepEqual(pendingResult, {
         ok: true,
         comments: [],
       });
-      assert.deepEqual(
-        yield* run(
-          moderateReview({
-            reviewId: "review-id",
-            commentStatus: "rejected",
-            body: "Seen text",
-          }),
-        ),
-        { ok: true },
+      const rejectResult = yield* run(
+        moderateReview({
+          reviewId: "review-id",
+          commentStatus: "rejected",
+          body: "Seen text",
+        }),
       );
-      assert.deepEqual(yield* run(deleteReview(input)), { ok: true });
+      assert.deepEqual(rejectResult, { ok: true });
+      const deleteResult = yield* run(deleteReview(input));
+      assert.deepEqual(deleteResult, { ok: true });
       assert.deepEqual(writes, [
         { id: "review-id", status: "rejected", body: "Seen text" },
         { userId: "admin-1", itemType: "account", itemSlug: "shop" },
@@ -509,7 +511,8 @@ effectTest(
           createdAt: OLD_ACCOUNT,
         }),
       });
-      assert.deepEqual(yield* demoted(getPendingComments), {
+      const demotedResult = yield* demoted(getPendingComments);
+      assert.deepEqual(demotedResult, {
         ok: false,
         error: "unauthorized",
       });
@@ -517,16 +520,14 @@ effectTest(
         user: { id: "admin-1", role: "admin", createdAt: OLD_ACCOUNT },
         store: { moderate: () => Effect.succeed(false) },
       });
-      assert.deepEqual(
-        yield* stale(
-          moderateReview({
-            reviewId: "review-id",
-            commentStatus: "approved",
-            body: "Old text",
-          }),
-        ),
-        { ok: false, error: "stale" },
+      const staleResult = yield* stale(
+        moderateReview({
+          reviewId: "review-id",
+          commentStatus: "approved",
+          body: "Old text",
+        }),
       );
+      assert.deepEqual(staleResult, { ok: false, error: "stale" });
     }),
 );
 
@@ -539,7 +540,8 @@ effectTest("review submissions verify before reading or writing storage", () =>
         }),
       ),
     });
-    assert.deepEqual(yield* run(submitReview(input)), {
+    const submitResult = yield* run(submitReview(input));
+    assert.deepEqual(submitResult, {
       ok: false,
       error: "verification",
       errorCodes: ["timeout-or-duplicate"],
@@ -553,7 +555,8 @@ effectTest(
     Effect.gen(function* () {
       const run = dependencies({ verify: Effect.die(new Error("Verified")) });
       for (const body of ["", "   ", "Too short", ` ${"x".repeat(19)} `]) {
-        assert.deepEqual(yield* run(submitReview({ ...input, body })), {
+        const submitResult = yield* run(submitReview({ ...input, body }));
+        assert.deepEqual(submitResult, {
           ok: false,
           error: "invalid",
         });
@@ -591,14 +594,17 @@ effectTest(
   "ratings from new accounts wait for a moderator and edits keep the hold",
   () =>
     Effect.gen(function* () {
-      const now = Date.now();
+      const now = yield* DateTime.now;
       const written: ReviewWrite[] = [];
       const submitAs = (ageMs: number) =>
         dependencies({
           user: {
             id: "user-1",
             role: "user",
-            createdAt: new Date(now - ageMs),
+            createdAt: now.pipe(
+              DateTime.subtract({ milliseconds: ageMs }),
+              DateTime.toDateUtc,
+            ),
           },
           store: {
             find: () => Effect.succeed<ExistingReview | undefined>(undefined),
@@ -608,12 +614,14 @@ effectTest(
               }),
           },
         })(submitReview(input));
-      assert.deepEqual(yield* submitAs(60 * 60 * 1000), {
+      const heldResult = yield* submitAs(60 * 60 * 1000);
+      assert.deepEqual(heldResult, {
         ok: true,
         ratingStatus: "pending",
       });
       assert.equal(defined(written[0]).ratingStatus, "pending");
-      assert.deepEqual(yield* submitAs(NEW_ACCOUNT_HOLD_MS + 60_000), {
+      const approvedResult = yield* submitAs(NEW_ACCOUNT_HOLD_MS + 60_000);
+      assert.deepEqual(approvedResult, {
         ok: true,
         ratingStatus: "approved",
       });
@@ -638,7 +646,8 @@ effectTest(
             }),
         },
       });
-      assert.deepEqual(yield* edit(submitReview({ ...input, rating: 1 })), {
+      const editResult = yield* edit(submitReview({ ...input, rating: 1 }));
+      assert.deepEqual(editResult, {
         ok: true,
         ratingStatus: "pending",
       });
@@ -649,7 +658,10 @@ effectTest(
 effectTest("only admins remove other users' reviews", () =>
   Effect.gen(function* () {
     const member = dependencies();
-    assert.deepEqual(yield* member(removeReview({ reviewId: "review-id" })), {
+    const memberRemoval = yield* member(
+      removeReview({ reviewId: "review-id" }),
+    );
+    assert.deepEqual(memberRemoval, {
       ok: false,
       error: "unauthorized",
     });
@@ -663,7 +675,8 @@ effectTest("only admins remove other users' reviews", () =>
           }),
       },
     });
-    assert.deepEqual(yield* admin(removeReview({ reviewId: "review-id" })), {
+    const adminRemoval = yield* admin(removeReview({ reviewId: "review-id" }));
+    assert.deepEqual(adminRemoval, {
       ok: true,
     });
     assert.deepEqual(removed, ["review-id"]);

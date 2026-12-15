@@ -50,10 +50,8 @@ const offline = Effect.fail(
   ReviewMutationRequestError.make({ operation: "mutate", cause: "offline" }),
 );
 
-const settle = () =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
+// Lets the atom fibers started by `registry.set` run to completion.
+const settle = () => Effect.runPromise(Effect.yieldNow);
 
 await test("a saved review reports whether its rating is held", async () => {
   const held = save(() => Effect.succeed({ error: null, held: true }));

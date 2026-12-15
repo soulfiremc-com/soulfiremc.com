@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MutationObserver, QueryClient } from "@tanstack/react-query";
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Deferred, Effect, Exit } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { ReviewChallengeError } from "@/lib/review-challenge";
 import {
@@ -15,11 +15,13 @@ import {
 const savedReview = { ok: true, ratingStatus: "approved" } as const;
 
 function deferred<T>() {
-  let settle!: (value: T | PromiseLike<T>) => void;
-  const promise = new Promise<T>((resolve) => {
-    settle = resolve;
-  });
-  return { promise, resolve: settle };
+  const signal = Deferred.makeUnsafe<T>();
+  return {
+    promise: Deferred.await(signal).pipe(Effect.runPromise),
+    resolve: (value: T) => {
+      Deferred.doneUnsafe(signal, Exit.succeed(value));
+    },
+  };
 }
 
 function setup(overrides: Partial<ReviewMutationContext> = {}) {

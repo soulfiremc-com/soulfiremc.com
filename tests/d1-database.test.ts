@@ -9,7 +9,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth/minimal";
 import { jwt, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
-import { Effect, Record as EffectRecord } from "effect";
+import { DateTime, Effect, Record as EffectRecord } from "effect";
 import { Miniflare } from "miniflare";
 import { db, dbSchema, reviewDb, runWithD1Database } from "../src/lib/db";
 import { user, verification } from "../src/lib/db/auth-schema";
@@ -135,7 +135,7 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
         () =>
           runEffectTest(() =>
             Effect.gen(function* () {
-              const slug = crypto.randomUUID();
+              const slug = "workflow-review";
               const input = {
                 itemType: "account",
                 itemSlug: slug,
@@ -143,7 +143,8 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
                 body: "Useful service with quick delivery",
                 invited: false,
               } as const;
-              assert.deepEqual(yield* run(submitReview(input)), {
+              const submitted = yield* run(submitReview(input));
+              assert.deepEqual(submitted, {
                 ok: true,
                 ratingStatus: "approved",
               });
@@ -169,26 +170,22 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
               );
               assert.ok(entry);
               assert.equal(entry.invited, false);
-              assert.deepEqual(
-                yield* run(
-                  moderateReview({
-                    reviewId: entry.id,
-                    commentStatus: "approved",
-                    body: "Edited before moderation",
-                  }),
-                ),
-                { ok: false, error: "stale" },
+              const editedModeration = yield* run(
+                moderateReview({
+                  reviewId: entry.id,
+                  commentStatus: "approved",
+                  body: "Edited before moderation",
+                }),
               );
-              assert.deepEqual(
-                yield* run(
-                  moderateReview({
-                    reviewId: entry.id,
-                    commentStatus: "approved",
-                    body: input.body,
-                  }),
-                ),
-                { ok: true },
+              assert.deepEqual(editedModeration, { ok: false, error: "stale" });
+              const moderation = yield* run(
+                moderateReview({
+                  reviewId: entry.id,
+                  commentStatus: "approved",
+                  body: input.body,
+                }),
               );
+              assert.deepEqual(moderation, { ok: true });
               yield* run(submitReview({ ...input, rating: 4, invited: true }));
               // A later edit without the review link keeps the invited label.
               yield* run(submitReview({ ...input, rating: 4 }));
@@ -225,14 +222,10 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
               assert.equal(defined(result.summaries[slug]).averageRating, 4);
               assert.equal(defined(published).invited, true);
               yield* run(deleteReview(input));
-              assert.equal(
-                defined(
-                  (yield* runQuery(getReviewSummaries("account", [slug])))[
-                    slug
-                  ],
-                ).reviewCount,
-                0,
+              const remaining = yield* runQuery(
+                getReviewSummaries("account", [slug]),
               );
+              assert.equal(defined(remaining[slug]).reviewCount, 0);
             }),
           ),
       );
@@ -242,7 +235,7 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
         () =>
           runEffectTest(() =>
             Effect.gen(function* () {
-              const authorId = crypto.randomUUID();
+              const authorId = "new-author";
               yield* Effect.promise(() =>
                 db.insert(user).values({
                   id: authorId,
@@ -250,10 +243,11 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
                   email: `${authorId}@example.com`,
                 }),
               );
+              const now = yield* DateTime.now;
               const author = {
                 id: authorId,
                 role: "user",
-                createdAt: new Date(),
+                createdAt: DateTime.toDateUtc(now),
               };
               const runAuthor = <A, E>(
                 program: Effect.Effect<
@@ -272,36 +266,37 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
                     verify: Effect.void,
                   }),
                 );
-              const slug = crypto.randomUUID();
+              const slug = "held-review";
               const counted = runQuery(
                 getReviewSummaries("account", [slug]),
               ).pipe(
                 Effect.map((summaries) => defined(summaries[slug]).reviewCount),
               );
 
-              assert.deepEqual(
-                yield* runAuthor(
-                  submitReview({
-                    itemType: "account",
-                    itemSlug: slug,
-                    rating: 1,
-                    body: "Never received my order at all.",
-                    invited: false,
-                  }),
-                ),
-                { ok: true, ratingStatus: "pending" },
+              const submitted = yield* runAuthor(
+                submitReview({
+                  itemType: "account",
+                  itemSlug: slug,
+                  rating: 1,
+                  body: "Never received my order at all.",
+                  invited: false,
+                }),
               );
-              assert.equal(yield* counted, 0);
-              assert.equal(
-                (yield* runQuery(getWrittenReviews("account", slug))).length,
-                0,
+              assert.deepEqual(submitted, {
+                ok: true,
+                ratingStatus: "pending",
+              });
+              const heldCount = yield* counted;
+              assert.equal(heldCount, 0);
+              const heldWritten = yield* runQuery(
+                getWrittenReviews("account", slug),
+              );
+              assert.equal(heldWritten.length, 0);
+              const authorReviews = yield* runQuery(
+                getUserReviews(authorId, "account", [slug]),
               );
               assert.equal(
-                defined(
-                  (yield* runQuery(
-                    getUserReviews(authorId, "account", [slug]),
-                  ))[slug],
-                ).ratingStatus,
+                defined(authorReviews[slug]).ratingStatus,
                 "pending",
               );
               const queue = yield* run(getPendingComments);
@@ -313,27 +308,24 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
               assert.equal(queued.ratingHeld, true);
               assert.equal(queued.body, "Never received my order at all.");
               // A held rating is approved or removed, never only rejected.
-              assert.deepEqual(
-                yield* run(
-                  moderateReview({
-                    reviewId: queued.id,
-                    commentStatus: "rejected",
-                    body: queued.body,
-                  }),
-                ),
-                { ok: false, error: "stale" },
+              const rejection = yield* run(
+                moderateReview({
+                  reviewId: queued.id,
+                  commentStatus: "rejected",
+                  body: queued.body,
+                }),
               );
-              assert.deepEqual(
-                yield* run(
-                  moderateReview({
-                    reviewId: queued.id,
-                    commentStatus: "approved",
-                    body: queued.body,
-                  }),
-                ),
-                { ok: true },
+              assert.deepEqual(rejection, { ok: false, error: "stale" });
+              const approval = yield* run(
+                moderateReview({
+                  reviewId: queued.id,
+                  commentStatus: "approved",
+                  body: queued.body,
+                }),
               );
-              assert.equal(yield* counted, 1);
+              assert.deepEqual(approval, { ok: true });
+              const approvedCount = yield* counted;
+              assert.equal(approvedCount, 1);
 
               yield* Effect.promise(() =>
                 db
@@ -341,34 +333,44 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
                   .set({ banned: true })
                   .where(eq(user.id, authorId)),
               );
-              assert.equal(yield* counted, 0);
-              assert.equal(
-                (yield* runQuery(getWrittenReviews("account", slug))).length,
-                0,
+              const bannedCount = yield* counted;
+              assert.equal(bannedCount, 0);
+              const bannedWritten = yield* runQuery(
+                getWrittenReviews("account", slug),
               );
+              assert.equal(bannedWritten.length, 0);
               yield* Effect.promise(() =>
                 db
                   .update(user)
-                  .set({ banExpires: new Date(Date.now() + 60_000) })
+                  .set({
+                    banExpires: now.pipe(
+                      DateTime.add({ minutes: 1 }),
+                      DateTime.toDateUtc,
+                    ),
+                  })
                   .where(eq(user.id, authorId)),
               );
-              assert.equal(yield* counted, 0);
+              const activeBanCount = yield* counted;
+              assert.equal(activeBanCount, 0);
               // Better Auth clears an expired ban only at the next sign-in.
               yield* Effect.promise(() =>
                 db
                   .update(user)
-                  .set({ banExpires: new Date(Date.now() - 60_000) })
+                  .set({
+                    banExpires: now.pipe(
+                      DateTime.subtract({ minutes: 1 }),
+                      DateTime.toDateUtc,
+                    ),
+                  })
                   .where(eq(user.id, authorId)),
               );
-              assert.equal(yield* counted, 1);
+              const expiredBanCount = yield* counted;
+              assert.equal(expiredBanCount, 1);
 
-              assert.deepEqual(
-                yield* run(removeReview({ reviewId: queued.id })),
-                {
-                  ok: true,
-                },
-              );
-              assert.equal(yield* counted, 0);
+              const removal = yield* run(removeReview({ reviewId: queued.id }));
+              assert.deepEqual(removal, { ok: true });
+              const removedCount = yield* counted;
+              assert.equal(removedCount, 0);
               yield* Effect.promise(() =>
                 db.delete(user).where(eq(user.id, authorId)),
               );
@@ -457,8 +459,9 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
         () =>
           runEffectTest(() =>
             Effect.gen(function* () {
-              const slugs = Array.from({ length: 100 }, () =>
-                crypto.randomUUID(),
+              const slugs = Array.from(
+                { length: 100 },
+                (_, index) => `bulk-review-${index}`,
               );
               for (const [offset, slug] of slugs.entries()) {
                 yield* Effect.promise(() =>
@@ -479,17 +482,15 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
               const last = defined(summaries[defined(slugs[99])]);
               assert.equal(last.reviewCount, 1);
               assert.equal(last.averageRating, 5);
-              assert.equal(
-                EffectRecord.keys(
-                  yield* runQuery(getUserReviews(userId, "account", slugs)),
-                ).length,
-                100,
+              const userReviews = yield* runQuery(
+                getUserReviews(userId, "account", slugs),
               );
+              assert.equal(EffectRecord.keys(userReviews).length, 100);
               const firstSlug = defined(slugs[0]);
-              assert.deepEqual(
-                yield* runQuery(getWrittenReviews("account", firstSlug)),
-                [],
+              const pendingWritten = yield* runQuery(
+                getWrittenReviews("account", firstSlug),
               );
+              assert.deepEqual(pendingWritten, []);
               const [entry] = yield* Effect.promise(() =>
                 reviewDb
                   .select({ id: review.id })
@@ -497,15 +498,14 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
                   .where(eq(review.itemSlug, firstSlug)),
               );
               assert.ok(entry);
-              assert.equal(
-                yield* runQuery(
-                  updateReviewCommentStatus(entry.id, "approved", firstSlug),
-                ),
-                true,
+              const updated = yield* runQuery(
+                updateReviewCommentStatus(entry.id, "approved", firstSlug),
               );
-              const approved = defined(
-                (yield* runQuery(getWrittenReviews("account", firstSlug)))[0],
+              assert.equal(updated, true);
+              const approvedWritten = yield* runQuery(
+                getWrittenReviews("account", firstSlug),
               );
+              const approved = defined(approvedWritten[0]);
               assert.equal(approved.body, firstSlug);
               assert.ok(Number.isFinite(Date.parse(approved.createdAt)));
               yield* Effect.promise(() =>
@@ -522,7 +522,7 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
                   reviewDb.insert(review).values({
                     userId,
                     itemType: "account",
-                    itemSlug: crypto.randomUUID(),
+                    itemSlug: "rating-above-range",
                     rating: 6,
                   }),
                 ),
@@ -532,7 +532,7 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
                   reviewDb.insert(review).values({
                     userId,
                     itemType: "account",
-                    itemSlug: crypto.randomUUID(),
+                    itemSlug: "fractional-rating",
                     rating: 4.5,
                   }),
                 ),
@@ -540,14 +540,10 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
               yield* Effect.promise(() =>
                 db.delete(user).where(eq(user.id, userId)),
               );
-              assert.equal(
-                defined(
-                  (yield* runQuery(getReviewSummaries("account", slugs)))[
-                    firstSlug
-                  ],
-                ).reviewCount,
-                0,
+              const remaining = yield* runQuery(
+                getReviewSummaries("account", slugs),
               );
+              assert.equal(defined(remaining[firstSlug]).reviewCount, 0);
             }),
           ),
       );
@@ -555,23 +551,18 @@ test("D1 supports auth, review queries, constraints, and request isolation", asy
 
     await t.test("concurrent requests keep their own D1 binding", async () => {
       await Promise.all(
-        [binding, otherBinding].map((database) =>
+        [binding, otherBinding].map((database, index) =>
           runWithD1Database(createSessions(database), () =>
             runEffectTest(() =>
               Effect.gen(function* () {
-                const id = crypto.randomUUID();
+                const id = `concurrent-user-${index}`;
                 yield* Effect.promise(() =>
                   db
                     .insert(user)
                     .values({ id, name: id, email: `${id}@example.com` }),
                 );
-                yield* Effect.promise(
-                  () =>
-                    new Promise((resolve) => {
-                      setTimeout(resolve, 5);
-                    }),
-                );
-                const slug = crypto.randomUUID();
+                yield* Effect.sleep("5 millis");
+                const slug = `concurrent-review-${index}`;
                 // Force Effect to resume on its scheduler across concurrent
                 // request contexts before resolving the lazy database proxy.
                 yield* Effect.sleep("5 millis");

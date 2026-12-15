@@ -24,12 +24,14 @@ effectTest(
       assert.deepEqual(events, ["reset", "execute"]);
       challenge.resolve("token");
       challenge.resolve("ignored");
-      assert.equal(yield* Fiber.join(pending), "token");
+      const token = yield* Fiber.join(pending);
+      assert.equal(token, "token");
       const next = yield* Effect.forkChild(challenge.execute(widget), {
         startImmediately: true,
       });
       challenge.resolve("next-token");
-      assert.equal(yield* Fiber.join(next), "next-token");
+      const nextToken = yield* Fiber.join(next);
+      assert.equal(nextToken, "next-token");
     }),
 );
 
@@ -49,7 +51,8 @@ effectTest("a second challenge cannot replace the active one", () =>
     yield* assertFails(challenge.execute(widget), /already verifying/u);
     assert.equal(calls, 1);
     challenge.resolve("original-token");
-    assert.equal(yield* Fiber.join(pending), "original-token");
+    const originalToken = yield* Fiber.join(pending);
+    assert.equal(originalToken, "original-token");
   }),
 );
 
@@ -86,7 +89,8 @@ effectTest(
       });
       yield* assertFails(Fiber.join(pending), /was unloaded/u);
       challenge.resolve("next-token");
-      assert.equal(yield* Fiber.join(next), "next-token");
+      const nextToken = yield* Fiber.join(next);
+      assert.equal(nextToken, "next-token");
     }),
 );
 
@@ -102,12 +106,14 @@ effectTest("timeouts and interruption clean up pending challenges", () =>
       startImmediately: true,
     });
     yield* Fiber.interrupt(fiber);
-    assert.equal(Exit.isFailure(yield* Fiber.await(fiber)), true);
+    const cancelled = yield* Fiber.await(fiber);
+    assert.equal(Exit.isFailure(cancelled), true);
     const next = yield* Effect.forkChild(challenge.execute(widget), {
       startImmediately: true,
     });
     challenge.resolve("after-cancellation");
-    assert.equal(yield* Fiber.join(next), "after-cancellation");
+    const nextToken = yield* Fiber.join(next);
+    assert.equal(nextToken, "after-cancellation");
   }),
 );
 
@@ -122,7 +128,9 @@ effectTest(
           challenge.resolve("immediate-token");
         },
       };
-      assert.equal(yield* challenge.execute(widget), "immediate-token");
-      assert.equal(yield* challenge.execute(widget), "immediate-token");
+      const firstToken = yield* challenge.execute(widget);
+      assert.equal(firstToken, "immediate-token");
+      const secondToken = yield* challenge.execute(widget);
+      assert.equal(secondToken, "immediate-token");
     }),
 );

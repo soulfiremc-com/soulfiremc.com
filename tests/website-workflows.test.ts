@@ -3,7 +3,7 @@ import test from "node:test";
 import { effectTest } from "./effect-test";
 import { defined } from "./support/defined";
 import { assertFails } from "./support/effect";
-import { Deferred, Effect, Fiber, Record as EffectRecord } from "effect";
+import { Deferred, Effect, Exit, Fiber, Record as EffectRecord } from "effect";
 import { createElement } from "react";
 import { render } from "react-email";
 import { SHOPS } from "../src/lib/accounts-data";
@@ -143,22 +143,18 @@ effectTest(
           )
           .join("\n\n"),
       );
-      assert.equal(
-        yield* documentationPageText({
-          slugs: ["fallback"],
-          url: "/docs/fallback",
-          data: {},
-        }).pipe(Effect.provideService(DocumentationSource, source)),
-        "# fallback\nURL: /docs/fallback\n\n",
-      );
-      assert.equal(
-        yield* documentationPageText({
-          slugs: [],
-          url: "/api",
-          data: { type: "openapi" },
-        }).pipe(Effect.provideService(DocumentationSource, source)),
-        "API contract",
-      );
+      const fallbackText = yield* documentationPageText({
+        slugs: ["fallback"],
+        url: "/docs/fallback",
+        data: {},
+      }).pipe(Effect.provideService(DocumentationSource, source));
+      assert.equal(fallbackText, "# fallback\nURL: /docs/fallback\n\n");
+      const openapiText = yield* documentationPageText({
+        slugs: [],
+        url: "/api",
+        data: { type: "openapi" },
+      }).pipe(Effect.provideService(DocumentationSource, source));
+      assert.equal(openapiText, "API contract");
     }),
 );
 
@@ -188,10 +184,10 @@ effectTest(
   () =>
     Effect.gen(function* () {
       let started = 0;
-      let ready!: () => void;
-      const pending = new Promise<void>((resolve) => {
-        ready = resolve;
-      });
+      const ready = yield* Deferred.make<undefined>();
+      // Page text that never arrives, so every started page stays pending.
+      const blocked = yield* Deferred.make<string>();
+      const context = yield* Effect.context();
       const pages = Array.from(
         { length: 10 },
         (_, index): DocumentationPage => ({
@@ -199,8 +195,11 @@ effectTest(
           url: `/docs/${index}`,
           data: {
             getText: () => {
-              if (++started === 4) ready();
-              return new Promise(() => {});
+              if (++started === 4)
+                Deferred.doneUnsafe(ready, Exit.succeed(undefined));
+              return Deferred.await(blocked).pipe(
+                Effect.runPromiseWith(context),
+              );
             },
           },
         }),
@@ -214,7 +213,7 @@ effectTest(
         ),
         { startImmediately: true },
       );
-      yield* Effect.promise(() => pending);
+      yield* Deferred.await(ready);
       yield* Fiber.interrupt(fiber);
       assert.equal(started, 4);
     }),
@@ -301,10 +300,10 @@ effectTest(
       const [twoFactor, changeEmail] = submitted;
       assert.ok(twoFactor && changeEmail);
       assert.equal(twoFactor.subject, "Your two-factor code for SoulFire");
-      assert.match(
-        yield* Effect.promise(() => render(twoFactor.react)),
-        /Your SoulFire two-factor code is 482913/u,
+      const twoFactorHtml = yield* Effect.promise(() =>
+        render(twoFactor.react),
       );
+      assert.match(twoFactorHtml, /Your SoulFire two-factor code is 482913/u);
       assert.match(twoFactor.text, /482913/u);
       assert.match(twoFactor.text, /someone else might know your password/u);
       assert.doesNotMatch(twoFactor.text, /two-factor code is/u);
@@ -325,20 +324,13 @@ effectTest(
   () =>
     Effect.gen(function* () {
       let calls = 0;
-      let complete!: () => void;
-      let began!: () => void;
-      const pending = new Promise<{ data: null; error: null }>((resolve) => {
-        complete = () => {
-          resolve({ data: null, error: null });
-        };
-      });
-      const started = new Promise<void>((resolve) => {
-        began = resolve;
-      });
+      const response = yield* Deferred.make<{ data: null; error: null }>();
+      const started = yield* Deferred.make<undefined>();
       const mailer = makeWebsiteMailer(() => {
         calls++;
-        began();
-        return Effect.promise(() => pending);
+        return Deferred.succeed(started, undefined).pipe(
+          Effect.andThen(Deferred.await(response)),
+        );
       });
       let settled = false;
       const fiber = yield* Effect.forkChild(
@@ -359,13 +351,13 @@ effectTest(
           ),
         { startImmediately: true },
       );
-      yield* Effect.promise(() => started);
+      yield* Deferred.await(started);
       const cancellation = yield* Effect.forkChild(Fiber.interrupt(fiber), {
         startImmediately: true,
       });
       yield* Effect.yieldNow;
       assert.equal(settled, false);
-      complete();
+      yield* Deferred.succeed(response, { data: null, error: null });
       yield* Fiber.join(cancellation);
       assert.equal(calls, 1);
     }),
@@ -454,19 +446,14 @@ effectTest(
   "an executing review statement settles before cancellation returns",
   () =>
     Effect.gen(function* () {
-      let began!: () => void;
-      let finish!: () => void;
-      const started = new Promise<void>((resolve) => {
-        began = resolve;
-      });
-      const pending = new Promise<void>((resolve) => {
-        finish = resolve;
-      });
+      const started = yield* Deferred.make<undefined>();
+      const statement = yield* Deferred.make<undefined>();
+      const context = yield* Effect.context();
       let settled = false;
       const fiber = yield* Effect.forkChild(
         query("publish-review", () => {
-          began();
-          return pending;
+          Deferred.doneUnsafe(started, Exit.succeed(undefined));
+          return Deferred.await(statement).pipe(Effect.runPromiseWith(context));
         }).pipe(
           Effect.provideService(Database, requestDatabase),
           Effect.onExit(() =>
@@ -477,13 +464,13 @@ effectTest(
         ),
         { startImmediately: true },
       );
-      yield* Effect.promise(() => started);
+      yield* Deferred.await(started);
       const cancellation = yield* Effect.forkChild(Fiber.interrupt(fiber), {
         startImmediately: true,
       });
       yield* Effect.yieldNow;
       assert.equal(settled, false);
-      finish();
+      yield* Deferred.succeed(statement, undefined);
       yield* Fiber.join(cancellation);
       assert.equal(settled, true);
     }),
