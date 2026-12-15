@@ -4,7 +4,7 @@ import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth/minimal";
 import { jwt, twoFactor } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
+import { DrizzleQueryError, eq } from "drizzle-orm";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   Context,
@@ -42,6 +42,7 @@ import {
 import { effectDescribe, effectTest } from "./effect-test";
 import { inD1Request, localD1 } from "./support/d1";
 import { defined } from "./support/defined";
+import { rejection } from "./support/effect";
 import { randomUuid } from "./support/random";
 
 const runQuery = <A, E>(program: Effect.Effect<A, E, Database>) =>
@@ -318,14 +319,14 @@ effectDescribe(
             assert.equal(queued.ratingHeld, true);
             assert.equal(queued.body, "Never received my order at all.");
             // A held rating is approved or removed, never only rejected.
-            const rejection = yield* run(
+            const rejected = yield* run(
               moderateReview({
                 reviewId: queued.id,
                 commentStatus: "rejected",
                 body: queued.body,
               }),
             );
-            assert.deepEqual(rejection, { ok: false, error: "stale" });
+            assert.deepEqual(rejected, { ok: false, error: "stale" });
             const approval = yield* run(
               moderateReview({
                 reviewId: queued.id,
@@ -591,7 +592,7 @@ effectDescribe(
                 yield* Effect.sleep("5 millis");
                 const slug = `concurrent-review-${index}`;
                 // Force Effect to resume on its scheduler across concurrent
-                // request contexts before resolving the lazy database proxy.
+                // request contexts before resolving the D1 sessions.
                 yield* Effect.sleep("5 millis");
                 yield* reviewStore.create({
                   userId: id,
@@ -616,6 +617,51 @@ effectDescribe(
               }),
             ),
           { concurrency: "unbounded" },
+        );
+      }));
+
+    it("statements prepared outside a request cannot borrow its sessions", () =>
+      Effect.gen(function* () {
+        const { sessions } = yield* D1Fixture;
+        const userId = yield* randomUuid;
+        const invalid = db.$client.prepare("SELECT ?").bind(1);
+        const read = reviewDb.select().from(user).prepare();
+        const write = db.delete(user).where(eq(user.id, userId)).prepare();
+        yield* inD1Request(
+          sessions,
+          Effect.gen(function* () {
+            yield* Effect.promise(() =>
+              db.insert(user).values({
+                id: userId,
+                name: "scope",
+                email: `${userId}@example.com`,
+              }),
+            );
+            const valid = db.$client
+              .prepare("DELETE FROM user WHERE id = ?")
+              .bind(userId);
+            const batchError = yield* rejection(() =>
+              db.$client.batch([valid, invalid]),
+            );
+            assert.ok(batchError instanceof Error);
+            assert.equal(
+              batchError.message,
+              "Database access requires a Worker request context.",
+            );
+            const readError = yield* rejection(() => read.all());
+            const writeError = yield* rejection(() => write.run());
+            for (const error of [readError, writeError]) {
+              assert.ok(error instanceof DrizzleQueryError);
+              assert.equal(
+                error.cause?.message,
+                "Database access requires a Worker request context.",
+              );
+            }
+            const rows = yield* Effect.promise(() =>
+              db.select().from(user).where(eq(user.id, userId)),
+            );
+            assert.equal(rows.length, 1);
+          }),
         );
       }));
 

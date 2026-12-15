@@ -1,5 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { drizzle } from "drizzle-orm/d1";
+import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
+import { Effect } from "effect";
+import { runWebsiteEffect } from "@/lib/effect-runtime";
 import * as generatedAuthSchema from "./auth-schema";
 import type { RequestSessions } from "./replication";
 import * as schema from "./schema";
@@ -15,23 +17,45 @@ export function runWithD1Database<T>(
   return databaseStorage.run(sessions, callback);
 }
 
-function createDatabase(target: "primary" | "reviews") {
-  // Resolve the binding when a query runs, while keeping Drizzle's schema
-  // available at module initialization for Better Auth and its CLI.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-class-instance-assignment -- the proxy forwards every call to the request's D1 binding, so the empty target is never read
-  const client = new Proxy({} as D1Database, {
-    get(_target, property): unknown {
-      const context = databaseStorage.getStore();
-      if (!context) {
-        // oxlint-disable-next-line effect-native/no-throw -- The Drizzle proxy must reject access outside a Worker request synchronously.
-        throw new Error("Database access requires a Worker request context.");
-      }
-      const binding = context[target];
-      const value: unknown = Reflect.get(binding, property);
-      return typeof value === "function" ? value.bind(binding) : value;
+const missingRequestError = () =>
+  new Error("Database access requires a Worker request context.");
+
+/** Guard service callbacks before they can do any work outside a request. */
+export const requireD1Request = Effect.suspend(() =>
+  databaseStorage.getStore() ? Effect.void : Effect.fail(missingRequestError()),
+);
+
+// D1's prepare and bind are synchronous. If no request owns the statement,
+// every execution must fail, even after another request starts.
+const missingRequest = () =>
+  runWebsiteEffect(Effect.fail(missingRequestError()));
+const unboundStatement: Pick<D1PreparedStatement, keyof D1PreparedStatement> = {
+  bind: () => unboundStatement,
+  first: missingRequest,
+  run: missingRequest,
+  all: missingRequest,
+  raw: missingRequest,
+};
+type SessionClient = Pick<D1Database, "prepare" | "batch">;
+
+function createDatabase(
+  target: keyof RequestSessions,
+): DrizzleD1Database<typeof dbSchema> & { readonly $client: SessionClient } {
+  // Better Auth and its CLI need the schema before a Worker request exists.
+  const client: SessionClient = {
+    prepare(sql) {
+      const session = databaseStorage.getStore()?.[target];
+      return session ? session.prepare(sql) : unboundStatement;
     },
-  });
-  return drizzle(client, { schema: dbSchema });
+    batch(statements) {
+      const session = databaseStorage.getStore()?.[target];
+      if (!session || statements.includes(unboundStatement))
+        return missingRequest();
+      return session.batch(statements);
+    },
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Drizzle D1 requires the full binding but uses only prepare and batch. Expose only these methods on $client.
+  return drizzle(client as D1Database, { schema: dbSchema });
 }
 
 export const db = createDatabase("primary");

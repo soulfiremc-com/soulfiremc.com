@@ -5,6 +5,7 @@ import { assertFails } from "./support/effect";
 import {
   Database,
   DatabaseError,
+  database,
   makeDatabase,
   query,
   queryReviews,
@@ -59,4 +60,27 @@ effectTest("review queries keep the ReviewStoreError tag and operation", () =>
       return true;
     },
   ),
+);
+
+effectTest(
+  "request queries fail before calling a statement outside a Worker",
+  () =>
+    Effect.gen(function* () {
+      let calls = 0;
+      const statement = () => {
+        calls++;
+        return Promise.resolve(0);
+      };
+      for (const run of [database.query, database.queryReviews]) {
+        const failure = yield* Effect.flip(run("Missing.request", statement));
+        assert.ok(Schema.is(DatabaseError)(failure));
+        assert.equal(failure.operation, "Missing.request");
+        assert.ok(failure.cause instanceof Error);
+        assert.equal(
+          failure.cause.message,
+          "Database access requires a Worker request context.",
+        );
+      }
+      assert.equal(calls, 0);
+    }),
 );

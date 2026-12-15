@@ -1,5 +1,5 @@
 import { Context, Effect, Schema } from "effect";
-import { db, reviewDb } from "@/lib/db";
+import { db, requireD1Request, reviewDb } from "@/lib/db";
 
 /** A Drizzle client bound to one of the request's D1 sessions. */
 export type DrizzleDb = typeof db;
@@ -49,7 +49,19 @@ export function makeDatabase(clients: {
 }
 
 /** Resolves the current Worker request's D1 sessions when each statement runs. */
-export const database = makeDatabase({ primary: db, reviews: reviewDb });
+export const database: Context.Service.Shape<typeof Database> = {
+  query: requestQuery(db),
+  queryReviews: requestQuery(reviewDb),
+};
+
+function requestQuery(client: DrizzleDb): Query {
+  const execute = makeQuery(client);
+  return (operation, run) =>
+    requireD1Request.pipe(
+      Effect.mapError((cause) => DatabaseError.make({ operation, cause })),
+      Effect.flatMap(() => execute(operation, run)),
+    );
+}
 
 /** Runs a statement on the primary session. */
 export function query<A>(
