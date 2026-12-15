@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test as bunTest } from "bun:test";
 import test from "node:test";
-import { Effect, Exit, Fiber } from "effect";
+import { Deferred, Effect, Exit, Fiber } from "effect";
 import {
   exchangeDiscordCodeEffect,
   fetchDiscordInviteEffect,
@@ -18,24 +18,11 @@ import {
   requestBodyText,
   mockHttpClient,
 } from "./support/http";
+import { runInTest } from "./support/run-in-test";
+import { withEnv } from "./support/env";
 
-const exchangeDiscordCode = (code: string, redirectUri: string) =>
-  exchangeDiscordCodeEffect(code, redirectUri).pipe(
-    Effect.provide(mockHttpClient),
-  );
-const getDiscordUser = (accessToken: string) =>
-  getDiscordUserEffect(accessToken).pipe(Effect.provide(mockHttpClient));
-const pushLinkedRoleMetadata = (
-  ...args: Parameters<typeof pushLinkedRoleMetadataEffect>
-) => pushLinkedRoleMetadataEffect(...args).pipe(Effect.provide(mockHttpClient));
-const resolveDiscordInviteCode = (url: string, maxRedirects?: number) =>
-  resolveDiscordInviteCodeEffect(url, maxRedirects).pipe(
-    Effect.provide(mockHttpClient),
-  );
-const fetchDiscordInvite = (inviteUrlOrCode: string) =>
-  fetchDiscordInviteEffect(inviteUrlOrCode).pipe(
-    Effect.provide(mockHttpClient),
-  );
+// Each test sends its Discord requests to its fetch mock.
+const options = { layer: mockHttpClient };
 
 effectTest(
   "Discord validates OAuth responses and never retries a token exchange",
@@ -53,7 +40,10 @@ effectTest(
         },
       );
       yield* assertFails(
-        exchangeDiscordCode("one-use-code", "https://example.com/callback"),
+        exchangeDiscordCodeEffect(
+          "one-use-code",
+          "https://example.com/callback",
+        ),
         { status: 503 },
       );
       assert.equal(fetch.mock.callCount(), 1);
@@ -61,10 +51,11 @@ effectTest(
         Promise.resolve(Response.json({ access_token: "incomplete" })),
       );
       yield* assertFails(
-        exchangeDiscordCode("code", "https://example.com/callback"),
+        exchangeDiscordCodeEffect("code", "https://example.com/callback"),
         { reason: "decode" },
       );
     }),
+  options,
 );
 
 effectTest(
@@ -89,13 +80,14 @@ effectTest(
           );
         },
       );
-      assert.equal((yield* getDiscordUser("token")).id, "123");
+      const user = yield* getDiscordUserEffect("token");
+      assert.equal(user.id, "123");
       assert.equal(reads, 2);
       fetch.mock.mockImplementation(() =>
         Promise.resolve(new Response(null, { status: 503 })),
       );
       yield* assertFails(
-        pushLinkedRoleMetadata("token", {
+        pushLinkedRoleMetadataEffect("token", {
           platform_name: "SoulFire",
           platform_username: null,
           metadata: { verified_account: 0 },
@@ -104,20 +96,15 @@ effectTest(
       );
       assert.equal(fetch.mock.callCount(), 3);
     }),
+  options,
 );
 
 effectTest(
   "Discord OAuth requests read the client credentials from the environment",
   () =>
     Effect.gen(function* () {
-      const original = { ...process.env };
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          process.env = original;
-        }),
-      );
-      process.env["DISCORD_CLIENT_ID"] = "client-id";
-      process.env["DISCORD_CLIENT_SECRET"] = "client-secret";
+      yield* withEnv("DISCORD_CLIENT_ID", "client-id");
+      yield* withEnv("DISCORD_CLIENT_SECRET", "client-secret");
       const requests: { url: string; body: string }[] = [];
       yield* mockFetchScoped((url: string, init: RequestInit) => {
         requests.push({ url, body: requestBodyText(init) });
@@ -125,10 +112,10 @@ effectTest(
       });
 
       yield* assertFails(
-        exchangeDiscordCode("code", "https://example.com/callback"),
+        exchangeDiscordCodeEffect("code", "https://example.com/callback"),
       );
       yield* assertFails(
-        pushLinkedRoleMetadata("token", {
+        pushLinkedRoleMetadataEffect("token", {
           platform_name: "SoulFire",
           platform_username: null,
           metadata: {},
@@ -148,6 +135,7 @@ effectTest(
         '{"platform_name":"SoulFire","platform_username":null,"metadata":{}}',
       );
     }),
+  options,
 );
 
 effectTest(
@@ -168,17 +156,19 @@ effectTest(
           }),
         );
       });
-      assert.equal(
-        yield* resolveDiscordInviteCode("https://example.com/start"),
-        "resolved-code",
+      const redirected = yield* resolveDiscordInviteCodeEffect(
+        "https://example.com/start",
       );
+      assert.equal(redirected, "resolved-code");
       assert.equal(fetch.mock.callCount(), 2);
-      assert.equal(
-        yield* resolveDiscordInviteCode("https://discord.gg/direct-code"),
-        "direct-code",
+      const direct = yield* resolveDiscordInviteCodeEffect(
+        "https://discord.gg/direct-code",
       );
-      assert.equal(yield* resolveDiscordInviteCode("raw-code"), "raw-code");
-      assert.equal(yield* resolveDiscordInviteCode("invalid url"), null);
+      assert.equal(direct, "direct-code");
+      const raw = yield* resolveDiscordInviteCodeEffect("raw-code");
+      assert.equal(raw, "raw-code");
+      const invalid = yield* resolveDiscordInviteCodeEffect("invalid url");
+      assert.equal(invalid, null);
       assert.equal(fetch.mock.callCount(), 2);
 
       fetch.mock.mockImplementation(() =>
@@ -186,60 +176,70 @@ effectTest(
           new Response(null, { status: 302, headers: { location: "/loop" } }),
         ),
       );
-      assert.equal(
-        yield* resolveDiscordInviteCode("https://example.com/loop", 3),
-        null,
+      const looped = yield* resolveDiscordInviteCodeEffect(
+        "https://example.com/loop",
+        3,
       );
+      assert.equal(looped, null);
       assert.equal(fetch.mock.callCount(), 5);
     }),
+  options,
 );
 
 bunTest(
   "concurrent Discord lookups share a request and release the slot after failure",
   () =>
     runWithDiscordLookupScope(() =>
-      runEffectTest(() =>
-        Effect.gen(function* () {
-          let finish!: (response: Response) => void;
-          const fetch = yield* mockFetchScoped(
-            () =>
-              new Promise<Response>((resolve) => {
-                finish = resolve;
-              }),
-          );
-          const code = crypto.randomUUID();
-          const lookups = [
-            yield* Effect.forkChild(fetchDiscordInvite(code), {
-              startImmediately: true,
-            }),
-            yield* Effect.forkChild(fetchDiscordInvite(code), {
-              startImmediately: true,
-            }),
-          ];
-          finish(Response.json({ code, approximate_member_count: 42 }));
-          assert.deepEqual(yield* Fiber.joinAll(lookups), [
-            { code, approximate_member_count: 42 },
-            { code, approximate_member_count: 42 },
-          ]);
-          assert.equal(fetch.mock.callCount(), 1);
+      runEffectTest(
+        () =>
+          Effect.gen(function* () {
+            const runPromise = yield* runInTest;
+            const response = yield* Deferred.make<Response>();
+            const fetch = yield* mockFetchScoped(() =>
+              Deferred.await(response).pipe(runPromise),
+            );
+            // Each test runs in its own lookup scope, so a fixed code is isolated.
+            const code = "concurrent-code";
+            const first = yield* Effect.forkChild(
+              fetchDiscordInviteEffect(code),
+              {
+                startImmediately: true,
+              },
+            );
+            const second = yield* Effect.forkChild(
+              fetchDiscordInviteEffect(code),
+              {
+                startImmediately: true,
+              },
+            );
+            yield* Deferred.succeed(
+              response,
+              Response.json({ code, approximate_member_count: 42 }),
+            );
+            const invites = yield* Fiber.joinAll([first, second]);
+            assert.deepEqual(invites, [
+              { code, approximate_member_count: 42 },
+              { code, approximate_member_count: 42 },
+            ]);
+            assert.equal(fetch.mock.callCount(), 1);
 
-          fetch.mock.mockImplementation(() =>
-            Promise.resolve(new Response(null, { status: 404 })),
-          );
-          assert.deepEqual(
-            yield* Effect.all(
-              [fetchDiscordInvite(code), fetchDiscordInvite(code)],
+            fetch.mock.mockImplementation(() =>
+              Promise.resolve(new Response(null, { status: 404 })),
+            );
+            const missing = yield* Effect.all(
+              [fetchDiscordInviteEffect(code), fetchDiscordInviteEffect(code)],
               { concurrency: "unbounded" },
-            ),
-            [null, null],
-          );
-          assert.equal(fetch.mock.callCount(), 2);
-          fetch.mock.mockImplementation(() =>
-            Promise.resolve(Response.json({ code })),
-          );
-          assert.deepEqual(yield* fetchDiscordInvite(code), { code });
-          assert.equal(fetch.mock.callCount(), 3);
-        }),
+            );
+            assert.deepEqual(missing, [null, null]);
+            assert.equal(fetch.mock.callCount(), 2);
+            fetch.mock.mockImplementation(() =>
+              Promise.resolve(Response.json({ code })),
+            );
+            const invite = yield* fetchDiscordInviteEffect(code);
+            assert.deepEqual(invite, { code });
+            assert.equal(fetch.mock.callCount(), 3);
+          }),
+        options,
       ),
     ),
 );
@@ -248,32 +248,45 @@ bunTest(
   "interrupted Discord lookups release waiters and allow the next request",
   () =>
     runWithDiscordLookupScope(() =>
-      runEffectTest(() =>
-        Effect.gen(function* () {
-          let signal: AbortSignal | undefined;
-          const fetch = yield* mockFetchScoped(
-            (_url: string, init: RequestInit) => {
-              signal = init.signal ?? undefined;
-              return new Promise<Response>(() => {});
-            },
-          );
-          const code = crypto.randomUUID();
-          const leader = yield* Effect.forkChild(fetchDiscordInvite(code), {
-            startImmediately: true,
-          });
-          const waiter = yield* Effect.forkChild(fetchDiscordInvite(code), {
-            startImmediately: true,
-          });
-          yield* Fiber.interrupt(leader);
-          assert.equal(Exit.isFailure(yield* Fiber.await(waiter)), true);
-          assert.equal(signal?.aborted, true);
-          assert.equal(fetch.mock.callCount(), 1);
-          fetch.mock.mockImplementation(() =>
-            Promise.resolve(Response.json({ code })),
-          );
-          assert.deepEqual(yield* fetchDiscordInvite(code), { code });
-          assert.equal(fetch.mock.callCount(), 2);
-        }),
+      runEffectTest(
+        () =>
+          Effect.gen(function* () {
+            const runPromise = yield* runInTest;
+            let signal: AbortSignal | undefined;
+            const fetch = yield* mockFetchScoped(
+              (_url: string, init: RequestInit) => {
+                signal = init.signal ?? undefined;
+                // The request never answers, so only the interruption ends it.
+                return runPromise(Effect.never);
+              },
+            );
+            // Each test runs in its own lookup scope, so a fixed code is isolated.
+            const code = "interrupted-code";
+            const leader = yield* Effect.forkChild(
+              fetchDiscordInviteEffect(code),
+              {
+                startImmediately: true,
+              },
+            );
+            const waiter = yield* Effect.forkChild(
+              fetchDiscordInviteEffect(code),
+              {
+                startImmediately: true,
+              },
+            );
+            yield* Fiber.interrupt(leader);
+            const waited = yield* Fiber.await(waiter);
+            assert.equal(Exit.isFailure(waited), true);
+            assert.equal(signal?.aborted, true);
+            assert.equal(fetch.mock.callCount(), 1);
+            fetch.mock.mockImplementation(() =>
+              Promise.resolve(Response.json({ code })),
+            );
+            const invite = yield* fetchDiscordInviteEffect(code);
+            assert.deepEqual(invite, { code });
+            assert.equal(fetch.mock.callCount(), 2);
+          }),
+        options,
       ),
     ),
 );
@@ -327,16 +340,15 @@ effectTest(
               }),
         ),
       );
-      assert.equal(
-        (yield* fetchDiscordInvite("https://example.com/cache-test"))
-          ?.approximate_member_count,
-        42,
+      const fetched = yield* fetchDiscordInviteEffect(
+        "https://example.com/cache-test",
       );
+      assert.equal(fetched?.approximate_member_count, 42);
       assert.equal(fetch.mock.callCount(), 2);
-      assert.equal(
-        (yield* fetchDiscordInvite("https://example.com/cache-test"))?.code,
-        "cached-code",
+      const cached = yield* fetchDiscordInviteEffect(
+        "https://example.com/cache-test",
       );
+      assert.equal(cached?.code, "cached-code");
       assert.equal(fetch.mock.callCount(), 2);
       assert.deepEqual(
         [...entries.values()]
@@ -358,24 +370,26 @@ effectTest(
           }),
         ),
       );
-      assert.equal(yield* fetchDiscordInvite("cached-code"), null);
+      const invalidEntry = yield* fetchDiscordInviteEffect("cached-code");
+      assert.equal(invalidEntry, null);
       assert.ok(deleted.includes(key));
       assert.equal(
         entries.get(key)?.headers.get("cache-control"),
         "public, max-age=60",
       );
       const count = fetch.mock.callCount();
-      assert.equal(yield* fetchDiscordInvite("cached-code"), null);
+      const negativeEntry = yield* fetchDiscordInviteEffect("cached-code");
+      assert.equal(negativeEntry, null);
       assert.equal(fetch.mock.callCount(), count);
 
       cacheUnavailable = true;
       fetch.mock.mockImplementation(() =>
         Promise.resolve(Response.json({ code: "no-cache" })),
       );
-      assert.deepEqual(yield* fetchDiscordInvite("no-cache"), {
-        code: "no-cache",
-      });
+      const uncached = yield* fetchDiscordInviteEffect("no-cache");
+      assert.deepEqual(uncached, { code: "no-cache" });
     }),
+  options,
 );
 
 // Each simulated request runs its own Effect inside its own lookup scope, as
@@ -386,10 +400,15 @@ await test("Discord pending lookups stay within their request scope", async (t) 
   const responses: unknown[] = [];
   const requests = Array.from({ length: 2 }, () =>
     runWithDiscordLookupScope(() =>
-      runEffectTest(() =>
-        Effect.all([fetchDiscordInvite(code), fetchDiscordInvite(code)], {
-          concurrency: "unbounded",
-        }).pipe(Effect.map((response) => responses.push(response))),
+      runEffectTest(
+        () =>
+          Effect.all(
+            [fetchDiscordInviteEffect(code), fetchDiscordInviteEffect(code)],
+            {
+              concurrency: "unbounded",
+            },
+          ).pipe(Effect.map((response) => responses.push(response))),
+        options,
       ),
     ),
   );

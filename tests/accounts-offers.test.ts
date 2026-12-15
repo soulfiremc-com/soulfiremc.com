@@ -14,9 +14,10 @@ import {
 } from "@/lib/accounts-offers";
 import { effectTest } from "./effect-test";
 import { mockFetchScoped, mockHttpClient } from "./support/http";
+import { withEnv } from "./support/env";
 
-const getLiveShopData = (shop: Shop) =>
-  getLiveShopDataEffect(shop).pipe(Effect.provide(mockHttpClient));
+// Each test sends its stock requests to its fetch mock.
+const options = { layer: mockHttpClient };
 
 effectTest(
   "RaveAlts stock counts cookies as NFA and ignores other products",
@@ -44,10 +45,12 @@ effectTest(
       });
 
       // MFA stock stays unknown until RaveAlts lists MFA products again.
-      assert.deepEqual(yield* getLiveShopData(shop), {
+      const liveData = yield* getLiveShopDataEffect(shop);
+      assert.deepEqual(liveData, {
         stockByCategory: { "nfa-accounts": 87 },
       });
     }),
+  options,
 );
 
 effectTest(
@@ -56,12 +59,7 @@ effectTest(
     Effect.gen(function* () {
       const shop = getShopBySlug("alts-fast");
       assert.ok(shop);
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          delete process.env["ALTSMC_API_KEY"];
-        }),
-      );
-      process.env["ALTSMC_API_KEY"] = "amc_live_test";
+      yield* withEnv("ALTSMC_API_KEY", "amc_live_test");
 
       yield* mockFetchScoped((url, init) => {
         assert.equal(url, "https://altsmc.com/v1/products");
@@ -112,77 +110,89 @@ effectTest(
         );
       });
 
-      assert.deepEqual(yield* getLiveShopData(shop), {
+      const liveData = yield* getLiveShopDataEffect(shop);
+      assert.deepEqual(liveData, {
         stockByCategory: { "mfa-accounts": 1369 },
       });
     }),
+  options,
 );
 
-effectTest("AltsMC stock stays unknown without an API key", () =>
-  Effect.gen(function* () {
-    const shop = getShopBySlug("alts-fast");
-    assert.ok(shop);
-    delete process.env["ALTSMC_API_KEY"];
-    const fetchMock = yield* mockFetchScoped(() =>
-      Promise.resolve(Response.json({})),
-    );
-
-    assert.deepEqual(yield* getLiveShopData(shop), {});
-    assert.equal(fetchMock.mock.callCount(), 0);
-  }),
-);
-
-effectTest("Nicealts stock groups product IDs into NFA and MFA", () =>
-  Effect.gen(function* () {
-    const shop = getShopBySlug("nicealts");
-    assert.ok(shop);
-
-    yield* mockFetchScoped((url) => {
-      assert.equal(url, "https://app.nicealts.com/public/stock");
-      return Promise.resolve(
-        Response.json({
-          status: "success",
-          // 7 and 8 are MFA. 668 is not listed in the Nicealts shop.
-          stock: {
-            "1": 3,
-            "4": 4,
-            "6": 2,
-            "10": 1,
-            "7": 50,
-            "8": 9,
-            "668": 44,
-          },
-          prices: { "1": 10 },
-        }),
+effectTest(
+  "AltsMC stock stays unknown without an API key",
+  () =>
+    Effect.gen(function* () {
+      const shop = getShopBySlug("alts-fast");
+      assert.ok(shop);
+      yield* withEnv("ALTSMC_API_KEY", undefined);
+      const fetchMock = yield* mockFetchScoped(() =>
+        Promise.resolve(Response.json({})),
       );
-    });
 
-    const result = yield* getLiveShopData(shop);
-    assert.deepEqual(result.stockByCategory, {
-      "nfa-accounts": 10,
-      "mfa-accounts": 59,
-    });
-  }),
+      const liveData = yield* getLiveShopDataEffect(shop);
+      assert.deepEqual(liveData, {});
+      assert.equal(fetchMock.mock.callCount(), 0);
+    }),
+  options,
 );
 
-effectTest("ZZXGP stock counts NFA products", () =>
-  Effect.gen(function* () {
-    const shop = getShopBySlug("zzxgp");
-    assert.ok(shop);
+effectTest(
+  "Nicealts stock groups product IDs into NFA and MFA",
+  () =>
+    Effect.gen(function* () {
+      const shop = getShopBySlug("nicealts");
+      assert.ok(shop);
 
-    yield* mockFetchScoped((url) => {
-      assert.equal(url, "https://zzxgp.me/api/public/stock");
-      return Promise.resolve(
-        Response.json([
-          { id: 1, name: "mctoken NFA", price: 8, stock: 12 },
-          { id: 2, name: "Hypixel MFA", price: 500, stock: 4 },
-        ]),
-      );
-    });
+      yield* mockFetchScoped((url) => {
+        assert.equal(url, "https://app.nicealts.com/public/stock");
+        return Promise.resolve(
+          Response.json({
+            status: "success",
+            // 7 and 8 are MFA. 668 is not listed in the Nicealts shop.
+            stock: {
+              "1": 3,
+              "4": 4,
+              "6": 2,
+              "10": 1,
+              "7": 50,
+              "8": 9,
+              "668": 44,
+            },
+            prices: { "1": 10 },
+          }),
+        );
+      });
 
-    const result = yield* getLiveShopData(shop);
-    assert.deepEqual(result.stockByCategory, { "nfa-accounts": 12 });
-  }),
+      const result = yield* getLiveShopDataEffect(shop);
+      assert.deepEqual(result.stockByCategory, {
+        "nfa-accounts": 10,
+        "mfa-accounts": 59,
+      });
+    }),
+  options,
+);
+
+effectTest(
+  "ZZXGP stock counts NFA products",
+  () =>
+    Effect.gen(function* () {
+      const shop = getShopBySlug("zzxgp");
+      assert.ok(shop);
+
+      yield* mockFetchScoped((url) => {
+        assert.equal(url, "https://zzxgp.me/api/public/stock");
+        return Promise.resolve(
+          Response.json([
+            { id: 1, name: "mctoken NFA", price: 8, stock: 12 },
+            { id: 2, name: "Hypixel MFA", price: 500, stock: 4 },
+          ]),
+        );
+      });
+
+      const result = yield* getLiveShopDataEffect(shop);
+      assert.deepEqual(result.stockByCategory, { "nfa-accounts": 12 });
+    }),
+  options,
 );
 
 effectTest(
@@ -196,10 +206,12 @@ effectTest(
       );
 
       assert.equal(hasLiveStock(shop), false);
-      assert.deepEqual(yield* getLiveShopData(shop), {});
+      const liveData = yield* getLiveShopDataEffect(shop);
+      assert.deepEqual(liveData, {});
       assert.equal(fetchMock.mock.callCount(), 0);
       assert.equal(hasLiveStock({ slug: "localts" }), true);
     }),
+  options,
 );
 
 await test("marketplace offers do not invent a numeric price", () => {
@@ -281,103 +293,104 @@ await test("price sorting keeps unknown prices last in both directions", () => {
   );
 });
 
-effectTest("Localts stock groups products by account category", () =>
-  Effect.gen(function* () {
-    const shop = getShopBySlug("localts");
-    assert.ok(shop);
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => {
-        delete process.env["LOCALTS_API_KEY"];
-      }),
-    );
-    process.env["LOCALTS_API_KEY"] = "lc.test-key";
+effectTest(
+  "Localts stock groups products by account category",
+  () =>
+    Effect.gen(function* () {
+      const shop = getShopBySlug("localts");
+      assert.ok(shop);
+      yield* withEnv("LOCALTS_API_KEY", "lc.test-key");
 
-    yield* mockFetchScoped((url, init) => {
-      assert.equal(url, "https://localts.store/v1/products");
-      assert.equal(new Headers(init.headers).get("X-API-Key"), "lc.test-key");
-      return Promise.resolve(
-        Response.json({
-          success: true,
-          products: [
-            // "Non-Full Access" must not count as full access.
-            {
-              category: "Minecraft (Non-Full Access)",
-              name: "Hypixel Unbanned",
-              stock: 3534,
-            },
-            {
-              category: "Minecraft (Non-Full Access)",
-              name: "Hypixel Level 21+",
-              stock: 174,
-            },
-            {
-              category: "Minecraft (Full Access)",
-              name: "Full Access Account (No rank)",
-              stock: 827,
-            },
-            // Malformed products are skipped, not fatal.
-            {
-              category: "Minecraft (Full Access)",
-              name: "Broken",
-              stock: null,
-            },
-            // Not accounts, even though the description mentions Hypixel.
-            {
-              category: "VPN",
-              name: "IPVanish VPN",
-              description: "Perfect for hypixel",
-              stock: 40,
-            },
-          ],
-        }),
+      yield* mockFetchScoped((url, init) => {
+        assert.equal(url, "https://localts.store/v1/products");
+        assert.equal(new Headers(init.headers).get("X-API-Key"), "lc.test-key");
+        return Promise.resolve(
+          Response.json({
+            success: true,
+            products: [
+              // "Non-Full Access" must not count as full access.
+              {
+                category: "Minecraft (Non-Full Access)",
+                name: "Hypixel Unbanned",
+                stock: 3534,
+              },
+              {
+                category: "Minecraft (Non-Full Access)",
+                name: "Hypixel Level 21+",
+                stock: 174,
+              },
+              {
+                category: "Minecraft (Full Access)",
+                name: "Full Access Account (No rank)",
+                stock: 827,
+              },
+              // Malformed products are skipped, not fatal.
+              {
+                category: "Minecraft (Full Access)",
+                name: "Broken",
+                stock: null,
+              },
+              // Not accounts, even though the description mentions Hypixel.
+              {
+                category: "VPN",
+                name: "IPVanish VPN",
+                description: "Perfect for hypixel",
+                stock: 40,
+              },
+            ],
+          }),
+        );
+      });
+
+      const liveData = yield* getLiveShopDataEffect(shop);
+      assert.deepEqual(liveData, {
+        stockByCategory: { "nfa-accounts": 3708, "mfa-accounts": 827 },
+      });
+    }),
+  options,
+);
+
+effectTest(
+  "Localts stock stays unknown without an API key",
+  () =>
+    Effect.gen(function* () {
+      const shop = getShopBySlug("localts");
+      assert.ok(shop);
+      yield* withEnv("LOCALTS_API_KEY", undefined);
+      const fetchMock = yield* mockFetchScoped(() =>
+        Promise.resolve(Response.json({})),
       );
-    });
 
-    assert.deepEqual(yield* getLiveShopData(shop), {
-      stockByCategory: { "nfa-accounts": 3708, "mfa-accounts": 827 },
-    });
-  }),
+      const liveData = yield* getLiveShopDataEffect(shop);
+      assert.deepEqual(liveData, {});
+      assert.equal(fetchMock.mock.callCount(), 0);
+    }),
+  options,
 );
 
-effectTest("Localts stock stays unknown without an API key", () =>
-  Effect.gen(function* () {
-    const shop = getShopBySlug("localts");
-    assert.ok(shop);
-    delete process.env["LOCALTS_API_KEY"];
-    const fetchMock = yield* mockFetchScoped(() =>
-      Promise.resolve(Response.json({})),
-    );
-
-    assert.deepEqual(yield* getLiveShopData(shop), {});
-    assert.equal(fetchMock.mock.callCount(), 0);
-  }),
-);
-
-effectTest("missing or failed stock lookups do not claim availability", () =>
-  Effect.gen(function* () {
-    const shop = getShopBySlug("localts");
-    assert.ok(shop);
-    assert.equal(
-      getListingOffer(shop, "nfa-accounts", 0.12).availability,
-      undefined,
-    );
-    assert.equal(getShopAggregateOffer(shop)?.availability, undefined);
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => {
-        delete process.env["LOCALTS_API_KEY"];
-      }),
-    );
-    process.env["LOCALTS_API_KEY"] = "lc.test-key";
-    const fetchMock = yield* mockFetchScoped(() =>
-      Promise.resolve(new Response("Unavailable", { status: 503 })),
-    );
-    const liveData = yield* getLiveShopData(shop);
-    assert.equal(fetchMock.mock.callCount(), 1);
-    assert.equal(
-      getListingOffer(shop, "nfa-accounts", 0.12, liveData).availability,
-      undefined,
-    );
-  }),
+effectTest(
+  "missing or failed stock lookups do not claim availability",
+  () =>
+    Effect.gen(function* () {
+      const shop = getShopBySlug("localts");
+      assert.ok(shop);
+      assert.equal(
+        getListingOffer(shop, "nfa-accounts", 0.12).availability,
+        undefined,
+      );
+      assert.equal(getShopAggregateOffer(shop)?.availability, undefined);
+      yield* withEnv("LOCALTS_API_KEY", "lc.test-key");
+      const fetchMock = yield* mockFetchScoped(() =>
+        Promise.resolve(new Response("Unavailable", { status: 503 })),
+      );
+      const liveData = yield* getLiveShopDataEffect(shop);
+      assert.equal(fetchMock.mock.callCount(), 1);
+      assert.equal(
+        getListingOffer(shop, "nfa-accounts", 0.12, liveData).availability,
+        undefined,
+      );
+    }),
+  options,
 );
 
 await test("aggregate stock remains unknown when only an empty category is known", () => {

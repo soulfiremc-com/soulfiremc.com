@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { Cause, Effect, Exit, Fiber, Option, Schema } from "effect";
+import { Cause, Effect, Exit, Fiber, Latch, Option, Schema } from "effect";
+import { HttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
 import { createElement } from "react";
 import { ExternalRequestError } from "@/lib/backend-http";
 import { makeWebsiteMailer, submitToResend } from "@/lib/resend";
-import { decodeJsonRecord } from "./support/json";
+import { decodeJsonRecordEffect } from "./support/json";
 import { effectTest } from "./effect-test";
 import { assertFails } from "./support/effect";
 import {
@@ -12,11 +13,17 @@ import {
   requestBodyText,
   mockHttpClient,
 } from "./support/http";
+import { runInTest } from "./support/run-in-test";
 
-const mailer = () =>
-  makeWebsiteMailer((submission) =>
-    submitToResend(submission).pipe(Effect.provide(mockHttpClient)),
+// Submits through the test's HTTP client, like the production Resend mailer.
+const makeMailer = Effect.gen(function* () {
+  const client = yield* HttpClient.HttpClient;
+  return makeWebsiteMailer((submission) =>
+    submitToResend(submission).pipe(
+      Effect.provideService(HttpClient.HttpClient, client),
+    ),
   );
+});
 
 const email = {
   from: "SoulFire <auth@transactional.soulfiremc.com>",
@@ -33,7 +40,8 @@ effectTest(
       const fetchMock = yield* mockFetchScoped(() =>
         Promise.resolve(Response.json({ id: "email-1" })),
       );
-      yield* mailer().send(email);
+      const mailer = yield* makeMailer;
+      yield* mailer.send(email);
       assert.equal(fetchMock.mock.callCount(), 1);
       const [url, init = {}] = fetchMock.mock.calls[0]?.arguments ?? [];
       assert.equal(url, "https://api.resend.com/emails");
@@ -42,21 +50,23 @@ effectTest(
         new Headers(init.headers).get("content-type"),
         "application/json",
       );
-      const body = decodeJsonRecord(requestBodyText(init));
+      const body = yield* decodeJsonRecordEffect(requestBodyText(init));
       assert.equal(body["reply_to"], email.replyTo);
       assert.match(String(body["html"]), /123456/u);
       assert.match(String(body["text"]), /123456/u);
     }),
+  { layer: mockHttpClient },
 );
 
 effectTest(
   "a Resend rejection and a transport failure both fail without a retry",
   () =>
     Effect.gen(function* () {
+      const mailer = yield* makeMailer;
       const rejected = yield* mockFetchScoped(() =>
         Promise.resolve(Response.json({ message: "invalid" }, { status: 422 })),
       );
-      yield* assertFails(mailer().send(email), {
+      yield* assertFails(mailer.send(email), {
         _tag: "EmailDeliveryError",
         reason: "rejected",
       });
@@ -65,12 +75,13 @@ effectTest(
       const offline = yield* mockFetchScoped(() =>
         Promise.reject(new TypeError("network down")),
       );
-      yield* assertFails(mailer().send(email), {
+      yield* assertFails(mailer.send(email), {
         _tag: "EmailDeliveryError",
         reason: "transport",
       });
       assert.equal(offline.mock.callCount(), 1);
     }),
+  { layer: mockHttpClient },
 );
 
 effectTest(
@@ -82,6 +93,7 @@ effectTest(
       );
       // Fails only on the second render, so either the HTML or the plain-text
       // render can be the one that fails.
+      const mailer = yield* makeMailer;
       let renders = 0;
       function FlakyTemplate() {
         renders++;
@@ -89,7 +101,7 @@ effectTest(
         return createElement("p", null, "Hello");
       }
       yield* assertFails(
-        mailer().send({
+        mailer.send({
           ...email,
           react: createElement(FlakyTemplate),
         }),
@@ -97,24 +109,25 @@ effectTest(
       );
       assert.equal(fetchMock.mock.callCount(), 0);
     }),
+  { layer: mockHttpClient },
 );
 
 effectTest(
   "a hung submission still ends at the Resend deadline",
   () =>
     Effect.gen(function* () {
-      let started!: () => void;
-      const requested = new Promise<void>((resolve) => {
-        started = resolve;
-      });
+      const mailer = yield* makeMailer;
+      const requested = Latch.makeUnsafe();
+      const runPromise = yield* runInTest;
       let signal: AbortSignal | null | undefined;
       yield* mockFetchScoped((_url, init) => {
         signal = init.signal;
-        started();
-        return new Promise(() => {});
+        Latch.openUnsafe(requested);
+        // The request never answers, so only the mailer's deadline ends it.
+        return runPromise(Effect.never);
       });
-      const fiber = yield* mailer().send(email).pipe(Effect.forkChild);
-      yield* Effect.promise(() => requested);
+      const fiber = yield* mailer.send(email).pipe(Effect.forkChild);
+      yield* requested.await;
       // The submission is uninterruptible, but its own deadline still applies.
       yield* TestClock.adjust("15 seconds");
       const exit = yield* Fiber.await(fiber);
@@ -125,5 +138,5 @@ effectTest(
       assert.equal(error.cause.reason, "timeout");
       assert.equal(signal?.aborted, true);
     }),
-  { testServices: true },
+  { layer: mockHttpClient, testServices: true },
 );

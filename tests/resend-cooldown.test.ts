@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect } from "effect";
 import { AsyncResult, AtomRegistry } from "effect/reactivity";
 import { makeResendCooldown } from "@/lib/auth/use-resend-cooldown";
 
+// Waits one event loop turn so the stream can emit after a mocked timer fires.
+const nextTurn = Effect.callback<undefined>((resume) => {
+  setImmediate(() => {
+    resume(Effect.undefined);
+  });
+});
+
 const tick = async (t: test.TestContext, ms: number) => {
   t.mock.timers.tick(ms);
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
+  await Effect.runPromise(nextTurn);
 };
 
 await test("the resend cooldown counts down once a second and restarts", async (t) => {

@@ -13,10 +13,8 @@ import { effectTest } from "./effect-test";
 import { assertFails } from "./support/effect";
 import { mockFetchScoped, mockHttpClient } from "./support/http";
 
-const getClientReleaseManifest = () =>
-  clientReleaseManifestEffect.pipe(Effect.provide(mockHttpClient));
-const getServerVersion = () =>
-  serverVersionEffect.pipe(Effect.provide(mockHttpClient));
+// Each test sends release requests to its fetch mock.
+const options = { layer: mockHttpClient };
 
 effectTest(
   "release requests retry transient failures and validate the manifest",
@@ -36,29 +34,34 @@ effectTest(
         );
       });
 
-      assert.deepEqual(yield* getClientReleaseManifest(), {
+      const manifest = yield* clientReleaseManifestEffect;
+      assert.deepEqual(manifest, {
         version: "2.10.2",
         pub_date: "2026-11-01",
       });
       assert.equal(calls, 2);
     }),
+  options,
 );
 
-effectTest("malformed release data fails without retrying", () =>
-  Effect.gen(function* () {
-    for (const payload of [
-      {},
-      { version: 123 },
-      { version: "  " },
-      { version: "2.10.2", pub_date: 123 },
-    ]) {
-      const fetch = yield* mockFetchScoped(() =>
-        Promise.resolve(Response.json(payload)),
-      );
-      yield* assertFails(getClientReleaseManifest(), { reason: "decode" });
-      assert.equal(fetch.mock.callCount(), 1);
-    }
-  }),
+effectTest(
+  "malformed release data fails without retrying",
+  () =>
+    Effect.gen(function* () {
+      for (const payload of [
+        {},
+        { version: 123 },
+        { version: "  " },
+        { version: "2.10.2", pub_date: 123 },
+      ]) {
+        const fetch = yield* mockFetchScoped(() =>
+          Promise.resolve(Response.json(payload)),
+        );
+        yield* assertFails(clientReleaseManifestEffect, { reason: "decode" });
+        assert.equal(fetch.mock.callCount(), 1);
+      }
+    }),
+  options,
 );
 
 effectTest(
@@ -74,13 +77,14 @@ effectTest(
         const fetch = yield* mockFetchScoped(() =>
           Promise.resolve(new Response(null, { status })),
         );
-        yield* assertFails(getClientReleaseManifest(), {
+        yield* assertFails(clientReleaseManifestEffect, {
           reason: "status",
           status,
         });
         assert.equal(fetch.mock.callCount(), expectedCalls);
       }
     }),
+  options,
 );
 
 effectTest(
@@ -90,10 +94,13 @@ effectTest(
       const fetch = yield* mockFetchScoped(() =>
         Promise.resolve(new Response(" 2.10.2\n")),
       );
-      assert.equal(yield* getServerVersion(), "2.10.2");
+      const trimmed = yield* serverVersionEffect;
+      assert.equal(trimmed, "2.10.2");
       fetch.mock.mockImplementation(() => Promise.resolve(new Response("\n")));
-      assert.equal(yield* getServerVersion(), undefined);
+      const empty = yield* serverVersionEffect;
+      assert.equal(empty, undefined);
     }),
+  options,
 );
 
 effectTest(
@@ -103,16 +110,15 @@ effectTest(
       yield* mockFetchScoped(() =>
         Promise.resolve(new Response(null, { status: 404 })),
       );
-      assert.deepEqual(
-        yield* latestReleaseEffect.pipe(Effect.provide(mockHttpClient)),
-        {
-          clientDownloads: createClientDownloads(null),
-          releaseDate: null,
-          releaseName: "latest",
-          serverDownloads: createServerDownloads("latest"),
-        },
-      );
+      const release = yield* latestReleaseEffect;
+      assert.deepEqual(release, {
+        clientDownloads: createClientDownloads(null),
+        releaseDate: null,
+        releaseName: "latest",
+        serverDownloads: createServerDownloads("latest"),
+      });
     }),
+  options,
 );
 
 effectTest(
@@ -126,9 +132,7 @@ effectTest(
             : new Response("\n"),
         ),
       );
-      const release = yield* latestReleaseEffect.pipe(
-        Effect.provide(mockHttpClient),
-      );
+      const release = yield* latestReleaseEffect;
       assert.equal(release.releaseName, "2.10.2");
       assert.equal(release.releaseDate, "2026-11-01");
       assert.deepEqual(
@@ -136,4 +140,5 @@ effectTest(
         createServerDownloads("2.10.2"),
       );
     }),
+  options,
 );
