@@ -52,12 +52,16 @@ await test("review drafts reject invalid stored values", () => {
 for (const method of ["getItem", "setItem", "removeItem"] as const) {
   await test(`review drafts survive a blocked storage.${method}`, () => {
     const storage = memoryStorage();
+    // Lose access to one operation while the other two still work.
+    const handle = Proxy.revocable(storage[method], {});
     let attempts = 0;
-    storage[method] = () => {
-      attempts++;
-      // oxlint-disable-next-line effect-native/no-throw -- Web Storage reports permission failures synchronously.
-      throw new DOMException("blocked", "SecurityError");
-    };
+    Object.defineProperty(storage, method, {
+      get() {
+        attempts++;
+        return handle.proxy;
+      },
+    });
+    handle.revoke();
     saveReviewDraft("proxy", "x", { rating: 5, body: "test" }, storage);
     assert.equal(takeReviewDraft("proxy", "x", storage), null);
     assert.equal(attempts, 1);

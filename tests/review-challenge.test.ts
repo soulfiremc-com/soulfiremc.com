@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mock } from "bun:test";
 import { Effect, Exit, Fiber } from "effect";
 import { createReviewChallenge } from "@/lib/review-challenge";
 import { effectTest } from "./effect-test";
@@ -61,26 +62,26 @@ effectTest(
   () =>
     Effect.gen(function* () {
       const challenge = createReviewChallenge();
-      const cause = new Error("Widget failed to initialize");
-      yield* assertFails(
-        challenge.execute({
-          reset() {
-            // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
-            throw cause;
-          },
-          execute() {
-            assert.fail();
-          },
-        }),
-        {
-          _tag: "ReviewChallengeError",
-          cause,
-        },
-      );
       const widget = {
         reset() {},
         execute() {},
       };
+      // The component can retain a widget handle after its iframe is gone.
+      const handle = Proxy.revocable(widget, {});
+      const reset = mock(() => {
+        handle.proxy.reset();
+      });
+      const execute = mock(() => {
+        handle.proxy.execute();
+      });
+      handle.revoke();
+      const failure = yield* Effect.flip(challenge.execute({ reset, execute }));
+      const attempt = reset.mock.results[0];
+      assert.equal(attempt?.type, "throw");
+      assert.ok(failure.cause instanceof TypeError);
+      assert.equal(failure.cause, attempt.value);
+      assert.equal(failure._tag, "ReviewChallengeError");
+      assert.equal(execute.mock.calls.length, 0);
       const pending = yield* Effect.forkChild(challenge.execute(widget), {
         startImmediately: true,
       });
