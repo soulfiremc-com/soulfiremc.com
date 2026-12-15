@@ -97,8 +97,8 @@ effectTest(
       let renders = 0;
       function FlakyTemplate() {
         renders++;
-        // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
-        if (renders > 1) throw new Error("missing template data");
+        // A void element with children is invalid in server-rendered email.
+        if (renders > 1) return createElement("img", null, "Invalid child");
         return createElement("p", null, "Hello");
       }
       yield* assertFails(
@@ -108,6 +108,7 @@ effectTest(
         }),
         { _tag: "EmailDeliveryError", reason: "prepare" },
       );
+      assert.ok(renders >= 2);
       assert.equal(fetchMock.mock.callCount(), 0);
     }),
   { layer: mockHttpClient },

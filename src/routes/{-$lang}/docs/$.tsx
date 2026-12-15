@@ -1,3 +1,4 @@
+import { requireMdxPage } from "@/lib/mdx-page";
 import {
   formatLocaleDate,
   isLocale,
@@ -296,9 +297,11 @@ function DocsMarkdownContent({
     | "title"
   >;
 }) {
-  const content = docsClient.getPage(page.path);
-  // oxlint-disable-next-line effect-native/no-throw -- A missing MDX module must reach the React render error boundary.
-  if (!content) throw new Error(`Unknown docs page: ${page.path}`);
+  const content = requireMdxPage(
+    docsClient.getPage(page.path),
+    "docs page",
+    page.path,
+  );
   const { toc } = use(content.load());
   const MdxContent = content.body;
 

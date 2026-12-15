@@ -1,3 +1,4 @@
+import { requireMdxPage } from "@/lib/mdx-page";
 import { serverEffect } from "@/lib/server-effect";
 import { Effect, Schema } from "effect";
 import { discordEmbedScript } from "@/lib/discord-embed";
@@ -51,9 +52,7 @@ function BlogPostContent({
   path: string;
   relatedPosts: RelatedPost[];
 }) {
-  const content = blogClient.get(path);
-  // oxlint-disable-next-line effect-native/no-throw -- A missing MDX module must reach the React render error boundary.
-  if (!content) throw new Error(`Unknown blog post: ${path}`);
+  const content = requireMdxPage(blogClient.get(path), "blog post", path);
   const MdxContent = content.body;
 
   return (

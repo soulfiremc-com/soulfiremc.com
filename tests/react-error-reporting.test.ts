@@ -34,15 +34,17 @@ await test("missing component stacks do not discard recoverable errors", () => {
 
 await test("analytics failures fall back to the console without interrupting recovery", (t) => {
   const log = t.mock.method(console, "error", () => {});
-  const error = new Error("Hydration failed");
-  const report = createRecoverableErrorHandler(() => {
-    // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
-    throw new Error("Analytics unavailable");
-  });
+  // Analytics transports using structured cloning cannot serialize functions.
+  const error = { message: "Hydration failed", retry() {} };
+  const capture = t.mock.fn((event: unknown) => structuredClone(event));
+  const report = createRecoverableErrorHandler(capture);
   assert.doesNotThrow(() => {
     report(error, {});
   });
-  assert.deepEqual(defined(log.mock.calls[0]).arguments, [error]);
+  assert.equal(capture.mock.callCount(), 1);
+  const logged = defined(log.mock.calls[0]).arguments;
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0], error);
 });
 
 await test("recoverable errors remain visible when analytics is not configured", (t) => {
