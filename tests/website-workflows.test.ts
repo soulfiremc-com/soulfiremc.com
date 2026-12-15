@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { mock } from "node:test";
 import { effectTest } from "./effect-test";
 import { defined } from "./support/defined";
-import { assertFails } from "./support/effect";
+import { assertFails, rejection } from "./support/effect";
+import { encodeJsonEffect } from "./support/json";
+import { runInTest } from "./support/run-in-test";
 import { Deferred, Effect, Exit, Fiber, Record as EffectRecord } from "effect";
 import { createElement } from "react";
 import { render } from "react-email";
@@ -187,7 +189,7 @@ effectTest(
       const ready = yield* Deferred.make<undefined>();
       // Page text that never arrives, so every started page stays pending.
       const blocked = yield* Deferred.make<string>();
-      const context = yield* Effect.context();
+      const runPromise = yield* runInTest;
       const pages = Array.from(
         { length: 10 },
         (_, index): DocumentationPage => ({
@@ -197,9 +199,7 @@ effectTest(
             getText: () => {
               if (++started === 4)
                 Deferred.doneUnsafe(ready, Exit.succeed(undefined));
-              return Deferred.await(blocked).pipe(
-                Effect.runPromiseWith(context),
-              );
+              return Deferred.await(blocked).pipe(runPromise);
             },
           },
         }),
@@ -363,84 +363,104 @@ effectTest(
     }),
 );
 
-await test("public failures preserve messages while excluding provider credentials and typed fields", async () => {
-  const internal = EmailDeliveryError.make({
-    reason: "transport",
-    cause: new Error("private API key"),
-  });
-  await assert.rejects(
-    internal.pipe(Effect.fail, runWebsiteEffect),
-    (error) => {
+effectTest(
+  "public failures preserve messages while excluding provider credentials and typed fields",
+  () =>
+    Effect.gen(function* () {
+      const internal = EmailDeliveryError.make({
+        reason: "transport",
+        cause: new Error("private API key"),
+      });
+      const error = yield* rejection(() =>
+        internal.pipe(Effect.fail, runWebsiteEffect),
+      );
       assert.ok(error instanceof Error);
       assert.equal(error.message, "Failed to send email");
-      assert.equal(
-        JSON.stringify(Object.getOwnPropertyDescriptors(error)).includes(
-          "private API key",
-        ),
-        false,
+      const properties = yield* encodeJsonEffect(
+        Object.getOwnPropertyDescriptors(error),
       );
+      assert.equal(properties.includes("private API key"), false);
       assert.equal(structuredClone(error).cause, undefined);
-      return true;
-    },
-  );
-  assert.ok(internal.cause instanceof Error);
-});
+      assert.ok(internal.cause instanceof Error);
+    }),
+);
 
-await test("an unreviewable item keeps its public message", async () => {
-  await assert.rejects(
-    UnreviewableItemError.make({}).pipe(Effect.fail, runWebsiteEffect),
+effectTest("an unreviewable item keeps its public message", () =>
+  assertFails(
+    Effect.promise(() =>
+      UnreviewableItemError.make({}).pipe(Effect.fail, runWebsiteEffect),
+    ),
     { message: "This item cannot be reviewed." },
-  );
-});
+  ),
+);
 
-await test("a database failure reaches callers as a generic error", async () => {
-  await assert.rejects(
-    DatabaseError.make({
-      operation: "Users.find",
-      cause: new Error("D1_ERROR: no such column: secret"),
-    }).pipe(Effect.fail, runWebsiteEffect),
+effectTest("a database failure reaches callers as a generic error", () =>
+  assertFails(
+    Effect.promise(() =>
+      DatabaseError.make({
+        operation: "Users.find",
+        cause: new Error("D1_ERROR: no such column: secret"),
+      }).pipe(Effect.fail, runWebsiteEffect),
+    ),
     { message: "Request failed" },
-  );
-});
+  ),
+);
 
-await test("defects and typed failures without a message reach callers as a generic error", async () => {
-  await assert.rejects(
-    runWebsiteEffect(
-      Effect.promise(() =>
-        Promise.reject(new Error("D1_ERROR: no such column: secret")),
+effectTest(
+  "defects and typed failures without a message reach callers as a generic error",
+  () =>
+    Effect.gen(function* () {
+      yield* assertFails(
+        Effect.promise(() =>
+          runWebsiteEffect(
+            Effect.promise(() =>
+              Promise.reject(new Error("D1_ERROR: no such column: secret")),
+            ),
+          ),
+        ),
+        { message: "Request failed" },
+      );
+      yield* assertFails(
+        Effect.promise(() =>
+          ExternalRequestError.make({
+            url: "https://example.com",
+            reason: "status",
+            status: 500,
+            retryable: false,
+          }).pipe(Effect.fail, runWebsiteEffect),
+        ),
+        { message: "Request failed" },
+      );
+    }),
+);
+
+effectTest("typed failures log as warnings and defects log as errors", () =>
+  Effect.gen(function* () {
+    const logged: string[] = [];
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        mock.method(console, "log", (...args: unknown[]) => {
+          logged.push(args.map(String).join(" "));
+        }),
       ),
-    ),
-    { message: "Request failed" },
-  );
-  await assert.rejects(
-    ExternalRequestError.make({
-      url: "https://example.com",
-      reason: "status",
-      status: 500,
-      retryable: false,
-    }).pipe(Effect.fail, runWebsiteEffect),
-    { message: "Request failed" },
-  );
-});
-
-await test("typed failures log as warnings and defects log as errors", async (t) => {
-  const logged: string[] = [];
-  const log = t.mock.method(console, "log", (...args: unknown[]) => {
-    logged.push(args.map(String).join(" "));
-  });
-  await assert.rejects(
-    EmailDeliveryError.make({ reason: "rejected", cause: "invalid" }).pipe(
-      Effect.fail,
-      runWebsiteEffect,
-    ),
-  );
-  await assert.rejects(runWebsiteEffect(Effect.die(new Error("bug"))));
-  log.mock.restore();
-  const levels = logged
-    .filter((line) => line.includes("Website effect failed"))
-    .map((line) => /\b(DEBUG|INFO|WARN|ERROR|FATAL)\b/u.exec(line)?.[1]);
-  assert.deepEqual(levels, ["WARN", "ERROR"]);
-});
+      (log) =>
+        Effect.sync(() => {
+          log.mock.restore();
+        }),
+    );
+    yield* rejection(() =>
+      EmailDeliveryError.make({ reason: "rejected", cause: "invalid" }).pipe(
+        Effect.fail,
+        runWebsiteEffect,
+      ),
+    );
+    yield* rejection(() => runWebsiteEffect(Effect.die(new Error("bug"))));
+    const levels = logged
+      .filter((line) => line.includes("Website effect failed"))
+      .map((line) => /\b(DEBUG|INFO|WARN|ERROR|FATAL)\b/u.exec(line)?.[1]);
+    assert.deepEqual(levels, ["WARN", "ERROR"]);
+  }),
+);
 
 effectTest(
   "an executing review statement settles before cancellation returns",
@@ -448,12 +468,12 @@ effectTest(
     Effect.gen(function* () {
       const started = yield* Deferred.make<undefined>();
       const statement = yield* Deferred.make<undefined>();
-      const context = yield* Effect.context();
+      const runPromise = yield* runInTest;
       let settled = false;
       const fiber = yield* Effect.forkChild(
         query("publish-review", () => {
           Deferred.doneUnsafe(started, Exit.succeed(undefined));
-          return Deferred.await(statement).pipe(Effect.runPromiseWith(context));
+          return Deferred.await(statement).pipe(runPromise);
         }).pipe(
           Effect.provideService(Database, requestDatabase),
           Effect.onExit(() =>

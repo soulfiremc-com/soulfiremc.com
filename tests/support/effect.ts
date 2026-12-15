@@ -19,3 +19,14 @@ export const assertFails = <A, E, R>(
     if (expected === undefined) assert.throws(fail);
     else assert.throws(fail, expected);
   });
+
+/**
+ * Calls a function that returns a Promise, such as a framework boundary, and
+ * gives the error it rejects with. Fails the test when it resolves instead.
+ */
+export const rejection = (run: () => Promise<unknown>) =>
+  Effect.gen(function* () {
+    const exit = yield* Effect.exit(Effect.promise(run));
+    assert.ok(Exit.isFailure(exit), "Missing expected rejection.");
+    return Cause.squash(exit.cause);
+  });
