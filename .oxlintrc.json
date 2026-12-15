@@ -710,41 +710,6 @@
         "effecttsgo/process-env": "off",
         "effecttsgo/global-json": "off"
       }
-    },
-    {
-      // Match the Effect lint coverage in .oxlint-effect.json. Configs, generated and plain
-      // JavaScript files may use async functions, the console and Effect.run*.
-      "files": [
-        "**/*.d.ts",
-        "**/*.gen.ts",
-        "**/generated/**",
-        "**/vendor/**",
-        "**/dist/**",
-        "**/build/**",
-        "**/node_modules/**",
-        "**/.repos/**",
-        "**/.source/**",
-        "**/.next/**",
-        "**/.output/**",
-        "**/.wrangler/**",
-        "**/.cloudflare/**",
-        "**/*.config.*",
-        "**/coverage/**",
-        "**/target/**",
-        "**/components/ui/**",
-        "**/*.min.js",
-        "**/public/**",
-        "**/.agents/**",
-        "**/.github/**",
-        "**/*.js",
-        "**/*.mjs",
-        "**/*.cjs"
-      ],
-      "rules": {
-        "effecttsgo/async-function": "off",
-        "effecttsgo/global-console": "off",
-        "eslint/no-restricted-properties": "off"
-      }
     }
   ],
   "settings": {
