@@ -19,12 +19,9 @@ function reviewDraftKey(itemType: ItemType, slug: string) {
 }
 
 function sessionDraftStorage(): DraftStorage | null {
-  try {
-    return typeof window === "undefined" ? null : globalThis.sessionStorage;
-  } catch {
-    // Storage access throws when the browser blocks site data.
-    return null;
-  }
+  return Result.try(() =>
+    typeof window === "undefined" ? null : globalThis.sessionStorage,
+  ).pipe(Result.getOrElse(() => null));
 }
 
 /** Keep an unsent review while the visitor signs in. */
@@ -34,14 +31,12 @@ export function saveReviewDraft(
   draft: ReviewDraft,
   storage = sessionDraftStorage(),
 ) {
-  try {
-    storage?.setItem(
-      reviewDraftKey(itemType, slug),
-      Result.getOrThrow(encodeDraft(draft)),
-    );
-  } catch {
-    // A full or blocked storage only loses the draft.
-  }
+  // A full or blocked storage only loses the draft.
+  Result.try(() => {
+    const encoded = encodeDraft(draft);
+    if (Result.isSuccess(encoded))
+      storage?.setItem(reviewDraftKey(itemType, slug), encoded.success);
+  });
 }
 
 /** Read and remove a saved draft, so it restores only once. */
@@ -51,7 +46,7 @@ export function takeReviewDraft(
   storage = sessionDraftStorage(),
 ): ReviewDraft | null {
   const key = reviewDraftKey(itemType, slug);
-  try {
+  return Result.try(() => {
     const value = storage?.getItem(key);
     storage?.removeItem(key);
     if (!value) return null;
@@ -59,7 +54,5 @@ export function takeReviewDraft(
       Option.map(({ rating, body }) => ({ rating, body: body.slice(0, 2000) })),
       Option.getOrNull,
     );
-  } catch {
-    return null;
-  }
+  }).pipe(Result.getOrElse(() => null));
 }

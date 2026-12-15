@@ -97,6 +97,7 @@ effectTest(
       let renders = 0;
       function FlakyTemplate() {
         renders++;
+        // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
         if (renders > 1) throw new Error("missing template data");
         return createElement("p", null, "Hello");
       }

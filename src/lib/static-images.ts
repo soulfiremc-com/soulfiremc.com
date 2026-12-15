@@ -15,6 +15,7 @@ function selectVariant(
 ) {
   const variant =
     variants.find((candidate) => candidate.width >= width) ?? variants.at(-1);
+  // oxlint-disable-next-line effect-native/no-throw -- Rendering requires at least one generated image variant.
   if (!variant) throw new Error("A static image needs at least one variant");
   return variant;
 }

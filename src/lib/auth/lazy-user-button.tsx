@@ -1,3 +1,7 @@
+import { useAtomSet } from "@effect/atom-react";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { Effect } from "effect";
+import { routeRequest } from "@/lib/effect-runtime";
 import type { User } from "better-auth";
 import { useQuery } from "@tanstack/react-query";
 import { User2 } from "lucide-react";
@@ -23,20 +27,23 @@ type UserMenuComponent = ComponentType<{ withProviders: boolean }>;
 const AuthUiProvidersContext = createContext(false);
 export const AuthUiProvidersMounted = AuthUiProvidersContext.Provider;
 
-let userMenu: Promise<UserMenuComponent> | undefined;
+let userMenu: Promise<typeof import("./user-menu")> | undefined;
 let loadedUserMenu: UserMenuComponent | undefined;
 
-function loadUserMenu(): Promise<UserMenuComponent> {
-  userMenu ??= import("./user-menu").then(
-    (module) => (loadedUserMenu = module.UserMenu),
-    (error: unknown) => {
-      // A failed chunk load may be temporary, so the next intent retries.
-      userMenu = undefined;
-      throw error;
-    },
-  );
-  return userMenu;
-}
+const menuAtom = websiteRuntime.fn(
+  ({ show }: { show: (menu: UserMenuComponent) => void }) =>
+    Effect.gen(function* () {
+      const request = (userMenu ??= import("./user-menu"));
+      const result = yield* Effect.option(routeRequest(() => request));
+      if (result._tag === "None") {
+        // The light button stays and the next intent retries the load.
+        if (userMenu === request) userMenu = undefined;
+        return;
+      }
+      loadedUserMenu = result.value.UserMenu;
+      show(loadedUserMenu);
+    }),
+);
 
 function SessionAvatar() {
   // Not Better Auth UI's `useSession`: importing it would load that whole
@@ -81,17 +88,17 @@ export function HeaderUserButton() {
   const container = useRef<HTMLSpanElement>(null);
   const handoff = useRef({ focus: false, open: false });
 
+  const loadMenu = useAtomSet(menuAtom);
   const activate = useCallback(() => {
-    loadUserMenu()
-      .then((component) => {
+    loadMenu({
+      show: (component) => {
         handoff.current.focus ||=
           !!lightButton.current &&
           document.activeElement === lightButton.current;
         setMenu(() => component);
-      })
-      // The light button stays, and the next intent retries the load.
-      .catch(() => undefined);
-  }, []);
+      },
+    });
+  }, [loadMenu]);
 
   // Auth pages already load Better Auth UI, so they show the full menu at once.
   useEffect(() => {

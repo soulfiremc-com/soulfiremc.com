@@ -1,3 +1,4 @@
+import { prefetchQuery } from "@/lib/effect-runtime";
 import { translate, type MessageKey } from "@/lib/messages";
 import { isLocale } from "@/lib/i18n";
 import { localizeProviderJsonLd } from "@/lib/provider-i18n";
@@ -10,7 +11,7 @@ import { Schema, Effect, Result } from "effect";
 import { usePartnerListViewed } from "@/hooks/use-partner-list-viewed";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
-import { noop, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   CatchBoundary,
   createFileRoute,
@@ -653,7 +654,9 @@ export const Route = createFileRoute("/{-$lang}/get-proxies/")({
     middlewares: [stripSearchParams({ badges: [], sort: "default" })],
   },
   loader: ({ context }) => {
-    void context.queryClient.query(proxyReviewsQueryOptions).catch(noop);
+    void prefetchQuery(() =>
+      context.queryClient.query(proxyReviewsQueryOptions),
+    );
   },
   head: ({ params }) => {
     const locale = isLocale(params.lang) ? params.lang : "en";

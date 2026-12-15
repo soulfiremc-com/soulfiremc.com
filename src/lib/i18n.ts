@@ -82,6 +82,7 @@ export function docFileInfo(file: string) {
   const match = /^(.*?)(?:\.(en|de|pl|ru))?\.mdx?$/u.exec(
     file.replaceAll("\\", "/"),
   );
+  // oxlint-disable-next-line effect-native/no-throw -- The docs index requires a valid Markdown filename for every page.
   if (!match) throw new Error(`Invalid documentation file: ${file}`);
   const [, base = "", localeSuffix] = match;
   const locale = isLocale(localeSuffix) ? localeSuffix : "en";

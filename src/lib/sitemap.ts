@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { splitLocalePath } from "./i18n.ts";
 
 const DAILY_PAGES = new Set([
@@ -18,11 +19,12 @@ const REDIRECT_PAGES = new Set([
 ]);
 
 export function shouldPrerenderPage(path: string) {
-  try {
-    if (new URL(path, "https://soulfiremc.com").pathname !== path) return false;
-  } catch {
+  if (
+    Result.try(() => new URL(path, "https://soulfiremc.com").pathname).pipe(
+      Result.getOrUndefined,
+    ) !== path
+  )
     return false;
-  }
 
   return (
     path.startsWith("/") &&
@@ -88,11 +90,9 @@ function isIndexableCanonicalPage(path: string, html: string, host: string) {
   const href = getAttribute(canonicalLink, "href");
   if (!href) return false;
 
-  try {
-    return new URL(href, host).href === new URL(path, host).href;
-  } catch {
-    return false;
-  }
+  return Result.try(
+    () => new URL(href, host).href === new URL(path, host).href,
+  ).pipe(Result.getOrElse(() => false));
 }
 
 export function getRenderedPageSitemap(

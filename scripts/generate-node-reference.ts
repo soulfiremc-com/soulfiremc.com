@@ -14,12 +14,7 @@ import {
   type NodePort,
 } from "./lib/java-metadata";
 import { runMain } from "./lib/run-main";
-import {
-  encodeJson,
-  encodePrettyJson,
-  scriptError,
-  trySync,
-} from "./lib/script-error";
+import { encodeJson, encodePrettyJson, scriptError } from "./lib/script-error";
 import { itemAt } from "../src/lib/item-at";
 
 type Node = {
@@ -86,8 +81,8 @@ const readNodeSources = Effect.fn("readNodeSources")(function* (
   };
 });
 
-/** Parses the registered nodes and categories. Throws on unsupported metadata. */
-function parseNodeMetadata({
+/** Parses the registered nodes and categories. Rejects unsupported metadata. */
+const parseNodeMetadata = Effect.fn("parseNodeMetadata")(function* ({
   nodes: sources,
   standardPorts,
   categoryRegistry,
@@ -96,13 +91,13 @@ function parseNodeMetadata({
   standardPorts: string;
   categoryRegistry: string;
 }) {
-  const constants = EffectRecord.fromEntries(
-    [...standardPorts.matchAll(/String (\w+) = ("[^"]+")/gu)].map((match) => {
-      const name = match[1];
-      if (name === undefined) throw new Error("Invalid StandardPorts constant");
-      return [name, javaString(match[2])] as const;
-    }),
-  );
+  const constants: Record<string, string> = {};
+  for (const match of standardPorts.matchAll(/String (\w+) = ("[^"]+")/gu)) {
+    const name = match[1];
+    if (name === undefined)
+      return yield* scriptError("Invalid StandardPorts constant");
+    constants[name] = yield* Effect.fromResult(javaString(match[2]));
+  }
   const categories = [
     ...categoryRegistry.matchAll(
       /(\w+) = register\(\s*NodeCategory.of\("([^"]+)", "([^"]+)"/gu,
@@ -112,12 +107,13 @@ function parseNodeMetadata({
     id: itemAt(match, 2),
     name: itemAt(match, 3),
   }));
-  const nodes: Node[] = sources.map(({ className, file, source }) => {
+  const nodes: Node[] = [];
+  for (const { className, file, source } of sources) {
     const metadata =
       /METADATA\s*=\s*NodeMetadata.builder\(\)([\s\S]*?)\.build\(\);/u.exec(
         source,
       );
-    if (!metadata) throw new Error(`Missing metadata: ${className}`);
+    if (!metadata) return yield* scriptError(`Missing metadata: ${className}`);
     const node: Node = {
       type: "",
       name: "",
@@ -130,38 +126,42 @@ function parseNodeMetadata({
       outputs: [],
       source: `${sdkRepository}/blob/${sdkRevision}/${file}`,
     };
-    for (const call of builderCalls(itemAt(metadata, 1))) {
+    const calls = yield* Effect.fromResult(builderCalls(itemAt(metadata, 1)));
+    for (const call of calls) {
       switch (call.name) {
         case "type": {
-          node.type = javaString(call.args[0]);
+          node.type = yield* Effect.fromResult(javaString(call.args[0]));
           break;
         }
         case "displayName": {
-          node.name = javaString(call.args[0]);
+          node.name = yield* Effect.fromResult(javaString(call.args[0]));
           break;
         }
         case "description": {
-          node.description = javaString(call.args[0]);
+          node.description = yield* Effect.fromResult(javaString(call.args[0]));
           break;
         }
         case "category": {
           const category = categories.find(
             (item) => call.args[0] === `CategoryRegistry.${item.constant}`,
           );
-          if (!category) throw new Error(`Unknown category in ${className}`);
+          if (!category)
+            return yield* scriptError(`Unknown category in ${className}`);
           node.category = category.id;
           break;
         }
         case "addInputs": {
-          node.inputs.push(
-            ...call.args.map((arg) => parsePort(arg, constants)),
-          );
+          for (const arg of call.args) {
+            const port = yield* Effect.fromResult(parsePort(arg, constants));
+            node.inputs.push(port);
+          }
           break;
         }
         case "addOutputs": {
-          node.outputs.push(
-            ...call.args.map((arg) => parsePort(arg, constants)),
-          );
+          for (const arg of call.args) {
+            const port = yield* Effect.fromResult(parsePort(arg, constants));
+            node.outputs.push(port);
+          }
           break;
         }
         case "isTrigger": {
@@ -175,11 +175,12 @@ function parseNodeMetadata({
         case "keywords":
         case "addKeywords": {
           // Search aliases, such as names from earlier releases.
-          node.keywords.push(
-            ...[...call.args.join(",").matchAll(/"(?:[^"\\]|\\.)*"/gu)].map(
-              (match) => javaString(match[0]),
-            ),
-          );
+          for (const match of call.args
+            .join(",")
+            .matchAll(/"(?:[^"\\]|\\.)*"/gu)) {
+            const keyword = yield* Effect.fromResult(javaString(match[0]));
+            node.keywords.push(keyword);
+          }
           break;
         }
         case "icon":
@@ -189,22 +190,22 @@ function parseNodeMetadata({
           break;
         }
         default: {
-          throw new Error(`Unsupported metadata field: ${call.name}`);
+          return yield* scriptError(`Unsupported metadata field: ${call.name}`);
         }
       }
     }
     if (!node.type || !node.name || !node.category || !node.description)
-      throw new Error(`Incomplete metadata: ${className}`);
+      return yield* scriptError(`Incomplete metadata: ${className}`);
     for (const ports of [node.inputs, node.outputs]) {
       if (new Set(ports.map((port) => port.id)).size !== ports.length)
-        throw new Error(`Duplicate port: ${className}`);
+        return yield* scriptError(`Duplicate port: ${className}`);
     }
-    return node;
-  });
+    nodes.push(node);
+  }
   if (new Set(nodes.map((node) => node.type)).size !== nodes.length)
-    throw new Error("Duplicate node type");
+    return yield* scriptError("Duplicate node type");
   return { categories, nodes };
-}
+});
 
 const codeCell = (value: string) =>
   value.replaceAll("|", String.raw`\|`).replaceAll("\n", " ");
@@ -252,9 +253,7 @@ const generateNodeReference = Effect.fn("generateNodeReference")(function* () {
   const path = yield* Path.Path;
   const checkout = yield* sdkSource();
   const sources = yield* readNodeSources(checkout);
-  const { categories, nodes } = yield* trySync(() =>
-    parseNodeMetadata(sources),
-  );
+  const { categories, nodes } = yield* parseNodeMetadata(sources);
   const categoryPages = categories
     .map((category) => ({
       category,

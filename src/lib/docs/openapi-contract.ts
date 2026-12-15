@@ -28,6 +28,7 @@ export function referencedSchemas(
         .replaceAll("~0", "~");
       if (!EffectRecord.has(result, name)) {
         if (!EffectRecord.has(schemas, name))
+          // oxlint-disable-next-line effect-native/no-throw -- An incomplete OpenAPI document cannot be serialized as a valid contract.
           throw new Error(`Missing OpenAPI schema: ${name}`);
         result[name] = schemas[name];
         visit(schemas[name]);

@@ -1,5 +1,5 @@
 import { SecureRandom } from "effect/crypto";
-import { Config, ConfigProvider, Effect, Schema } from "effect";
+import { Config, ConfigProvider, Effect, Schema, Result } from "effect";
 import { FetchHttpClient, HttpBody, HttpClientRequest } from "effect/http";
 import { requestJson } from "@/lib/backend-http";
 
@@ -48,12 +48,9 @@ export function getTurnstileRemoteIp(headers: Headers): string | null {
 
 /** Siteverify reports a bare hostname, but the Host header can include a port. */
 export function getExpectedTurnstileHostname(host: string): string | null {
-  let normalizedHostname: string;
-  try {
-    normalizedHostname = new URL(`http://${host}`).hostname;
-  } catch {
-    normalizedHostname = host.toLowerCase();
-  }
+  const normalizedHostname = Result.try(
+    () => new URL(`http://${host}`).hostname,
+  ).pipe(Result.getOrElse(() => host.toLowerCase()));
   if (LOCAL_HOSTNAMES.has(normalizedHostname)) {
     return null;
   }

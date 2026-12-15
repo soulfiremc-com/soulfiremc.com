@@ -1,12 +1,14 @@
 "use client"
 
+import { Result } from "effect"
+
 import {
   createBrowserTablePersistenceAdapters,
   parseTableColumnVisibility,
   parseTableUrlState,
   serializeTableColumnVisibility,
   serializeTableUrlState,
-  type TablePersistenceAdapters
+  type TablePersistenceAdapters,
 } from "@better-auth-ui/core"
 import { useCreateAtom, useSelector } from "@tanstack/react-store"
 import {
@@ -16,7 +18,7 @@ import {
   type PaginationState,
   type RowSelectionState,
   type SortingState,
-  type Updater
+  type Updater,
 } from "@tanstack/react-table"
 import {
   type MutableRefObject,
@@ -24,7 +26,7 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState
+  useState,
 } from "react"
 import { ORGANIZATION_TABLE_PAGE_SIZE } from "./organization-table"
 
@@ -42,15 +44,13 @@ function readColumnVisibility(
   stateKey: string,
   allowedColumnIds?: readonly string[]
 ): ColumnVisibilityState {
-  try {
+  return Result.try(() => {
     const value =
       adapters.storage?.read(
         `${TABLE_STATE_STORAGE_PREFIX}:${stateKey}:columns`
       ) ?? null
     return parseTableColumnVisibility(value, allowedColumnIds)
-  } catch {
-    return {}
-  }
+  }).pipe(Result.getOrElse(() => ({})))
 }
 
 function writeUrlState(
@@ -97,7 +97,7 @@ export function useOrganizationTableState(
   const globalFilterAtom = useCreateAtom("")
   const paginationAtom = useCreateAtom<PaginationState>({
     pageIndex: 0,
-    pageSize: defaultPageSize
+    pageSize: defaultPageSize,
   })
   const rowSelectionAtom = useCreateAtom<RowSelectionState>({})
   const sortingAtom = useCreateAtom<SortingState>([])
@@ -120,7 +120,7 @@ export function useOrganizationTableState(
       globalFilter: globalFilterAtom,
       pagination: paginationAtom,
       rowSelection: rowSelectionAtom,
-      sorting: sortingAtom
+      sorting: sortingAtom,
     }),
     [
       columnFiltersAtom,
@@ -128,7 +128,7 @@ export function useOrganizationTableState(
       globalFilterAtom,
       paginationAtom,
       rowSelectionAtom,
-      sortingAtom
+      sortingAtom,
     ]
   )
 
@@ -175,7 +175,7 @@ export function useOrganizationTableState(
       columnFiltersAtom.subscribe(resetPage),
       globalFilterAtom.subscribe(resetPage),
       sortingAtom.subscribe(resetPage),
-      paginationAtom.subscribe(() => rowSelectionAtom.set({}))
+      paginationAtom.subscribe(() => rowSelectionAtom.set({})),
     ]
 
     return () => {
@@ -186,7 +186,7 @@ export function useOrganizationTableState(
     globalFilterAtom,
     paginationAtom,
     rowSelectionAtom,
-    sortingAtom
+    sortingAtom,
   ])
 
   useEffect(() => {
@@ -199,7 +199,7 @@ export function useOrganizationTableState(
         columnFilters,
         globalFilter,
         pagination,
-        sorting
+        sorting,
       },
       syncedSearch
     )
@@ -211,19 +211,18 @@ export function useOrganizationTableState(
     pagination,
     sorting,
     stateKey,
-    urlReady
+    urlReady,
   ])
 
   useEffect(() => {
     if (!urlReady || !visibilityReady) return
-    try {
+    // Browsers can disable storage while still allowing the table to work.
+    Result.try(() => {
       adapters.storage?.write(
         `${TABLE_STATE_STORAGE_PREFIX}:${stateKey}:columns`,
         serializeTableColumnVisibility(columnVisibility)
       )
-    } catch {
-      // Browsers can disable storage while still allowing the table to work.
-    }
+    })
   }, [adapters, columnVisibility, stateKey, urlReady, visibilityReady])
 
   useEffect(() => {
@@ -263,7 +262,7 @@ export function useOrganizationTableState(
     sortingAtom,
     stableAllowedColumnIds,
     stateKey,
-    urlStateToken
+    urlStateToken,
   ])
 
   return {
@@ -280,7 +279,7 @@ export function useOrganizationTableState(
     setGlobalFilter,
     setPagination,
     setRowSelection: rowSelectionAtom.set,
-    setSorting
+    setSorting,
   }
 }
 

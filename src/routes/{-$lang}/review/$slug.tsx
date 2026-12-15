@@ -34,6 +34,7 @@ import { getPageMeta } from "@/lib/seo";
 export const Route = createFileRoute("/{-$lang}/review/$slug")({
   loader: ({ params }) => {
     const target = getReviewTarget(params.slug);
+    // oxlint-disable-next-line effect-native/no-throw -- TanStack consumes this synchronous route signal. Returning it fails Start serialization.
     if (!target) throw notFound();
     return target;
   },

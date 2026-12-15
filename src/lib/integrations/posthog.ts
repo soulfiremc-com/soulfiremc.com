@@ -1,4 +1,9 @@
-import { Effect, Option, Schema } from "effect";
+import {
+  runWebsiteEffect,
+  routeRequest,
+  RouteLoadError,
+} from "@/lib/effect-runtime";
+import { Effect, Option, Schema, Result } from "effect";
 import type { PostHog, Properties } from "posthog-js";
 import type {
   AnalyticsEventCatalog,
@@ -25,7 +30,7 @@ const decodeConsent = Schema.decodeOption(
 /** Reads the stored consent choice without loading posthog-js. */
 export function readAnalyticsConsent(): AnalyticsConsent {
   if (!isPostHogConfigured || typeof window === "undefined") return "pending";
-  try {
+  return Result.try((): AnalyticsConsent => {
     const raw = globalThis.localStorage.getItem(CONSENT_STORAGE_KEY);
     if (raw === null) return "pending";
     const stored = decodeConsent(raw);
@@ -34,10 +39,8 @@ export function readAnalyticsConsent(): AnalyticsConsent {
     const value = String(stored.value).toLowerCase();
     if (["1", "true", "yes"].includes(value)) return "granted";
     if (["0", "false", "no"].includes(value)) return "denied";
-  } catch {
-    // Unreadable storage behaves like a first visit.
-  }
-  return "pending";
+    return "pending";
+  }).pipe(Result.getOrElse((): AnalyticsConsent => "pending"));
 }
 
 let client: Promise<PostHog | null> | null = null;
@@ -51,48 +54,58 @@ function loadPostHog(): Promise<PostHog | null> {
     return Promise.resolve(null);
   }
 
-  client ??= import("posthog-js")
-    .then(({ default: posthog }) => {
-      posthog.init(POSTHOG_KEY, {
-        before_send: [
-          filterExceptionNoise,
-          attributeWebVitals,
-          redactSecretUrls,
-        ],
-        api_host: "https://t.soulfiremc.com",
-        ui_host: "https://eu.posthog.com",
-        defaults: "2025-05-24",
-        capture_exceptions: true,
-        debug: import.meta.env.DEV,
-        cookieless_mode: "on_reject",
-        loaded: (instance) => {
-          instance.register({ app_version: import.meta.env.VITE_APP_VERSION });
-        },
-      });
-      // With pending consent, cookieless_mode "on_reject" drops every capture,
-      // so queued errors wait until the visitor answers the banner.
-      if (posthog.is_capturing()) flushEarlyExceptions(posthog);
-      return posthog;
-    })
-    .catch(() => {
-      // A failed chunk load may be temporary, so a later call can retry.
-      client = null;
-      return null;
-    });
+  client ??= runWebsiteEffect(
+    routeRequest(() => import("posthog-js")).pipe(
+      Effect.flatMap(({ default: posthog }) =>
+        Effect.try({
+          try: () => {
+            posthog.init(POSTHOG_KEY, {
+              before_send: [
+                filterExceptionNoise,
+                attributeWebVitals,
+                redactSecretUrls,
+              ],
+              api_host: "https://t.soulfiremc.com",
+              ui_host: "https://eu.posthog.com",
+              defaults: "2025-05-24",
+              capture_exceptions: true,
+              debug: import.meta.env.DEV,
+              cookieless_mode: "on_reject",
+              loaded: (instance) => {
+                instance.register({
+                  app_version: import.meta.env.VITE_APP_VERSION,
+                });
+              },
+            });
+            // With pending consent, cookieless_mode "on_reject" drops every capture,
+            // so queued errors wait until the visitor answers the banner.
+            if (posthog.is_capturing()) flushEarlyExceptions(posthog);
+            return posthog;
+          },
+          catch: (cause) => RouteLoadError.make({ cause }),
+        }),
+      ),
+      Effect.orElseSucceed(() => {
+        // A failed chunk load may be temporary, so a later call can retry.
+        client = null;
+        return null;
+      }),
+    ),
+  );
   return client;
 }
 
 /** Stores the visitor's banner choice and sends errors queued before it. */
-export function applyAnalyticsConsent(
-  status: "granted" | "denied",
-): Promise<PostHog | null> {
-  return loadPostHog().then((posthog) => {
-    if (!posthog) return null;
-    if (status === "granted") posthog.opt_in_capturing();
-    else posthog.opt_out_capturing();
-    flushEarlyExceptions(posthog);
-    return posthog;
-  });
+export function applyAnalyticsConsent(status: "granted" | "denied") {
+  return Effect.promise(loadPostHog).pipe(
+    Effect.map((posthog) => {
+      if (!posthog) return null;
+      if (status === "granted") posthog.opt_in_capturing();
+      else posthog.opt_out_capturing();
+      flushEarlyExceptions(posthog);
+      return posthog;
+    }),
+  );
 }
 
 /**
@@ -104,7 +117,11 @@ export function captureAnalyticsEvent<Event extends AnalyticsEventName>(
   properties: AnalyticsEventCatalog[Event],
 ) {
   if (readAnalyticsConsent() === "pending") return;
-  void loadPostHog().then((posthog) => posthog?.capture(event, properties));
+  void runWebsiteEffect(
+    Effect.promise(loadPostHog).pipe(
+      Effect.map((posthog) => posthog?.capture(event, properties)),
+    ),
+  );
 }
 
 type PendingException = { error: unknown; properties: Properties };
@@ -157,9 +174,10 @@ export function captureAnalyticsException(
     void loadPostHog();
     return;
   }
-  // oxlint-disable-next-line promise/no-promise-in-callback -- error is the reported exception, not a Node-style callback error
-  void loadPostHog().then((posthog) =>
-    posthog?.captureException(error, withContext),
+  void runWebsiteEffect(
+    Effect.promise(loadPostHog).pipe(
+      Effect.map((posthog) => posthog?.captureException(error, withContext)),
+    ),
   );
 }
 

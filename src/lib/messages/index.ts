@@ -1,4 +1,5 @@
-import { Record as EffectRecord } from "effect";
+import { runWebsiteEffect, routeRequest } from "@/lib/effect-runtime";
+import { Record as EffectRecord, Effect } from "effect";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import en from "./en.json";
 import de from "./de.json";
@@ -47,15 +48,21 @@ export function loadMessages(locale: Locale): Promise<void> | undefined {
 }
 
 function importCatalog(locale: LazyLocale) {
-  return catalogLoaders[locale]()
-    .then((catalog) => {
-      catalogs[locale] = catalog.default;
-      return undefined;
-    })
-    .finally(() => {
-      // The catalog is cached after success, and a failed load can retry.
-      pendingLoads.delete(locale);
-    });
+  return runWebsiteEffect(
+    routeRequest(() => catalogLoaders[locale]()).pipe(
+      Effect.andThen((catalog) =>
+        Effect.sync(() => {
+          catalogs[locale] = catalog.default;
+        }),
+      ),
+      Effect.ensuring(
+        Effect.sync(() => {
+          // The catalog is cached after success, and a failed load can retry.
+          pendingLoads.delete(locale);
+        }),
+      ),
+    ),
+  );
 }
 
 export function isMessageKey(value: string): value is MessageKey {

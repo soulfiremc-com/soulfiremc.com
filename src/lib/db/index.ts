@@ -23,6 +23,7 @@ function createDatabase(target: "primary" | "reviews") {
     get(_target, property): unknown {
       const context = databaseStorage.getStore();
       if (!context) {
+        // oxlint-disable-next-line effect-native/no-throw -- The Drizzle proxy must reject access outside a Worker request synchronously.
         throw new Error("Database access requires a Worker request context.");
       }
       const binding = context[target];

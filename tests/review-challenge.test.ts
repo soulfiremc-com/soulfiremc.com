@@ -65,6 +65,7 @@ effectTest(
       yield* assertFails(
         challenge.execute({
           reset() {
+            // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
             throw cause;
           },
           execute() {

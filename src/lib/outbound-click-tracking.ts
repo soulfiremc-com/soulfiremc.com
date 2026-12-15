@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { locales } from "@/lib/i18n";
 import { captureAnalyticsEvent } from "@/lib/integrations/posthog";
 import { buildOutboundLinkClickedProperties } from "@/lib/outbound-links";
@@ -18,7 +19,8 @@ function onLinkActivated(event: MouseEvent) {
   const link = event.target.closest("a[href]");
   if (!(link instanceof HTMLAnchorElement)) return;
 
-  try {
+  // Measurement must never stop the visitor from following a link.
+  Result.try(() => {
     const properties = buildOutboundLinkClickedProperties({
       href: link.href,
       dataset: link.dataset,
@@ -30,9 +32,7 @@ function onLinkActivated(event: MouseEvent) {
     if (link.ping && !browserSendsPings()) {
       navigator.sendBeacon(link.ping);
     }
-  } catch {
-    // Measurement must never stop the visitor from following a link.
-  }
+  });
 }
 
 /**

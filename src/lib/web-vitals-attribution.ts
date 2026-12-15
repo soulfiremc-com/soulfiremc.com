@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type { CaptureResult } from "posthog-js";
 
 const METRICS = ["CLS", "FCP", "INP", "LCP"] as const;
@@ -10,12 +11,10 @@ function getNavigationUrl(measurement: unknown): URL | null {
     Reflect.get(measurement, "$current_url");
   if (typeof value !== "string") return null;
 
-  try {
+  return Result.try(() => {
     const url = new URL(value);
     return url.protocol === "https:" || url.protocol === "http:" ? url : null;
-  } catch {
-    return null;
-  }
+  }).pipe(Result.getOrElse(() => null));
 }
 
 export function attributeWebVitals(

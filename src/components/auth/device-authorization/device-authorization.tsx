@@ -1,5 +1,8 @@
 "use client";
-
+import { useAtomSet } from "@effect/atom-react";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { Effect } from "effect";
+import { routeRequest } from "@/lib/effect-runtime";
 import type {
   DeviceAuthorizationAuthClient,
   DeviceAuthorizationLocalization,
@@ -48,6 +51,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { deviceAuthorizationPlugin } from "@/lib/auth/device-authorization-plugin";
 import { cn } from "@/lib/utils";
 import { useAuthForm } from "../auth-form";
+
+const autoSubmitAtom = websiteRuntime.fn(
+  ({ submit }: { submit: () => Promise<unknown> | undefined }) =>
+    routeRequest(() => Promise.resolve(submit())).pipe(Effect.ignore),
+);
 
 type DeviceAuthorizationStep = "code" | "approval" | "approved" | "denied";
 
@@ -308,6 +316,7 @@ function DeviceCodeForm({
   const groupBreak = Math.ceil(userCodeLength / 2);
   const firstGroup = slots.slice(0, groupBreak);
   const secondGroup = slots.slice(groupBreak);
+  const autoSubmit = useAtomSet(autoSubmitAtom);
   const errorId = "device-code-error";
   const form = useAuthForm({
     defaultValues: { userCode: initialUserCode },
@@ -321,9 +330,15 @@ function DeviceCodeForm({
   useEffect(() => {
     form.setFieldValue("userCode", initialUserCode);
     if (initialUserCode.length === userCodeLength) {
-      void onSubmitCode(initialUserCode)?.catch(() => undefined);
+      autoSubmit({ submit: () => onSubmitCode(initialUserCode) });
     }
-  }, [form.setFieldValue, initialUserCode, onSubmitCode, userCodeLength]);
+  }, [
+    autoSubmit,
+    form.setFieldValue,
+    initialUserCode,
+    onSubmitCode,
+    userCodeLength,
+  ]);
 
   return (
     <Card className={className}>
@@ -367,7 +382,7 @@ function DeviceCodeForm({
                         field.handleChange(nextCode);
                         onCodeChange(nextCode);
                         if (nextCode.length === userCodeLength)
-                          void onSubmitCode(nextCode)?.catch(() => undefined);
+                          autoSubmit({ submit: () => onSubmitCode(nextCode) });
                       }}
                     >
                       <InputOTPGroup>

@@ -1,5 +1,5 @@
 import type { Deferred } from "effect";
-import { Config, ConfigProvider, Effect, Schema } from "effect";
+import { Config, ConfigProvider, Effect, Schema, Result } from "effect";
 import {
   FetchHttpClient,
   HttpBody,
@@ -144,11 +144,9 @@ export const pushLinkedRoleMetadataEffect = Effect.fn("pushLinkedRoleMetadata")(
 );
 
 function normalizeInviteUrl(url: string): string | null {
-  try {
-    return new URL(url).toString();
-  } catch {
-    return null;
-  }
+  return Result.try(() => new URL(url).toString()).pipe(
+    Result.getOrElse(() => null),
+  );
 }
 
 function getDiscordCacheKey(namespace: string, key: string): string {

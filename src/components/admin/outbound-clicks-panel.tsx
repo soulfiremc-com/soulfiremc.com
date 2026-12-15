@@ -5,11 +5,7 @@ import { lazy, Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n-react";
 
-const LazyOutboundClicks = lazy(() =>
-  import("./outbound-clicks").then(({ OutboundClicks }) => ({
-    default: OutboundClicks,
-  })),
-);
+const LazyOutboundClicks = lazy(() => import("./outbound-clicks"));
 
 export function OutboundClicksTabLabel() {
   const t = useT();

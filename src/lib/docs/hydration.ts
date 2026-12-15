@@ -1,10 +1,11 @@
+import { runWebsiteEffect, routeRequest } from "@/lib/effect-runtime";
+import { Effect } from "effect";
+
 const docsContentPathAttribute = "data-docs-content-path";
 
 type ContentPreloader = (path: string) => Promise<unknown> | undefined;
 
 let preloadContent: ContentPreloader | undefined;
-
-const ignore = () => undefined;
 
 export function setDocsContentPreloader(preloader: ContentPreloader) {
   preloadContent = preloader;
@@ -25,9 +26,7 @@ export function preloadDocsContentForHydration(
   if (!path || !preloader) return Promise.resolve();
 
   // React loads the content again while rendering and reports the failure.
-  try {
-    return Promise.resolve(preloader(path)).then(ignore).catch(ignore);
-  } catch {
-    return Promise.resolve();
-  }
+  return runWebsiteEffect(
+    routeRequest(() => Promise.resolve(preloader(path))).pipe(Effect.ignore),
+  );
 }

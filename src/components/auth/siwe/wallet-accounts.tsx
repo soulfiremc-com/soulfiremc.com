@@ -37,6 +37,7 @@ const shortAddress = (address: string) =>
   address.length > 14 ? `${address.slice(0, 8)}…${address.slice(-6)}` : address;
 
 const requireWalletManager = (manager?: SiweWalletManager) => {
+  // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
   if (!manager) throw new Error("SIWE wallet management is not configured.");
   return manager;
 };

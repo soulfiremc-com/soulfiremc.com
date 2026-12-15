@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { runWebsiteEffect, routeRequest } from "@/lib/effect-runtime";
 import { environmentManager, QueryClient } from "@tanstack/react-query";
 import { createRouter, deepEqual } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
@@ -31,13 +33,26 @@ export function getRouter() {
     context: {
       queryClient,
     },
-    hydrate: () =>
-      Promise.all([
-        preloadDocsContentForHydration(),
-        preloadAuthUiForHydration(),
-        // Server-rendered text must match the first client render.
-        loadMessages(splitLocalePath(globalThis.location.pathname).locale),
-      ]).then(() => undefined),
+    hydrate: (): Promise<void> =>
+      runWebsiteEffect(
+        Effect.all(
+          [
+            routeRequest(() => preloadDocsContentForHydration()),
+            isAuthUiPath(globalThis.location.pathname)
+              ? routeRequest(preloadAuthUi).pipe(Effect.ignore)
+              : Effect.void,
+            // Server-rendered text must match the first client render.
+            routeRequest(() =>
+              Promise.resolve(
+                loadMessages(
+                  splitLocalePath(globalThis.location.pathname).locale,
+                ),
+              ),
+            ),
+          ],
+          { concurrency: "unbounded", discard: true },
+        ),
+      ),
   });
 
   // Auth forms and settings cards load on demand. Start that load with the
@@ -52,11 +67,4 @@ export function getRouter() {
   });
 
   return router;
-}
-
-/** Loads the auth UI of a server-rendered auth page before React hydrates. */
-function preloadAuthUiForHydration() {
-  if (!isAuthUiPath(globalThis.location.pathname)) return undefined;
-  // React loads the components again while rendering and reports a failure.
-  return preloadAuthUi().catch(() => undefined);
 }

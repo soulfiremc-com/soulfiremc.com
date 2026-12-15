@@ -1,3 +1,4 @@
+import { prefetchQuery } from "@/lib/effect-runtime";
 import { translate, resolveMessage, type MessageKey } from "@/lib/messages";
 import { isLocale, localizePath, type Locale } from "@/lib/i18n";
 import {
@@ -8,7 +9,7 @@ import {
 import { useT, useLocale } from "@/lib/i18n-react";
 import { discordEmbedScript } from "@/lib/discord-embed";
 import { SiDiscord, SiTrustpilot } from "@icons-pack/react-simple-icons";
-import { noop, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   CatchBoundary,
   createFileRoute,
@@ -158,6 +159,7 @@ function getAccountDetailPageData({
 }): AccountDetailPageData {
   const shop = getShopBySlug(slug);
   if (!shop) {
+    // oxlint-disable-next-line effect-native/no-throw -- TanStack consumes this synchronous route signal. Returning it fails Start serialization.
     throw notFound();
   }
 
@@ -373,21 +375,25 @@ export const Route = createFileRoute("/{-$lang}/get-accounts/$slug")({
       slug: params.slug,
       locale: isLocale(params.lang) ? params.lang : "en",
     });
-    void context.queryClient
-      .query(accountLiveShopDataQueryOptions(data.shop.slug))
-      .catch(noop);
-    void context.queryClient
-      .query(accountDiscordInviteQueryOptions(data.shop.slug))
-      .catch(noop);
-    void context.queryClient
-      .query(
+    void prefetchQuery(() =>
+      context.queryClient.query(
+        accountLiveShopDataQueryOptions(data.shop.slug),
+      ),
+    );
+    void prefetchQuery(() =>
+      context.queryClient.query(
+        accountDiscordInviteQueryOptions(data.shop.slug),
+      ),
+    );
+    void prefetchQuery(() =>
+      context.queryClient.query(
         reviewsQueryOptions({
           itemType: "account",
           slugs: [data.shop.slug],
           includeWrittenReviews: true,
         }),
-      )
-      .catch(noop);
+      ),
+    );
     return data;
   },
   head: ({ loaderData, params }) => {

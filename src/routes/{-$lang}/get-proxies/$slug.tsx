@@ -1,9 +1,10 @@
+import { prefetchQuery } from "@/lib/effect-runtime";
 import { isLocale, localizePath, type Locale } from "@/lib/i18n";
 import { translate, type MessageKey } from "@/lib/messages";
 import { localizeProviderData } from "@/lib/provider-i18n";
 import { useT } from "@/lib/i18n-react";
 import { discordEmbedScript } from "@/lib/discord-embed";
-import { noop, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   CatchBoundary,
   createFileRoute,
@@ -235,6 +236,7 @@ function getProxyDetailPageData({
 }): ProxyDetailPageData {
   const provider = getProviderBySlug(slug);
   if (!provider) {
+    // oxlint-disable-next-line effect-native/no-throw -- TanStack consumes this synchronous route signal. Returning it fails Start serialization.
     throw notFound();
   }
 
@@ -318,15 +320,15 @@ export const Route = createFileRoute("/{-$lang}/get-proxies/$slug")({
       slug: params.slug,
       locale: isLocale(params.lang) ? params.lang : "en",
     });
-    void context.queryClient
-      .query(
+    void prefetchQuery(() =>
+      context.queryClient.query(
         reviewsQueryOptions({
           itemType: "proxy",
           slugs: [data.provider.slug],
           includeWrittenReviews: true,
         }),
-      )
-      .catch(noop);
+      ),
+    );
     return data;
   },
   head: ({ loaderData, params }) => {

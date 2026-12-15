@@ -20,6 +20,7 @@ export function preloadAuthUi(): Promise<AuthUiComponents> {
   if (components) return components;
   const promise: TrackedPromise<AuthUiComponents> = import("./ui-components");
   promise.status = "pending";
+  // oxlint-disable-next-line effect-native/no-promise-chain -- React use reads status on the original import promise before hydration.
   promise.then(
     (value) => {
       promise.status = "fulfilled";

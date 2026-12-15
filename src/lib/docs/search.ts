@@ -1,3 +1,4 @@
+import { runWebsiteEffect, routeRequest } from "@/lib/effect-runtime";
 import { Effect } from "effect";
 import type * as PageTree from "fumadocs-core/page-tree";
 import { createFromSource } from "fumadocs-core/search/server";
@@ -140,12 +141,16 @@ const createSearchAPI = Effect.fn("Docs.searchAPI")(function* (locale: Locale) {
           structuredData: SearchStructuredData | undefined,
         ) => {
           if (!structuredData) {
-            throw new Error(
-              `Cannot build search index for docs page without structured data: ${page.url}`,
+            return Effect.fail(
+              searchFailure(
+                new Error(
+                  `Cannot build search index for docs page without structured data: ${page.url}`,
+                ),
+              ),
             );
           }
 
-          return {
+          return Effect.succeed({
             breadcrumbs: breadcrumbs.get(page.url) ?? [],
             ...(page.data.description === undefined
               ? {}
@@ -156,22 +161,26 @@ const createSearchAPI = Effect.fn("Docs.searchAPI")(function* (locale: Locale) {
             ),
             title: page.data.title,
             url: page.url,
-          };
+          });
         };
 
         const pageData: unknown = page.data;
         if (isOpenApiPage(page)) {
-          return searchIndex(getOpenApiStructuredData(page));
+          return runWebsiteEffect(searchIndex(getOpenApiStructuredData(page)));
         }
         if (hasStructuredData(pageData)) {
-          return searchIndex(pageData.structuredData);
+          return runWebsiteEffect(searchIndex(pageData.structuredData));
         }
         if (hasStructuredDataLoader(pageData)) {
-          return pageData
-            .load()
-            .then(({ structuredData }) => searchIndex(structuredData));
+          return runWebsiteEffect(
+            routeRequest(() => pageData.load()).pipe(
+              Effect.flatMap(({ structuredData }) =>
+                searchIndex(structuredData),
+              ),
+            ),
+          );
         }
-        return searchIndex(undefined);
+        return runWebsiteEffect(searchIndex(undefined));
       },
     },
   );

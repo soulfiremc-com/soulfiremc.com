@@ -36,6 +36,7 @@ await test("analytics failures fall back to the console without interrupting rec
   const log = t.mock.method(console, "error", () => {});
   const error = new Error("Hydration failed");
   const report = createRecoverableErrorHandler(() => {
+    // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
     throw new Error("Analytics unavailable");
   });
   assert.doesNotThrow(() => {

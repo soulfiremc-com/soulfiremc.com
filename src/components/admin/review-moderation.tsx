@@ -174,7 +174,7 @@ function ReviewModerationState({
   );
 }
 
-export function ReviewModeration() {
+export default function ReviewModeration() {
   const t = useT();
   const locale = useLocale();
   const queryClient = useQueryClient();

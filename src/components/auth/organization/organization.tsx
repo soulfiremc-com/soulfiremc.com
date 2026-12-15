@@ -46,6 +46,7 @@ export function Organization({
   view,
 }: OrganizationProps) {
   if (!view && !path) {
+    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
     throw new Error(
       "[Better Auth UI] Either `view` or `path` must be provided",
     );
@@ -116,6 +117,7 @@ export function Organization({
       .filter(([name]) => rolesEnabled || name !== "roles")
       .map(([, segment]) => segment)
       .join(", ");
+    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
     throw new Error(
       `[Better Auth UI] Unknown organization path "${path}". Valid paths are: ${validPaths}`,
     );

@@ -1,3 +1,5 @@
+import { Result } from "effect";
+
 const ALLOWED_AVATAR_HOSTNAMES = new Set([
   "avatars.githubusercontent.com",
   "cdn.discordapp.com",
@@ -10,11 +12,7 @@ const ALLOWED_AVATAR_HOSTNAMES = new Set([
 const GRAVATAR_HOSTNAMES = new Set(["www.gravatar.com", "gravatar.com"]);
 
 function parseUrl(value: string): URL | null {
-  try {
-    return new URL(value);
-  } catch {
-    return null;
-  }
+  return Result.try(() => new URL(value)).pipe(Result.getOrElse(() => null));
 }
 
 function isAllowedRemoteAvatarUrl(value: string) {

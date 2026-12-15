@@ -71,7 +71,7 @@ function isCategoryFilter(value: unknown): value is PartnerClickCategoryFilter {
   return CATEGORY_FILTERS.some((category) => category === value);
 }
 
-export function OutboundClicks() {
+export default function OutboundClicks() {
   const t = useT();
   const [days, setDays] = useState<PartnerClickReportDays>(30);
   const [category, setCategory] = useState<PartnerClickCategoryFilter>("all");

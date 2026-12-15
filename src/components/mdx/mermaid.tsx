@@ -68,6 +68,7 @@ function cachePromise<T>(
   const promise = setPromise();
   cache.set(key, promise);
   // Drop failures so a later render can try again.
+  // oxlint-disable-next-line effect-native/no-promise-chain -- React use must receive the original render promise while the cache observes rejection.
   promise.catch(() => {
     if (cache.get(key) === promise) cache.delete(key);
   });

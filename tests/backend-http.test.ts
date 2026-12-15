@@ -133,6 +133,7 @@ effectTest(
           new Response(
             new ReadableStream({
               cancel() {
+                // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
                 throw new Error("Cleanup failed");
               },
             }),

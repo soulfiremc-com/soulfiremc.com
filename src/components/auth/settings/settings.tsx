@@ -34,6 +34,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
   useAuthenticate(authClient);
 
   if (!view && !path) {
+    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
     throw new Error(
       "[Better Auth UI] Either `view` or `path` must be provided",
     );
@@ -60,6 +61,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
     ]
       .flatMap((source) => EffectRecord.values<string, string | undefined>({ ...source }))
       .join(", ");
+    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
     throw new Error(
       `[Better Auth UI] Unknown settings path "${path}". Valid paths are: ${validPaths}`,
     );

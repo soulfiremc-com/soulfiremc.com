@@ -6,6 +6,7 @@
 export function itemAt<T>(items: ArrayLike<T>, index: number): T {
   const item = items[index];
   if (item === undefined) {
+    // oxlint-disable-next-line effect-native/no-throw -- An out-of-bounds index violates the synchronous caller contract.
     throw new RangeError(
       `Index ${index} is out of range for length ${items.length}`,
     );

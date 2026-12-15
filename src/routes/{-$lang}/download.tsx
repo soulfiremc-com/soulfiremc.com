@@ -1,3 +1,4 @@
+import { prefetchQuery } from "@/lib/effect-runtime";
 import { translate } from "@/lib/messages";
 import { TranslatedMessage } from "@/components/translated-message";
 import { useT } from "@/lib/i18n-react";
@@ -5,7 +6,7 @@ import { isLocale } from "@/lib/i18n";
 import { Schema, Effect } from "effect";
 import { useHydratedQueryResult } from "@/hooks/use-hydrated-query-result";
 import { useCopyButton } from "fumadocs-ui/utils/use-copy-button";
-import { noop, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Check,
@@ -345,7 +346,9 @@ function DownloadPageContent({
 export const Route = createFileRoute("/{-$lang}/download")({
   validateSearch: Schema.toStandardSchemaV1(downloadSearchSchema),
   loader: ({ context }) => {
-    void context.queryClient.query(latestReleaseQueryOptions).catch(noop);
+    void prefetchQuery(() =>
+      context.queryClient.query(latestReleaseQueryOptions),
+    );
   },
   head: ({ params }) => ({
     meta: getPageMeta({

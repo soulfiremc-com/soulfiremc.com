@@ -1,4 +1,4 @@
-import { Schema, Effect } from "effect";
+import { Schema, Effect, Result } from "effect";
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
 export class ReviewChallengeError extends Schema.TaggedError<
@@ -43,12 +43,15 @@ export function createReviewChallenge(timeoutMs = 20_000) {
     return yield* Effect.callback<string, ReviewChallengeError>((resume) => {
       const challenge = { resume };
       pending = challenge;
-      try {
+      const started = Result.try(() => {
         widget.reset();
         widget.execute();
-      } catch (error) {
-        reject("Cloudflare Turnstile failed to start verification.", error);
-      }
+      });
+      if (Result.isFailure(started))
+        reject(
+          "Cloudflare Turnstile failed to start verification.",
+          started.failure,
+        );
 
       // Runs on completion, timeout, and interruption. A finished challenge
       // cannot clear a newer challenge's callback.

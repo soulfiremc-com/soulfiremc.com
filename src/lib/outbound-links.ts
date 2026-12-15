@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type {
   OutboundLinkCategory,
   OutboundLinkClickedProperties,
@@ -170,14 +171,12 @@ export function buildOutboundLinkClickedProperties({
   pageUrl: string;
   locales: readonly string[];
 }): OutboundLinkClickedProperties | null {
-  let url: URL;
-  let page: URL;
-  try {
-    page = new URL(pageUrl);
-    url = new URL(href, page);
-  } catch {
-    return null;
-  }
+  const urls = Result.try(() => {
+    const page = new URL(pageUrl);
+    return { page, url: new URL(href, page) };
+  });
+  if (Result.isFailure(urls)) return null;
+  const { url, page } = urls.success;
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   if (url.origin === page.origin) return null;
 

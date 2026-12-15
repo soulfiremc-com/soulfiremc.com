@@ -69,6 +69,7 @@ export function Auth({ path, view, ...viewProps }: AuthProps) {
     useAuth();
 
   if (!view && !path) {
+    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
     throw new Error(
       "[Better Auth UI] Either `view` or `path` must be provided",
     );
@@ -144,6 +145,7 @@ export function Auth({ path, view, ...viewProps }: AuthProps) {
   const AuthView = authView ? AUTH_VIEWS[authView] : undefined;
 
   if (!AuthView) {
+    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
     throw new Error(
       `[Better Auth UI] Unknown view "${authView}". Valid views are: ${Struct.keys(AUTH_VIEWS).join(", ")}`,
     );

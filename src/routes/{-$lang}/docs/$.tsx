@@ -63,7 +63,11 @@ import { getMDXComponents } from "@/mdx-components";
 // keep them out of the chunk that every docs page loads.
 const loadAPIPage = () => import("@/components/api-page");
 const APIPage = lazy(() =>
-  loadAPIPage().then((module) => ({ default: module.APIPage })),
+  runWebsiteEffect(
+    routeRequest(loadAPIPage).pipe(
+      Effect.map((module) => ({ default: module.APIPage })),
+    ),
+  ),
 );
 
 const docsSlugsInputSchema = Schema.String.pipe(Schema.Array, Schema.mutable);
@@ -290,6 +294,7 @@ function DocsMarkdownContent({
   >;
 }) {
   const content = docsClient.getPage(page.path);
+  // oxlint-disable-next-line effect-native/no-throw -- A missing MDX module must reach the React render error boundary.
   if (!content) throw new Error(`Unknown docs page: ${page.path}`);
   const { toc } = use(content.load());
   const MdxContent = content.body;

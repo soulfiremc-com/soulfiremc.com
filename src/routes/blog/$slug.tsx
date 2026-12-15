@@ -30,6 +30,7 @@ const blogPostLoader = createServerFn({ method: "GET" })
   .handler(({ data }) => {
     const post = getBlogPostData(data.slug);
     if (!post) {
+      // oxlint-disable-next-line effect-native/no-throw -- TanStack consumes this synchronous route signal. Returning it fails Start serialization.
       throw notFound();
     }
 
@@ -52,6 +53,7 @@ function BlogPostContent({
   relatedPosts: RelatedPost[];
 }) {
   const content = blogClient.get(path);
+  // oxlint-disable-next-line effect-native/no-throw -- A missing MDX module must reach the React render error boundary.
   if (!content) throw new Error(`Unknown blog post: ${path}`);
   const MdxContent = content.body;
 

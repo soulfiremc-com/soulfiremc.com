@@ -1,3 +1,6 @@
+import { useAtomSet } from "@effect/atom-react";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import { Effect } from "effect";
 import { useEffect, useState } from "react";
 import { trackClientDownload } from "@/lib/analytics";
 import {
@@ -19,6 +22,19 @@ import {
   detectDownloadPlatform,
 } from "@/lib/download-platform";
 
+const cpuHintAtom = websiteRuntime.fn(
+  ({
+    mobile,
+    resolve,
+  }: {
+    mobile: boolean;
+    resolve: (cpu: ClientDownloadArch | null) => void;
+  }) =>
+    (mobile
+      ? Effect.succeed(null)
+      : detectDownloadCpuFromHints(globalThis.navigator)
+    ).pipe(Effect.map(resolve)),
+);
 type Platform =
   | { status: "pending" }
   | { status: "mobile" }
@@ -32,6 +48,7 @@ function useDownloadPlatform(preferred: {
   os?: ClientDownloadOs | undefined;
   cpu?: ClientDownloadArch | undefined;
 }): Platform {
+  const detectCpu = useAtomSet(cpuHintAtom);
   const [platform, setPlatform] = useState<Platform>({ status: "pending" });
 
   useEffect(() => {
@@ -39,28 +56,28 @@ function useDownloadPlatform(preferred: {
     const detected = detectDownloadPlatform(globalThis.navigator);
     // Phones cannot run the installers. A link with ?os= still shows one.
     const mobile = detected.mobile && !preferred.os;
-    const hintedCpu = mobile
-      ? Promise.resolve(null)
-      : detectDownloadCpuFromHints(globalThis.navigator);
-    void hintedCpu.then((cpu) => {
-      if (cancelled) return;
-      if (mobile) {
-        setPlatform({ status: "mobile" });
-        return;
-      }
-      const os = preferred.os ?? detected.os ?? "windows";
-      // This computer's CPU only applies to its own operating system.
-      const detectedCpu = os === detected.os ? (cpu ?? detected.cpu) : null;
-      setPlatform({
-        status: "desktop",
-        os,
-        cpu: preferred.cpu ?? detectedCpu ?? PREFERRED_CPU[os],
-      });
+    detectCpu({
+      mobile,
+      resolve: (cpu) => {
+        if (cancelled) return;
+        if (mobile) {
+          setPlatform({ status: "mobile" });
+          return;
+        }
+        const os = preferred.os ?? detected.os ?? "windows";
+        // This computer's CPU only applies to its own operating system.
+        const detectedCpu = os === detected.os ? (cpu ?? detected.cpu) : null;
+        setPlatform({
+          status: "desktop",
+          os,
+          cpu: preferred.cpu ?? detectedCpu ?? PREFERRED_CPU[os],
+        });
+      },
     });
     return () => {
       cancelled = true;
     };
-  }, [preferred.os, preferred.cpu]);
+  }, [detectCpu, preferred.os, preferred.cpu]);
 
   return platform;
 }

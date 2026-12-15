@@ -1,3 +1,5 @@
+import { routeRequest } from "@/lib/effect-runtime";
+import { Effect } from "effect";
 import type { ClientDownloadArch, ClientDownloadOs } from "./download-links";
 
 type BrowserPlatform = {
@@ -112,15 +114,16 @@ export function cpuFromArchitectureHints(
 
 export function detectDownloadCpuFromHints(
   browser: NavigatorWithUserAgentData,
-): Promise<ClientDownloadArch | null> {
+) {
   const getHighEntropyValues = browser.userAgentData?.getHighEntropyValues;
-  if (!getHighEntropyValues) return Promise.resolve(null);
-  try {
-    return getHighEntropyValues
-      .call(browser.userAgentData, ["architecture", "bitness"])
-      .then(cpuFromArchitectureHints)
-      .catch(() => null);
-  } catch {
-    return Promise.resolve(null);
-  }
+  if (!getHighEntropyValues) return Effect.succeed(null);
+  return routeRequest(() =>
+    getHighEntropyValues.call(browser.userAgentData, [
+      "architecture",
+      "bitness",
+    ]),
+  ).pipe(
+    Effect.map(cpuFromArchitectureHints),
+    Effect.orElseSucceed(() => null),
+  );
 }

@@ -42,7 +42,7 @@ function markdown(value: string) {
 }
 
 function publicUrl(value: string, maximum = 512) {
-  try {
+  return Result.try(() => {
     const url = new URL(value);
     return ["https:", "http:"].includes(url.protocol) &&
       !url.username &&
@@ -50,9 +50,7 @@ function publicUrl(value: string, maximum = 512) {
       url.href.length <= maximum
       ? url.href
       : undefined;
-  } catch {
-    return undefined;
-  }
+  }).pipe(Result.getOrElse(() => undefined));
 }
 
 const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));

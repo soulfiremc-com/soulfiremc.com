@@ -52,12 +52,15 @@ await test("review drafts reject invalid stored values", () => {
 await test("review drafts survive blocked storage without throwing", () => {
   const blocked = {
     getItem: () => {
+      // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
       throw new Error("blocked");
     },
     setItem: () => {
+      // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
       throw new Error("blocked");
     },
     removeItem: () => {
+      // oxlint-disable-next-line effect-native/no-throw -- This test double must throw synchronously to exercise the caller's recovery path.
       throw new Error("blocked");
     },
   };

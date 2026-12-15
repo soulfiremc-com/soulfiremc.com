@@ -17,6 +17,18 @@ import {
 } from "@/lib/cookie-consent";
 import { applyAnalyticsConsent } from "@/lib/integrations/posthog";
 
+const consentAtom = websiteRuntime
+  .fn((status: "granted" | "denied") =>
+    applyAnalyticsConsent(status).pipe(
+      Effect.andThen((posthog) =>
+        Effect.sync(() => {
+          if (posthog)
+            globalThis.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
+        }),
+      ),
+    ),
+  )
+  .pipe(Atom.keepAlive);
 const closeBannerAtom = websiteRuntime
   .fn(
     ({
@@ -85,12 +97,10 @@ function CookieConsentBanner() {
     };
   }, [open]);
 
+  const submitConsent = useAtomSet(consentAtom);
   const respond = (status: "granted" | "denied") => {
     setOpenOverride(true);
-    void applyAnalyticsConsent(status).then((posthog) => {
-      if (!posthog) return;
-      globalThis.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
-    });
+    submitConsent(status);
     // React commits this click's update before PostHog's document click
     // listener records the click, so its dead-click check never sees the
     // banner close. Closing in the next task keeps the response measurable.

@@ -41,11 +41,9 @@ function subscribeToFeedback(onChange: () => void) {
 }
 
 function readFeedback(storageKey: string): string | null {
-  try {
-    return localStorage.getItem(storageKey);
-  } catch {
-    return null;
-  }
+  return Result.try(() => localStorage.getItem(storageKey)).pipe(
+    Result.getOrElse(() => null),
+  );
 }
 
 function parseFeedback(item: string | null): PageFeedback | null {
@@ -89,14 +87,12 @@ function FeedbackForm({ url }: { url: string }) {
     setMessage("");
     setOpinion(null);
 
-    try {
-      localStorage.setItem(
-        storageKey,
-        Result.getOrThrow(encodeFeedback(feedback)),
-      );
-    } catch {
-      // Capturing feedback does not depend on browser storage.
-    }
+    // Capturing feedback does not depend on browser storage.
+    Result.try(() => {
+      const encoded = encodeFeedback(feedback);
+      if (Result.isSuccess(encoded))
+        localStorage.setItem(storageKey, encoded.success);
+    });
   }
 
   const activeOpinion = previous?.opinion ?? opinion;
@@ -162,11 +158,10 @@ function FeedbackForm({ url }: { url: string }) {
                 onClick={() => {
                   setOpinion(previous.opinion);
                   setFeedbackOverride(null);
-                  try {
+                  // The form can still be submitted again.
+                  Result.try(() => {
                     localStorage.removeItem(storageKey);
-                  } catch {
-                    // The form can still be submitted again.
-                  }
+                  });
                 }}
               >
                 {t("common.submitAgain")}

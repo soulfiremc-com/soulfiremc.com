@@ -24,6 +24,7 @@ const sectionTitleKeys = new Map<string, MessageKey>([
 export const Route = createFileRoute("/admin/$path")({
   beforeLoad({ params: { path } }) {
     if (!validAdminPathSegments.has(path)) {
+      // oxlint-disable-next-line effect-native/no-throw -- TanStack consumes this synchronous route signal. Returning it fails Start serialization.
       throw notFound();
     }
   },

@@ -43,23 +43,21 @@ export function parseTwoFactorMethods(methods?: unknown): TwoFactorMethod[] {
 export function storeTwoFactorMethods(methods?: unknown) {
   if (typeof sessionStorage === "undefined") return;
 
-  try {
-    sessionStorage.setItem(
-      TWO_FACTOR_METHODS_STORAGE_KEY,
-      Result.getOrThrow(
-        Schema.encodeResult(methodsJson)(parseTwoFactorMethods(methods)),
-      ),
+  // The challenge falls back to every method when storage is unavailable.
+  Result.try(() => {
+    const encoded = Schema.encodeResult(methodsJson)(
+      parseTwoFactorMethods(methods),
     );
-  } catch {
-    // The challenge falls back to every method when storage is unavailable.
-  }
+    if (Result.isSuccess(encoded))
+      sessionStorage.setItem(TWO_FACTOR_METHODS_STORAGE_KEY, encoded.success);
+  });
 }
 
 /** Read the stored methods, falling back to every supported challenge. */
 export function readTwoFactorMethods(): TwoFactorMethod[] {
   if (typeof sessionStorage === "undefined") return TWO_FACTOR_METHODS;
 
-  try {
+  return Result.try(() => {
     const stored = sessionStorage.getItem(TWO_FACTOR_METHODS_STORAGE_KEY);
     if (!stored) return TWO_FACTOR_METHODS;
 
@@ -67,18 +65,15 @@ export function readTwoFactorMethods(): TwoFactorMethod[] {
       Option.getOrUndefined(Schema.decodeOption(methodsJson)(stored)),
     );
     return methods.length ? methods : TWO_FACTOR_METHODS;
-  } catch {
-    return TWO_FACTOR_METHODS;
-  }
+  }).pipe(Result.getOrElse(() => TWO_FACTOR_METHODS));
 }
 
 /** Clear stored method hints after the challenge finishes or is abandoned. */
 export function clearTwoFactorMethods() {
   if (typeof sessionStorage === "undefined") return;
 
-  try {
+  // Stale method hints are harmless and must not block navigation.
+  Result.try(() => {
     sessionStorage.removeItem(TWO_FACTOR_METHODS_STORAGE_KEY);
-  } catch {
-    // Stale method hints are harmless and must not block navigation.
-  }
+  });
 }

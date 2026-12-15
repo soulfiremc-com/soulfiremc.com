@@ -87,7 +87,7 @@ const assertCpu = (
   hints: Parameters<typeof detectDownloadCpuFromHints>[0],
   expected: string | null,
 ) =>
-  Effect.promise(() => detectDownloadCpuFromHints(hints)).pipe(
+  detectDownloadCpuFromHints(hints).pipe(
     Effect.tap((cpu) =>
       Effect.sync(() => {
         assert.equal(cpu, expected);

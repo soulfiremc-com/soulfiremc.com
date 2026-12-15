@@ -14,6 +14,7 @@ export const assertFails = <A, E, R>(
     assert.ok(Exit.isFailure(exit), "Missing expected rejection.");
     const error = Cause.squash(exit.cause);
     const fail = () => {
+      // oxlint-disable-next-line effect-native/no-throw -- assert.throws checks the original failure against Node's matcher.
       throw error;
     };
     if (expected === undefined) assert.throws(fail);

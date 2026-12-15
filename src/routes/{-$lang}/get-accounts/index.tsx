@@ -1,4 +1,9 @@
-import { runWebsiteEffect } from "@/lib/effect-runtime";
+import { websiteRuntime } from "@/lib/atom-runtime";
+import {
+  routeRequest,
+  prefetchQuery,
+  runWebsiteEffect,
+} from "@/lib/effect-runtime";
 import { translate, resolveMessage } from "@/lib/messages";
 import { isLocale } from "@/lib/i18n";
 import {
@@ -10,13 +15,13 @@ import { TranslatedMessage } from "@/components/translated-message";
 import { ProviderFaq } from "@/components/provider-faq";
 import { ListYourShopCredenza } from "@/components/list-your-shop-credenza";
 import { createProviderFaqJsonLd } from "@/lib/provider-faq-data";
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Clock, Effect, Number as EffectNumber, Result, Schema } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { usePartnerListViewed } from "@/hooks/use-partner-list-viewed";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
-import { noop, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   CatchBoundary,
   createFileRoute,
@@ -480,7 +485,12 @@ const promotionTimeBeforeHydrationAtom = Atom.make(
   AsyncResult.initial<number>(),
 );
 
+const navigateAtom = websiteRuntime.fn(
+  ({ go, scroll }: { go: () => Promise<void>; scroll: () => void }) =>
+    routeRequest(go).pipe(Effect.andThen(Effect.sync(scroll))),
+);
 function MainContent() {
+  const navigateAndScroll = useAtomSet(navigateAtom);
   const t = useT();
   const { renderedAt } = Route.useLoaderData();
   const hydrated = useHydrated();
@@ -537,19 +547,22 @@ function MainContent() {
     // forces a synchronous layout of the whole new list.
     const resultsAbove =
       (resultsRef.current?.getBoundingClientRect().top ?? 0) < 0;
-    void navigate({ search, replace: true, resetScroll: false }).then(() => {
-      // Scroll anchoring keeps the visible cards in place when sections above
-      // them change, so bring the start of the results back into view.
-      const results = resultsRef.current;
-      if (results && resultsAbove) {
-        results.scrollIntoView({
-          block: "start",
-          behavior: globalThis.matchMedia("(prefers-reduced-motion: reduce)")
-            .matches
-            ? "auto"
-            : "smooth",
-        });
-      }
+    navigateAndScroll({
+      go: () => navigate({ search, replace: true, resetScroll: false }),
+      scroll: () => {
+        // Scroll anchoring keeps the visible cards in place when sections above
+        // them change, so bring the start of the results back into view.
+        const results = resultsRef.current;
+        if (results && resultsAbove) {
+          results.scrollIntoView({
+            block: "start",
+            behavior: globalThis.matchMedia("(prefers-reduced-motion: reduce)")
+              .matches
+              ? "auto"
+              : "smooth",
+          });
+        }
+      },
     });
   };
 
@@ -1079,13 +1092,15 @@ export const Route = createFileRoute("/{-$lang}/get-accounts/")({
   loader: ({ context }) =>
     runWebsiteEffect(
       Effect.gen(function* () {
-        void context.queryClient
-          .query(allAccountLiveShopDataQueryOptions)
-          .catch(noop);
-        const discordInvites = context.queryClient
-          .query(accountsDiscordInvitesQueryOptions)
-          .catch(noop);
-        void context.queryClient.query(accountReviewsQueryOptions).catch(noop);
+        void prefetchQuery(() =>
+          context.queryClient.query(allAccountLiveShopDataQueryOptions),
+        );
+        const discordInvites = prefetchQuery(() =>
+          context.queryClient.query(accountsDiscordInvitesQueryOptions),
+        );
+        void prefetchQuery(() =>
+          context.queryClient.query(accountReviewsQueryOptions),
+        );
         // The prerendered page must include the member badges. A streamed
         // fallback swaps in late in the large document and shifts each card.
         if (import.meta.env.SSR) yield* Effect.promise(() => discordInvites);

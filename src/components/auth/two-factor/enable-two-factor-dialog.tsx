@@ -1,5 +1,7 @@
 "use client";
 
+import { Result } from "effect";
+
 import { createQrCodeSvgData, getAuthErrorCode } from "@better-auth-ui/core";
 import {
   enableTwoFactorOptions,
@@ -100,11 +102,9 @@ export function EnableTwoFactorDialog({
   const setupKey = useMemo(() => {
     if (!totpUri) return null;
 
-    try {
+    return Result.try(() => {
       return new URL(totpUri).searchParams.get("secret");
-    } catch {
-      return null;
-    }
+    }).pipe(Result.getOrElse(() => null));
   }, [totpUri]);
 
   const copySetupKey = () => {

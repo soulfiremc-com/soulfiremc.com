@@ -21,14 +21,18 @@ const documentationSource: ContextShape = {
     });
   }),
   openapi: (page) =>
-    Effect.try({
-      try: () => {
-        if (!isOpenApiPage(page)) throw new Error("Not an OpenAPI page");
-        return getOpenApiPageText(page);
-      },
-      catch: (cause) =>
-        DocumentationError.make({ operation: "openapi", cause }),
-    }),
+    !isOpenApiPage(page)
+      ? Effect.fail(
+          DocumentationError.make({
+            operation: "openapi",
+            cause: new Error("Not an OpenAPI page"),
+          }),
+        )
+      : Effect.try({
+          try: () => getOpenApiPageText(page),
+          catch: (cause) =>
+            DocumentationError.make({ operation: "openapi", cause }),
+        }),
 };
 type ContextShape = Context.Service.Shape<typeof DocumentationSource>;
 

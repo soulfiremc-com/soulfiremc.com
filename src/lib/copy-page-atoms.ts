@@ -1,4 +1,5 @@
-import { Effect, Schema, Stream } from "effect";
+import { createControlledPromise } from "@tanstack/react-router";
+import { Cause, Effect, Exit, Schema, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { websiteRuntime } from "@/lib/atom-runtime";
@@ -13,6 +14,7 @@ class CopyPageError extends Schema.TaggedError<
   cause: Schema.Unknown,
 }) {}
 
+const failure = (cause: unknown) => CopyPageError.make({ cause });
 const copyPage = Effect.fn("copyPage")(function* (markdownUrl: string) {
   const cached = cache.get(markdownUrl);
   if (cached) {
@@ -24,35 +26,54 @@ const copyPage = Effect.fn("copyPage")(function* (markdownUrl: string) {
   }
 
   const fetch = yield* FetchHttpClient.Fetch;
-  yield* Effect.tryPromise({
-    try: (signal) => {
-      // The clipboard takes the pending text as a promise.
-      const content = fetch(markdownUrl, { signal }).then((response) =>
-        response.text().then((text) => {
-          if (!response.ok) {
-            throw new Error(
-              `Failed to fetch ${markdownUrl}: ${response.status}`,
-            );
-          }
-          cache.set(markdownUrl, text);
-          return text;
-        }),
+
+  // Safari needs the write during the user gesture. Give it a promise
+  // immediately and tie the pending fetch to this atom's lifetime.
+  const content = createControlledPromise<string>();
+  const load = Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: (signal) => fetch(markdownUrl, { signal }),
+      catch: failure,
+    });
+    const text = yield* Effect.tryPromise({
+      try: () => response.text(),
+      catch: failure,
+    });
+    if (!response.ok)
+      return yield* failure(
+        new Error(`Failed to fetch ${markdownUrl}: ${response.status}`),
       );
-      // Older browsers reject a pending ClipboardItem value.
-      const writeFetchedText = () =>
-        content.then((text) => navigator.clipboard.writeText(text));
-      try {
-        // Safari only keeps the user gesture when the clipboard write starts
-        // before the fetch finishes.
-        return navigator.clipboard
-          .write([new ClipboardItem({ "text/plain": content })])
-          .catch(writeFetchedText);
-      } catch {
-        return writeFetchedText();
-      }
-    },
-    catch: (cause) => CopyPageError.make({ cause }),
+    cache.set(markdownUrl, text);
+    return text;
   });
+  yield* load.pipe(
+    Effect.onExit((exit) =>
+      Effect.sync(() => {
+        if (Exit.isSuccess(exit)) content.resolve(exit.value);
+        else content.reject(exit.cause.pipe(Cause.squash, failure));
+      }),
+    ),
+    Effect.forkChild,
+  );
+  yield* Effect.tryPromise({
+    try: () =>
+      navigator.clipboard.write([new ClipboardItem({ "text/plain": content })]),
+    catch: failure,
+  }).pipe(
+    Effect.catch(() =>
+      Effect.gen(function* () {
+        // Older browsers reject a pending ClipboardItem value.
+        const text = yield* Effect.tryPromise({
+          try: () => content,
+          catch: failure,
+        });
+        yield* Effect.tryPromise({
+          try: () => navigator.clipboard.writeText(text),
+          catch: failure,
+        });
+      }),
+    ),
+  );
 });
 
 /**

@@ -1,5 +1,7 @@
 "use client";
 
+import { Result } from "effect";
+
 import {
   Tab,
   Tabs as FumadocsTabs,
@@ -26,20 +28,17 @@ function tabValue(label: string) {
 function readSelection(key: string) {
   if (typeof window === "undefined") return null;
 
-  try {
-    return globalThis.localStorage.getItem(key) ?? selections.get(key) ?? null;
-  } catch {
-    return selections.get(key) ?? null;
-  }
+  return Result.try(
+    () => globalThis.localStorage.getItem(key) ?? selections.get(key) ?? null,
+  ).pipe(Result.getOrElse(() => selections.get(key) ?? null));
 }
 
 function saveSelection(key: string, value: string) {
   selections.set(key, value);
-  try {
+  // Keep the selection for this page when storage is unavailable.
+  Result.try(() => {
     globalThis.localStorage.setItem(key, value);
-  } catch {
-    // Keep the selection for this page when storage is unavailable.
-  }
+  });
 
   for (const listener of listeners.get(key) ?? []) listener();
 }

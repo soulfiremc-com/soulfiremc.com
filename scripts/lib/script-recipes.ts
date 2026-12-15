@@ -52,8 +52,6 @@ export const recipeSchema = Schema.Struct({
   }).pipe(Schema.Array, Schema.mutable),
 });
 
-type Recipe = typeof recipeSchema.Type;
-
 /** Validate the structural contract of small, acyclic documentation recipes. */
 export const validateRecipe = Effect.fn("validateRecipe")(function* (
   value: unknown,
@@ -62,34 +60,23 @@ export const validateRecipe = Effect.fn("validateRecipe")(function* (
   const recipe = yield* Schema.decodeUnknownEffect(recipeSchema)(value).pipe(
     Effect.mapError((error) => RecipeError.make({ message: error.message })),
   );
-  yield* Effect.try({
-    try: () => {
-      checkGraph(recipe, catalog);
-    },
-    catch: (cause) =>
-      RecipeError.make({
-        message: cause instanceof Error ? cause.message : String(cause),
-      }),
-  });
-  return recipe;
-});
-
-/** Throws on the first broken graph rule. validateRecipe turns it into a RecipeError. */
-function checkGraph(recipe: Recipe, catalog: readonly CatalogNode[]) {
   const nodes = new Map(recipe.nodes.map((node) => [node.id, node]));
-  if (nodes.size !== recipe.nodes.length) throw new Error("Duplicate node ID");
+  if (nodes.size !== recipe.nodes.length)
+    return yield* RecipeError.make({ message: "Duplicate node ID" });
   if (new Set(recipe.edges.map((edge) => edge.id)).size !== recipe.edges.length)
-    throw new Error("Duplicate edge ID");
+    return yield* RecipeError.make({ message: "Duplicate edge ID" });
   const types = new Map(catalog.map((node) => [node.type, node]));
-  const metadata = new Map(
-    recipe.nodes.map((node) => {
-      const definition = types.get(node.type);
-      if (!definition) throw new Error(`Unknown node type: ${node.type}`);
-      return [node.id, definition];
-    }),
-  );
+  const metadata = new Map<string, CatalogNode>();
+  for (const node of recipe.nodes) {
+    const definition = types.get(node.type);
+    if (!definition)
+      return yield* RecipeError.make({
+        message: `Unknown node type: ${node.type}`,
+      });
+    metadata.set(node.id, definition);
+  }
   if (![...metadata.values()].some((node) => node.trigger))
-    throw new Error("Recipe needs a trigger");
+    return yield* RecipeError.make({ message: "Recipe needs a trigger" });
   const connections = new Set<string>();
   const adjacency = new Map<string, string[]>();
   for (const edge of recipe.edges) {
@@ -100,10 +87,14 @@ function checkGraph(recipe: Recipe, catalog: readonly CatalogNode[]) {
       .get(edge.target)
       ?.inputs.find((port) => port.id === edge.targetHandle);
     if (!output || !input)
-      throw new Error(`Unknown node or port on edge ${edge.id}`);
+      return yield* RecipeError.make({
+        message: `Unknown node or port on edge ${edge.id}`,
+      });
     const key = `${edge.target}:${input.id}`;
     if (connections.has(key) && !input.multiInput)
-      throw new Error(`Multiple sources for ${key}`);
+      return yield* RecipeError.make({
+        message: `Multiple sources for ${key}`,
+      });
     connections.add(key);
     if (
       (input.type === "exec") !== (output.type === "exec") ||
@@ -111,9 +102,9 @@ function checkGraph(recipe: Recipe, catalog: readonly CatalogNode[]) {
         input.type !== "any" &&
         output.type !== "any")
     )
-      throw new Error(
-        `Incompatible edge ${edge.id}: ${output.type} -> ${input.type}`,
-      );
+      return yield* RecipeError.make({
+        message: `Incompatible edge ${edge.id}: ${output.type} -> ${input.type}`,
+      });
     adjacency.set(edge.source, [
       ...(adjacency.get(edge.source) ?? []),
       edge.target,
@@ -121,17 +112,22 @@ function checkGraph(recipe: Recipe, catalog: readonly CatalogNode[]) {
   }
   for (const node of recipe.nodes) {
     const definition = metadata.get(node.id);
-    if (!definition) throw new Error(`Unknown node: ${node.id}`);
+    if (!definition)
+      return yield* RecipeError.make({ message: `Unknown node: ${node.id}` });
     for (const [key, dataValue] of EffectRecord.toEntries(node.data)) {
       const input = definition.inputs.find((port) => port.id === key);
       if (!input || input.type === "exec")
-        throw new Error(`Unknown inline input ${node.id}:${key}`);
+        return yield* RecipeError.make({
+          message: `Unknown inline input ${node.id}:${key}`,
+        });
       if (
         (["string", "boolean", "number"].includes(input.type) &&
           typeof dataValue !== input.type) ||
         (typeof dataValue === "number" && !Number.isFinite(dataValue))
       )
-        throw new Error(`Invalid inline type ${node.id}:${key}`);
+        return yield* RecipeError.make({
+          message: `Invalid inline type ${node.id}:${key}`,
+        });
     }
     for (const input of definition.inputs) {
       const connected = connections.has(`${node.id}:${input.id}`);
@@ -139,23 +135,31 @@ function checkGraph(recipe: Recipe, catalog: readonly CatalogNode[]) {
         EffectRecord.has(node.data, input.id) ||
         input.defaultValue !== undefined;
       if (input.required && !connected && !configured)
-        throw new Error(`Missing required input ${node.id}:${input.id}`);
+        return yield* RecipeError.make({
+          message: `Missing required input ${node.id}:${input.id}`,
+        });
       if (input.type === "exec" && !definition.trigger && !connected)
-        throw new Error(`Unreachable action ${node.id}`);
+        return yield* RecipeError.make({
+          message: `Unreachable action ${node.id}`,
+        });
     }
   }
   const visiting = new Set<string>();
   const visited = new Set<string>();
-  function visit(id: string) {
-    if (visiting.has(id))
-      throw new Error("Documentation recipe contains a cycle");
-    if (visited.has(id)) return;
+  function hasCycle(id: string): boolean {
+    if (visiting.has(id)) return true;
+    if (visited.has(id)) return false;
     visiting.add(id);
-    for (const next of adjacency.get(id) ?? []) visit(next);
+    for (const next of adjacency.get(id) ?? []) if (hasCycle(next)) return true;
     visiting.delete(id);
     visited.add(id);
+    return false;
   }
   for (const node of recipe.nodes) {
-    visit(node.id);
+    if (hasCycle(node.id))
+      return yield* RecipeError.make({
+        message: "Documentation recipe contains a cycle",
+      });
   }
-}
+  return recipe;
+});

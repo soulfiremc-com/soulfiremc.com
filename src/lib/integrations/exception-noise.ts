@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import type { CaptureResult } from "posthog-js";
 
 /**
@@ -15,15 +16,12 @@ export function isMachineTranslated(doc: Document | undefined): boolean {
     return true;
   }
 
-  try {
-    return (
+  return Result.try(
+    () =>
       doc.querySelector(
         '[_msttexthash], [_msthash], font[style="vertical-align: inherit;"]',
-      ) !== null
-    );
-  } catch {
-    return false;
-  }
+      ) !== null,
+  ).pipe(Result.getOrElse(() => false));
 }
 
 const HYDRATION_ERROR =

@@ -106,6 +106,7 @@ function validatePageSize(pageSize?: number) {
     pageSize !== undefined &&
     (!Number.isInteger(pageSize) || pageSize <= 0)
   ) {
+    // oxlint-disable-next-line effect-native/no-throw -- The Better Auth UI component reports invalid configuration to the React error boundary.
     throw new RangeError("pageSize must be a positive integer")
   }
 

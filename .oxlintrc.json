@@ -16,6 +16,7 @@
     "effecttsgo"
   ],
   "jsPlugins": [
+    "./lint/effect-native.mjs",
     "@shadcn/lint",
     "eslint-plugin-better-tailwindcss",
     {
@@ -53,6 +54,9 @@
     "src/routeTree.gen.ts"
   ],
   "rules": {
+    "effect-native/no-throw": "error",
+    "effect-native/no-try": "error",
+    "effect-native/no-promise-chain": "error",
     // Effect migration coverage. Application code runs async control flow and logging through Effect.
     "effecttsgo/async-function": "error",
     "effecttsgo/global-console": "error",

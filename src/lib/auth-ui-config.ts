@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import {
   type BasePaths,
   basePaths,
@@ -38,14 +39,12 @@ export function authRedirectPath(redirectTo: unknown): string {
   if (typeof redirectTo !== "string") return DEFAULT_AUTH_REDIRECT_PATH;
   const value = redirectTo.trim();
   if (!value.startsWith("/")) return DEFAULT_AUTH_REDIRECT_PATH;
-  try {
+  return Result.try(() => {
     const url = new URL(value, REDIRECT_BASE);
     return url.origin === REDIRECT_BASE
       ? `${url.pathname}${url.search}${url.hash}`
       : DEFAULT_AUTH_REDIRECT_PATH;
-  } catch {
-    return DEFAULT_AUTH_REDIRECT_PATH;
-  }
+  }).pipe(Result.getOrElse(() => DEFAULT_AUTH_REDIRECT_PATH));
 }
 
 const AUTH_UI_PAGE_BASE_PATHS = [

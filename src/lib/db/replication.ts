@@ -1,3 +1,5 @@
+import { Result } from "effect";
+
 const BOOKMARK_COOKIE = "soulfire-d1-bookmark";
 
 export type RequestSessions = {
@@ -23,11 +25,10 @@ export function createRequestSessions(
     .find((part) => part.startsWith(`${BOOKMARK_COOKIE}=`));
   let bookmark: string | undefined;
   if (cookie && cookie.length <= 1024) {
-    try {
-      bookmark = decodeURIComponent(cookie.slice(BOOKMARK_COOKIE.length + 1));
-    } catch {
-      // Ignore malformed cookies and start a new read session.
-    }
+    // Ignore malformed cookies and start a new read session.
+    bookmark = Result.try(() =>
+      decodeURIComponent(cookie.slice(BOOKMARK_COOKIE.length + 1)),
+    ).pipe(Result.getOrUndefined);
   }
   return {
     primary: database.withSession("first-primary"),
