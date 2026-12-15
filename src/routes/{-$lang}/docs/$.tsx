@@ -1,4 +1,4 @@
-import { requireMdxPage } from "@/lib/mdx-page";
+import { mdxCollection } from "@/lib/mdx-page";
 import {
   formatLocaleDate,
   isLocale,
@@ -171,7 +171,8 @@ const serverLoader = createServerFn({
     ),
   );
 
-setDocsContentPreloader((path) => docsClient.getPage(path)?.preload());
+const pages = mdxCollection("docs page", (path) => docsClient.getPage(path));
+setDocsContentPreloader(pages.preload);
 
 export const Route = createFileRoute("/{-$lang}/docs/$")({
   loader: ({ params }) =>
@@ -197,11 +198,8 @@ export const Route = createFileRoute("/{-$lang}/docs/$")({
 
         // Load the page module before rendering, so client navigation does
         // not suspend on an empty page.
-        yield* routeRequest((): Promise<unknown> =>
-          data.type === "docs"
-            ? Promise.resolve(docsClient.getPage(data.path)?.preload())
-            : loadAPIPage(),
-        );
+        if (data.type === "docs") yield* pages.preload(data.path);
+        else yield* routeRequest(loadAPIPage);
 
         return data;
       }),
@@ -297,11 +295,7 @@ function DocsMarkdownContent({
     | "title"
   >;
 }) {
-  const content = requireMdxPage(
-    docsClient.getPage(page.path),
-    "docs page",
-    page.path,
-  );
+  const content = pages.usePage(page.path);
   const { toc } = use(content.load());
   const MdxContent = content.body;
 

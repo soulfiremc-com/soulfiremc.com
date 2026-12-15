@@ -37,9 +37,9 @@ export function getRouter() {
       runWebsiteEffect(
         Effect.all(
           [
-            routeRequest(() => preloadDocsContentForHydration()),
+            preloadDocsContentForHydration(),
             isAuthUiPath(globalThis.location.pathname)
-              ? routeRequest(preloadAuthUi).pipe(Effect.ignore)
+              ? preloadAuthUi.pipe(Effect.ignore)
               : Effect.void,
             // Server-rendered text must match the first client render.
             routeRequest(() =>
@@ -58,7 +58,8 @@ export function getRouter() {
   // Auth forms and settings cards load on demand. Start that load with the
   // route chunks so the page does not render empty cards first.
   router.subscribe("onBeforeLoad", ({ toLocation }) => {
-    if (isAuthUiPath(toLocation.pathname)) void preloadAuthUi();
+    if (isAuthUiPath(toLocation.pathname))
+      void runWebsiteEffect(preloadAuthUi.pipe(Effect.ignore));
   });
 
   setupRouterSsrQueryIntegration({

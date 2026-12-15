@@ -54,7 +54,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getRequiredEnv } from "@/lib/env";
 import { Image } from "@/components/image";
 
 function TranslatedLines({ text }: { text: MessageKey }) {
@@ -530,12 +529,7 @@ export function HomeFrontpage({
                   />
                   <Button
                     render={
-                      <a
-                        href={getRequiredEnv(
-                          import.meta.env.VITE_DISCORD_LINK,
-                          "VITE_DISCORD_LINK",
-                        )}
-                      >
+                      <a href={import.meta.env.VITE_DISCORD_LINK}>
                         <SiDiscord data-icon="inline-start" />
                         {t("home.joinDiscord")}
                       </a>

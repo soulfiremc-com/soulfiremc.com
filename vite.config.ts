@@ -1,4 +1,5 @@
 import { Result } from "effect";
+import { publicLinks } from "./src/lib/env.ts";
 import { readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import {
@@ -103,6 +104,7 @@ export default defineConfig(({ command }) => ({
     tsconfigPaths: true,
   },
   plugins: [
+    publicLinks(),
     devtools(),
     fumadocsMdx(),
     cloudflare({ viteEnvironment: { name: "ssr" } }),

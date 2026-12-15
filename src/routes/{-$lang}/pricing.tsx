@@ -16,7 +16,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { getRequiredEnv } from "@/lib/env";
 import { cn } from "@/lib/utils";
 import {
   createStructuredDataGraph,
@@ -145,10 +144,7 @@ function PricingPageContent() {
           values={{
             discord: (
               <a
-                href={getRequiredEnv(
-                  import.meta.env.VITE_DISCORD_LINK,
-                  "VITE_DISCORD_LINK",
-                )}
+                href={import.meta.env.VITE_DISCORD_LINK}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-primary underline"

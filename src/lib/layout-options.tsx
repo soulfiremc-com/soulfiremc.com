@@ -6,12 +6,8 @@ import {
   LanguageSelect,
   LanguageSelectText,
 } from "@/components/language-select";
-import { getRequiredEnv } from "@/lib/env";
 
-export const discordUrl = getRequiredEnv(
-  import.meta.env.VITE_DISCORD_LINK,
-  "VITE_DISCORD_LINK",
-);
+export const discordUrl = import.meta.env.VITE_DISCORD_LINK;
 export const githubUrl = "https://github.com/soulfiremc-com/SoulFire";
 
 export function getBaseLayoutOptions(locale: Locale = "en"): BaseLayoutProps {

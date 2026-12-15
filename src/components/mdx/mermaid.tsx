@@ -1,11 +1,17 @@
 "use client";
 
+import { useAtomSet } from "@effect/atom-react";
+import {
+  type QueryClient,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
+import { diagramAtom } from "@/lib/mermaid-atoms";
 import { useTheme } from "next-themes";
 import {
   Component,
   type ReactNode,
   Suspense,
-  use,
   useDeferredValue,
   useId,
 } from "react";
@@ -13,6 +19,8 @@ import { useHydrated } from "@tanstack/react-router";
 
 export function Mermaid({ chart }: { chart: string }) {
   const mounted = useHydrated();
+  const queryClient = useQueryClient();
+  const id = useId();
 
   const placeholder = (
     <div
@@ -27,22 +35,30 @@ export function Mermaid({ chart }: { chart: string }) {
   // boundaries, the lazy import suspends the whole docs page, and a chart
   // with a syntax error replaces the page with the route error screen.
   return (
-    <MermaidErrorBoundary chart={chart}>
+    <MermaidErrorBoundary chart={chart} queryClient={queryClient}>
       <Suspense fallback={placeholder}>
-        <MermaidContent chart={chart} />
+        <MermaidContent chart={chart} id={id} />
       </Suspense>
     </MermaidErrorBoundary>
   );
 }
 
 class MermaidErrorBoundary extends Component<
-  { chart: string; children: ReactNode },
+  { chart: string; queryClient: QueryClient; children: ReactNode },
   { failed: boolean }
 > {
   override state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  override componentDidCatch(error: Error) {
+    // Drop a rejected import or render so a later visit can try it again.
+    this.props.queryClient.removeQueries({
+      queryKey: ["mermaid", this.props.chart],
+      predicate: (query) => query.state.error === error,
+    });
   }
 
   override render() {
@@ -55,56 +71,20 @@ class MermaidErrorBoundary extends Component<
   }
 }
 
-const cache = new Map<string, Promise<unknown>>();
-
-function cachePromise<T>(
-  key: string,
-  setPromise: () => Promise<T>,
-): Promise<T> {
-  const cached = cache.get(key);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the cache stores the promise that the same loader produced for this key
-  if (cached) return cached as Promise<T>;
-
-  const promise = setPromise();
-  cache.set(key, promise);
-  // Drop failures so a later render can try again.
-  // oxlint-disable-next-line effect-native/no-promise-chain -- React use must receive the original render promise while the cache observes rejection.
-  promise.catch(() => {
-    if (cache.get(key) === promise) cache.delete(key);
-  });
-  return promise;
-}
-
-function MermaidContent({ chart }: { chart: string }) {
-  const id = useId();
+function MermaidContent({ chart, id }: { chart: string; id: string }) {
   // Keep the current diagram visible while the other theme renders.
-  const resolvedTheme = useDeferredValue(useTheme().resolvedTheme);
-  const { default: mermaid } = use(
-    cachePromise("mermaid", () => import("mermaid")),
-  );
-
-  const { svg, bindFunctions } = use(
-    cachePromise(`${chart}-${resolvedTheme}`, () => {
-      // Configure Mermaid right before each render instead of on every
-      // React render, which would repeat this global side effect.
-      mermaid.initialize({
-        startOnLoad: false,
-        layout: "dagre",
-        look: "classic",
-        securityLevel: "loose",
-        fontFamily: "inherit",
-        themeCSS: "margin: 1.5rem auto 0;",
-        theme: resolvedTheme === "dark" ? "dark" : "default",
-        // The dark theme's gray edge label box drops its text to 4.4:1.
-        // Set both values so a light render does not keep the dark override.
-        themeVariables: {
-          edgeLabelBackground:
-            resolvedTheme === "dark" ? "#262626" : "rgba(232, 232, 232, 0.8)",
-        },
-      });
-      return mermaid.render(id, chart.replaceAll(String.raw`\n`, "\n"));
-    }),
-  );
+  const theme = useDeferredValue(useTheme().resolvedTheme);
+  const render = useAtomSet(diagramAtom({ id, theme, chart }), {
+    mode: "promise",
+  });
+  const {
+    data: { svg, bindFunctions },
+  } = useSuspenseQuery({
+    queryKey: ["mermaid", chart, theme, id],
+    queryFn: () => render(),
+    retry: false,
+    staleTime: Infinity,
+  });
 
   return (
     <div

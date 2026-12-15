@@ -10,7 +10,6 @@ import { HomeFrontpage } from "@/components/home/HomeFrontpage";
 import { JsonLd } from "@/components/json-ld";
 import { SiteShell } from "@/components/site-shell";
 import { latestReleaseQueryOptions } from "@/lib/download-release";
-import { getRequiredEnv } from "@/lib/env";
 import {
   createStructuredDataGraph,
   createWebPageStructuredData,
@@ -19,10 +18,7 @@ import {
   jsonLdScript,
 } from "@/lib/seo";
 
-const githubLink = getRequiredEnv(
-  import.meta.env.VITE_GITHUB_LINK,
-  "VITE_GITHUB_LINK",
-);
+const githubLink = import.meta.env.VITE_GITHUB_LINK;
 
 const faqItems: {
   question: MessageKey;

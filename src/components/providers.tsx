@@ -9,14 +9,13 @@ import { LocaleLink } from "@/components/locale-link";
 import { LocaleProvider } from "@/components/locale-provider";
 import { fumadocsMessages } from "@/lib/messages/fumadocs";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { use } from "react";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 import { ContentImage } from "@/components/content-image";
 import { ThemeProvider } from "next-themes";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { LazySearchDialog } from "@/components/lazy-search-dialog";
 import { Toaster } from "@/components/ui/sonner";
-import { preloadAuthUi } from "@/lib/auth/lazy-auth-ui";
+import { useAuthUi } from "@/lib/auth/lazy-auth-ui";
 import { isAuthUiPath } from "@/lib/auth-ui-config";
 import { translate } from "@/lib/messages";
 import { isPostHogConfigured } from "@/lib/integrations/posthog";
@@ -26,7 +25,7 @@ import { isPostHogConfigured } from "@/lib/integrations/posthog";
 // No Suspense boundary sits here, so a client navigation keeps showing the
 // previous page until the provider is ready.
 function AuthUIPageProviders({ children }: { children: React.ReactNode }) {
-  const { AuthUIProviders } = use(preloadAuthUi());
+  const { AuthUIProviders } = useAuthUi();
   return <AuthUIProviders>{children}</AuthUIProviders>;
 }
 

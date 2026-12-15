@@ -1,4 +1,4 @@
-import { requireMdxPage } from "@/lib/mdx-page";
+import { mdxCollection } from "@/lib/mdx-page";
 import { serverEffect } from "@/lib/server-effect";
 import { Effect, Schema } from "effect";
 import { discordEmbedScript } from "@/lib/discord-embed";
@@ -22,6 +22,8 @@ import {
   jsonLdScript,
 } from "@/lib/seo";
 import { getMDXComponents } from "@/mdx-components";
+
+const posts = mdxCollection("blog post", (path) => blogClient.get(path));
 
 const blogPostLoader = createServerFn({ method: "GET" })
   .validator(
@@ -52,7 +54,7 @@ function BlogPostContent({
   path: string;
   relatedPosts: RelatedPost[];
 }) {
-  const content = requireMdxPage(blogClient.get(path), "blog post", path);
+  const content = posts.usePage(path);
   const MdxContent = content.body;
 
   return (
@@ -97,9 +99,7 @@ export const Route = createFileRoute("/blog/$slug")({
         );
         // Load the MDX module before rendering so client navigation does not
         // suspend on an empty article and shift the footer.
-        yield* routeRequest(() =>
-          Promise.resolve(blogClient.get(data.path)?.preload()),
-        );
+        yield* posts.preload(data.path);
         return data;
       }),
     ),

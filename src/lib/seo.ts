@@ -268,7 +268,7 @@ export function getOrganizationStructuredData() {
     },
     sameAs: [
       // The real invite, not this site's own redirect to it.
-      import.meta.env.VITE_DISCORD_LINK ?? absoluteUrl("/discord"),
+      import.meta.env.VITE_DISCORD_LINK,
       "https://github.com/soulfiremc-com/SoulFire",
     ],
   };
