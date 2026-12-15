@@ -15,7 +15,7 @@
     "typecheck": "bun cf-typegen && bun generate-routes && tsrs --noEmit",
     "validate-links": "tsx scripts/validate-links.ts",
     "fix": "oxlint --fix && oxfmt --write",
-    "lint:effect": "oxlint --type-aware -c .oxlint-effect.json --deny-warnings .",
+    "lint:effect": "bun cf-typegen && oxlint --type-aware -c .oxlint-effect.json --deny-warnings .",
     "check": "bun generate-sdk-code --check && oxlint && oxfmt --check && bun run knip && bun run lint:effect",
     "generate-sdk-code": "tsx scripts/generate-sdk-code.ts",
     "lint": "oxlint",
