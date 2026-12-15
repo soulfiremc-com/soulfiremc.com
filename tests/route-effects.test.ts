@@ -23,9 +23,12 @@ effectTest("a cached load keeps its value and retries after a failure", () =>
       }),
     );
 
-    assert.ok(Exit.isFailure(yield* Effect.exit(load)));
-    assert.equal(yield* load, 2);
-    assert.equal(yield* load, 2);
+    const first = yield* Effect.exit(load);
+    assert.ok(Exit.isFailure(first));
+    const second = yield* load;
+    assert.equal(second, 2);
+    const cached = yield* load;
+    assert.equal(cached, 2);
     assert.equal(attempts, 2);
   }),
 );

@@ -28,7 +28,7 @@ import {
 import { Image } from "../src/components/image";
 import imageMetadata from "../src/lib/image-metadata.json" with { type: "json" };
 
-const decodeManifest = Schema.decodeUnknownSync(
+const decodeManifest = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Record(
       Schema.String,
@@ -56,6 +56,8 @@ effectTest(
       );
       const publicDirectory = join(directory, "public");
       const metadataFile = join(directory, "images.json");
+      const readMetadata = Effect.promise(() => readFile(metadataFile, "utf8"));
+      const readManifest = readMetadata.pipe(Effect.flatMap(decodeManifest));
       yield* Effect.promise(() => mkdir(publicDirectory));
       const opaque = yield* Effect.promise(() =>
         sharp({
@@ -118,9 +120,7 @@ effectTest(
         preserveSources: ["/skin.png"],
       });
       yield* run;
-      const manifest: StaticImageManifest = decodeManifest(
-        yield* Effect.promise(() => readFile(metadataFile, "utf8")),
-      );
+      const manifest: StaticImageManifest = yield* readManifest;
       const photo = defined(manifest["/photo sample.png"]);
       assert.match(photo.background ?? "", /^data:image\/bmp;base64,/u);
       assert.equal(defined(manifest["/transparent.png"]).background, undefined);
@@ -179,17 +179,13 @@ effectTest(
         );
         assert.equal(actual.width, width);
       }
-      const firstManifest = yield* Effect.promise(() =>
-        readFile(metadataFile, "utf8"),
-      );
+      const firstManifest = yield* readMetadata;
       yield* Effect.promise(() =>
         writeFile(join(publicDirectory, "_images", "obsolete.webp"), opaque),
       );
       yield* run;
-      assert.equal(
-        yield* Effect.promise(() => readFile(metadataFile, "utf8")),
-        firstManifest,
-      );
+      const rebuiltManifest = yield* readMetadata;
+      assert.equal(rebuiltManifest, firstManifest);
       assert.ok(
         !(yield* Effect.promise(() =>
           readdir(join(publicDirectory, "_images")),
@@ -199,9 +195,7 @@ effectTest(
         writeFile(join(publicDirectory, "photo sample.png"), transparent),
       );
       yield* run;
-      const changed: StaticImageManifest = decodeManifest(
-        yield* Effect.promise(() => readFile(metadataFile, "utf8")),
-      );
+      const changed: StaticImageManifest = yield* readManifest;
       assert.notEqual(
         defined(defined(changed["/photo sample.png"]).variants?.[0]).src,
         defined(photo.variants?.[0]).src,

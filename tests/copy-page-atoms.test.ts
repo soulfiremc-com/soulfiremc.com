@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect } from "effect";
 import { AsyncResult, AtomRegistry } from "effect/reactivity";
 import { websiteRuntime } from "@/lib/atom-runtime";
 import { copyPageAtom, copyPageStatusAtom } from "@/lib/copy-page-atoms";
@@ -41,21 +42,20 @@ function setup() {
   return registry;
 }
 
-const settled = async (
-  registry: AtomRegistry.AtomRegistry,
-  url: string,
-): Promise<string> => {
-  const atom = copyPageAtom(url);
-  while (AsyncResult.isWaiting(registry.get(atom))) {
-    await new Promise((resolve) => {
-      setImmediate(resolve);
-    });
-  }
-  return AsyncResult.getOrElse(
-    registry.get(copyPageStatusAtom(url)),
-    () => "missing",
+/** Waits for the copy to finish, then reads the feedback status. */
+const settled = (registry: AtomRegistry.AtomRegistry, url: string) =>
+  AtomRegistry.getResult(registry, copyPageAtom(url), {
+    suspendOnWaiting: true,
+  }).pipe(
+    Effect.exit,
+    Effect.map(() =>
+      AsyncResult.getOrElse(
+        registry.get(copyPageStatusAtom(url)),
+        () => "missing",
+      ),
+    ),
+    Effect.runPromise,
   );
-};
 
 await test("copying fetches the page once and reports success", async (t) => {
   const fetch = mockFetch(t, () =>

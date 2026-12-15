@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import {
   getExpectedTurnstileHostname,
   validateTurnstileTokenEffect,
 } from "@/lib/turnstile";
 import { effectTest } from "./effect-test";
+import { withEnv } from "./support/env";
 import { mockFetchScoped, mockHttpClient } from "./support/http";
 
 const validateTurnstileToken = (
   input: Parameters<typeof validateTurnstileTokenEffect>[0],
 ) =>
   validateTurnstileTokenEffect(input).pipe(
-    Effect.provide(mockHttpClient),
     Effect.match({
       onFailure: (error) => ({
         success: false,
@@ -22,49 +22,41 @@ const validateTurnstileToken = (
     }),
   );
 
+// validateTurnstileTokenEffect reads the secret through ConfigProvider.fromEnv().
+const testLayer = (secret: string | undefined) =>
+  Layer.merge(
+    mockHttpClient,
+    Layer.effectDiscard(withEnv("REVIEW_TURNSTILE_SECRET_KEY", secret)),
+  );
+
 effectTest(
   "Turnstile validates tokens and configuration before making requests",
   () =>
     Effect.gen(function* () {
-      const original = process.env["REVIEW_TURNSTILE_SECRET_KEY"];
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          if (original === undefined)
-            delete process.env["REVIEW_TURNSTILE_SECRET_KEY"];
-          else process.env["REVIEW_TURNSTILE_SECRET_KEY"] = original;
-        }),
-      );
-      delete process.env["REVIEW_TURNSTILE_SECRET_KEY"];
       const fetch = yield* mockFetchScoped(() =>
         Promise.resolve(Response.json({ success: true })),
       );
       for (const token of ["", "x".repeat(2049)]) {
-        assert.deepEqual(yield* validateTurnstileToken({ token }), {
+        const result = yield* validateTurnstileToken({ token });
+        assert.deepEqual(result, {
           success: false,
           errorCodes: ["invalid-input-response"],
         });
       }
-      assert.deepEqual(yield* validateTurnstileToken({ token: "token" }), {
+      const withoutSecret = yield* validateTurnstileToken({ token: "token" });
+      assert.deepEqual(withoutSecret, {
         success: false,
         errorCodes: ["missing-input-secret"],
       });
       assert.equal(fetch.mock.callCount(), 0);
     }),
+  { layer: testLayer(undefined) },
 );
 
 effectTest(
   "Turnstile checks response schemas, action and hostname without retrying tokens",
   () =>
     Effect.gen(function* () {
-      const original = process.env["REVIEW_TURNSTILE_SECRET_KEY"];
-      process.env["REVIEW_TURNSTILE_SECRET_KEY"] = "test-secret";
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          if (original === undefined)
-            delete process.env["REVIEW_TURNSTILE_SECRET_KEY"];
-          else process.env["REVIEW_TURNSTILE_SECRET_KEY"] = original;
-        }),
-      );
       const input = {
         token: "token",
         remoteIp: "192.0.2.1",
@@ -89,10 +81,8 @@ effectTest(
           }),
         );
       });
-      assert.deepEqual(yield* validateTurnstileToken(input), {
-        success: true,
-        errorCodes: [],
-      });
+      const accepted = yield* validateTurnstileToken(input);
+      assert.deepEqual(accepted, { success: true, errorCodes: [] });
 
       for (const [payload, expected] of [
         [
@@ -112,21 +102,21 @@ effectTest(
         fetch.mock.mockImplementation(() =>
           Promise.resolve(Response.json(payload)),
         );
-        assert.deepEqual(yield* validateTurnstileToken(input), {
-          success: false,
-          errorCodes: [expected],
-        });
+        const rejected = yield* validateTurnstileToken(input);
+        assert.deepEqual(rejected, { success: false, errorCodes: [expected] });
       }
       const before = fetch.mock.callCount();
       fetch.mock.mockImplementation(() =>
         Promise.resolve(new Response(null, { status: 503 })),
       );
-      assert.deepEqual(yield* validateTurnstileToken(input), {
+      const unavailable = yield* validateTurnstileToken(input);
+      assert.deepEqual(unavailable, {
         success: false,
         errorCodes: ["internal-error"],
       });
       assert.equal(fetch.mock.callCount(), before + 1);
     }),
+  { layer: testLayer("test-secret") },
 );
 
 await test("Turnstile expects the bare request hostname without its port", () => {

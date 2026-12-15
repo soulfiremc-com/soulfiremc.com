@@ -8,8 +8,9 @@ import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { locales, localizePath } from "@/lib/i18n";
 import { translate } from "@/lib/messages";
 import en from "@/lib/messages/en.json";
+import { optionalEnv } from "./support/env";
 
-const workerBundle = process.env["PROVIDER_WORKER_BUNDLE"];
+const workerBundle = optionalEnv("PROVIDER_WORKER_BUNDLE");
 
 // Run against the actual production Worker, without prerendered HTML or live
 // provider services. Ordinary Node tests cannot enforce Worker I/O ownership.

@@ -11,7 +11,8 @@ effectTest(
       const client = yield* HttpClient.HttpClient;
       const fs = yield* FileSystem.FileSystem;
       expect(typeof client.execute).toBe("function");
-      expect(yield* fs.exists("package.json")).toBe(true);
+      const packageExists = yield* fs.exists("package.json");
+      expect(packageExists).toBe(true);
     }),
   { layer: scriptLayer },
 );

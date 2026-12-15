@@ -1,14 +1,15 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   createDiscordEmbed,
   discordEmbedScript,
   serializeDiscordEmbed,
 } from "../src/lib/discord-embed";
+import { effectTest } from "./effect-test";
 import { defined } from "./support/defined";
 
-const decodePayload = Schema.decodeUnknownSync(
+const decodePayload = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Struct({
       component: Schema.Struct({
@@ -25,53 +26,58 @@ const decodePayload = Schema.decodeUnknownSync(
   ),
 );
 
-test("serializes page content and navigation as safe, bounded Discord JSON", () => {
-  const [script] = discordEmbedScript({
-    title: "</script> New guide",
-    description: "Read the latest guide",
-    url: "https://example.com/guide",
-    links: [{ label: "Installation", url: "https://example.com/install" }],
-    images: ["https://example.com/image.png"],
-  });
-  assert.ok(script);
-  assert.equal(script.id, "discord:component-embed");
-  assert.ok(!script.children.includes("<"));
-  const { components } = decodePayload(script.children).component;
-  assert.match(defined(components[0]?.content), /New guide/u);
-  assert.equal(
-    components.at(-1)?.components?.[1]?.url,
-    "https://example.com/install",
-  );
-  const card = createDiscordEmbed({
-    title: "🌍".repeat(200),
-    description: "🌍</script>".repeat(1000),
-    url: "https://example.com",
-    images: [`https://example.com/${"x".repeat(1900)}`],
-  });
-  assert.ok(card);
-  assert.ok(
-    new TextEncoder().encode(serializeDiscordEmbed(card)).byteLength <= 3000,
-  );
-});
+effectTest(
+  "serializes page content and navigation as safe, bounded Discord JSON",
+  () =>
+    Effect.gen(function* () {
+      const [script] = discordEmbedScript({
+        title: "</script> New guide",
+        description: "Read the latest guide",
+        url: "https://example.com/guide",
+        links: [{ label: "Installation", url: "https://example.com/install" }],
+        images: ["https://example.com/image.png"],
+      });
+      assert.ok(script);
+      assert.equal(script.id, "discord:component-embed");
+      assert.ok(!script.children.includes("<"));
+      const payload = yield* decodePayload(script.children);
+      const { components } = payload.component;
+      assert.match(defined(components[0]?.content), /New guide/u);
+      assert.equal(
+        components.at(-1)?.components?.[1]?.url,
+        "https://example.com/install",
+      );
+      const card = createDiscordEmbed({
+        title: "🌍".repeat(200),
+        description: "🌍</script>".repeat(1000),
+        url: "https://example.com",
+        images: [`https://example.com/${"x".repeat(1900)}`],
+      });
+      assert.ok(card);
+      assert.ok(
+        new TextEncoder().encode(serializeDiscordEmbed(card)).byteLength <=
+          3000,
+      );
+    }),
+);
 
-test("omits unsupported URLs instead of creating unsafe buttons", () => {
-  assert.deepEqual(
-    // oxlint-disable-next-line eslint/no-script-url -- Exercise rejection of script URLs.
-    discordEmbedScript({ title: "Bad", url: "javascript:alert(1)" }),
-    [],
-  );
-  const [script] = discordEmbedScript({
-    title: "Good",
-    url: "https://example.com",
-    links: [{ label: "Bad", url: "file:///tmp/data" }],
-  });
-  assert.ok(script);
-  assert.equal(
-    decodePayload(script.children).component.components.at(-1)?.components
-      ?.length,
-    1,
-  );
-});
+effectTest("omits unsupported URLs instead of creating unsafe buttons", () =>
+  Effect.gen(function* () {
+    assert.deepEqual(
+      // oxlint-disable-next-line eslint/no-script-url -- Exercise rejection of script URLs.
+      discordEmbedScript({ title: "Bad", url: "javascript:alert(1)" }),
+      [],
+    );
+    const [script] = discordEmbedScript({
+      title: "Good",
+      url: "https://example.com",
+      links: [{ label: "Bad", url: "file:///tmp/data" }],
+    });
+    assert.ok(script);
+    const payload = yield* decodePayload(script.children);
+    assert.equal(payload.component.components.at(-1)?.components?.length, 1);
+  }),
+);
 
 void test("uses the Discord API component and button values", async () => {
   const { ButtonStyle, ComponentType } = await import("discord-api-types/v10");

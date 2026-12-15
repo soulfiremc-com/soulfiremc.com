@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect } from "effect";
 import { AsyncResult, AtomRegistry } from "effect/reactivity";
 import { makePromotionTimeAtom } from "@/lib/promotion-time";
 
+// The mocked clock fires the atom's sleep, and its fiber resumes in a later task.
+const nextTask = Effect.callback<undefined>((resume) => {
+  setImmediate(() => {
+    resume(Effect.undefined);
+  });
+});
+
 const tick = async (t: test.TestContext, ms: number) => {
   t.mock.timers.tick(ms);
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
+  await Effect.runPromise(nextTask);
 };
 
 await test("the promotion time moves to each deadline as it passes", async (t) => {

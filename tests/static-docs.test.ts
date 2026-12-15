@@ -6,8 +6,9 @@ import { test } from "node:test";
 import { oramaStaticClient } from "fumadocs-core/search/client/orama-static";
 import { fromJSON } from "seroval";
 import { requestSite } from "./support/http";
+import { optionalEnv } from "./support/env";
 
-const baseUrl = process.env["SITE_TEST_URL"];
+const baseUrl = optionalEnv("SITE_TEST_URL");
 
 type Metadata = {
   result: { url: string; title: string; type: string; pageTree: unknown };

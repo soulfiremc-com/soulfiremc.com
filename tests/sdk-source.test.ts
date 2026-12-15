@@ -33,6 +33,26 @@ const upstream = Effect.fn("upstream")(function* (root: string) {
   };
 });
 
+/** Checks the problem that `checkoutProblem` reports for a cache. */
+const assertProblem = Effect.fn("assertProblem")(function* (
+  cache: string,
+  revision: string,
+  expected: string | undefined,
+) {
+  const problem = yield* checkoutProblem(cache, revision);
+  assert.equal(problem, expected);
+});
+
+/** Checks whether a path exists. */
+const assertExists = Effect.fn("assertExists")(function* (
+  path: string,
+  expected: boolean,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const exists = yield* fs.exists(path);
+  assert.equal(exists, expected);
+});
+
 effectTest(
   "cachedCheckout replaces an invalid cache with a clean checkout",
   () =>
@@ -45,42 +65,36 @@ effectTest(
 
       // A directory left without Git metadata.
       yield* fs.makeDirectory(path.join(cache, "build"), { recursive: true });
-      assert.equal(
-        yield* checkoutProblem(cache, revision),
-        "it is not a Git checkout",
-      );
-      assert.equal(yield* cachedCheckout(cache, url, revision), cache);
-      assert.equal(yield* checkoutProblem(cache, revision), undefined);
-      assert.equal(yield* fs.exists(path.join(cache, "build")), false);
-      assert.deepEqual(yield* TestConsole.errorLines, [
+      yield* assertProblem(cache, revision, "it is not a Git checkout");
+      const checkout = yield* cachedCheckout(cache, url, revision);
+      assert.equal(checkout, cache);
+      yield* assertProblem(cache, revision, undefined);
+      yield* assertExists(path.join(cache, "build"), false);
+      const errorLines = yield* TestConsole.errorLines;
+      assert.deepEqual(errorLines, [
         `Replacing the cached SoulFire source in ${cache}: it is not a Git checkout.`,
       ]);
 
       // A checkout missing tracked files.
       yield* fs.remove(path.join(cache, "README.md"));
-      assert.equal(
-        yield* checkoutProblem(cache, revision),
+      yield* assertProblem(
+        cache,
+        revision,
         "its tracked files differ from the commit",
       );
       yield* cachedCheckout(cache, url, revision);
-      assert.equal(yield* checkoutProblem(cache, revision), undefined);
+      yield* assertProblem(cache, revision, undefined);
 
       // A checkout with broken Git metadata.
       yield* fs.remove(path.join(cache, ".git", "HEAD"));
-      assert.equal(
-        yield* checkoutProblem(cache, revision),
-        "Git cannot read its HEAD commit",
-      );
+      yield* assertProblem(cache, revision, "Git cannot read its HEAD commit");
       yield* cachedCheckout(cache, url, revision);
-      assert.equal(yield* checkoutProblem(cache, revision), undefined);
+      yield* assertProblem(cache, revision, undefined);
 
       // A valid checkout is reused with its build output.
       yield* fs.writeFileString(path.join(cache, "build-output.txt"), "kept\n");
       yield* cachedCheckout(cache, url, revision);
-      assert.equal(
-        yield* fs.exists(path.join(cache, "build-output.txt")),
-        true,
-      );
+      yield* assertExists(path.join(cache, "build-output.txt"), true);
     }),
   { layer: NodeServices.layer, testServices: true },
 );
@@ -94,8 +108,9 @@ effectTest(
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "sdk-source-" });
       const { revision } = yield* upstream(root);
       const other = "0".repeat(40);
-      assert.equal(
-        yield* checkoutProblem(path.join(root, "upstream"), other),
+      yield* assertProblem(
+        path.join(root, "upstream"),
+        other,
         `it is at ${revision}, not ${other}`,
       );
     }),

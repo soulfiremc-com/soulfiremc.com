@@ -1,21 +1,35 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect } from "effect";
 import { parseCalculatorNumber } from "@/components/mdx/donut-calculator-format";
 import { formatBlogDate } from "@/lib/blog-date";
 import { pickRelatedPosts } from "@/lib/blog-related";
+import { effectTest } from "./effect-test";
+import { withEnv } from "./support/env";
 
-void test("formatBlogDate keeps the front-matter calendar day in every time zone", () => {
-  const previous = process.env["TZ"];
-  try {
-    for (const zone of ["America/Los_Angeles", "UTC", "Pacific/Kiritimati"]) {
-      process.env["TZ"] = zone;
-      assert.equal(formatBlogDate("2026-02-24T00:00:00.000Z"), "Feb 24, 2026");
-      assert.equal(formatBlogDate(new Date("2026-02-24")), "Feb 24, 2026");
-    }
-  } finally {
-    process.env["TZ"] = previous;
-  }
-});
+// Parsed outside the Effect body: the fixture is a fixed instant.
+const frontMatterDate = new Date("2026-02-24");
+
+effectTest(
+  "formatBlogDate keeps the front-matter calendar day in every time zone",
+  () =>
+    Effect.gen(function* () {
+      for (const zone of ["America/Los_Angeles", "UTC", "Pacific/Kiritimati"]) {
+        yield* withEnv("TZ", zone).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              assert.equal(
+                formatBlogDate("2026-02-24T00:00:00.000Z"),
+                "Feb 24, 2026",
+              );
+              assert.equal(formatBlogDate(frontMatterDate), "Feb 24, 2026");
+            }),
+          ),
+          Effect.scoped,
+        );
+      }
+    }),
+);
 
 void test("parseCalculatorNumber lets users clear and retype fields", () => {
   const bots = { min: 1, max: 1000, fallback: 1 };
