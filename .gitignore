@@ -88,3 +88,28 @@ cloudflare-env.d.ts
 # Cloudflare CLI build output, generated types, and local state
 .cloudflare/
 /public/_images/
+
+# Keep local tool state, caches and secrets out of Git.
+# Cloudflare, Wrangler and Miniflare local state
+.wrangler/
+.mf/
+# Local secrets and environment overrides
+*.pem
+*.p12
+*.pfx
+# Local databases
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+# Tool caches
+.turbo/
+.tanstack/
+# Test output
+test-results/
+playwright-report/
+blob-report/
+.playwright-mcp/
+# Logs and OS files
+.DS_Store
+Thumbs.db
