@@ -1,7 +1,4 @@
 {
   "tests/effect-test.ts#runtime-execution": 1,
-  "tests/provider-worker.test.ts#async-function": 3,
-  "tests/provider-worker.test.ts#global-json": 3,
-  "tests/provider-worker.test.ts#node-builtin-import": 2,
   "tests/support/env.ts#runtime-execution": 1
 }
