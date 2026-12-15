@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DateTime } from "effect";
 import { isProviderPromoted, PROVIDERS } from "@/lib/accounts-data";
 
 await test("promotion ends exactly at its expiry", () => {
   const expiry = Date.UTC(2026, 11, 28, 13, 42, 46);
-  const provider = { promotedUntil: new Date(expiry).toISOString() };
+  const provider = {
+    promotedUntil: DateTime.formatIso(DateTime.makeUnsafe(expiry)),
+  };
 
   assert.equal(isProviderPromoted(provider, expiry - 1), true);
   assert.equal(isProviderPromoted(provider, expiry), false);

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DateTime } from "effect";
 import { redactSecretUrls } from "../src/lib/integrations/url-redaction";
 
 test("removes reset tokens from page and referrer URLs", () => {
-  const timestamp = new Date("2026-01-01T00:00:00Z");
+  const timestamp = DateTime.toDateUtc(
+    DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
+  );
   const result = redactSecretUrls({
     uuid: "pageview",
     event: "$pageview",

@@ -38,10 +38,10 @@ await test("review drafts reject invalid stored values", () => {
   const storage = memoryStorage();
   for (const value of [
     "not json",
-    JSON.stringify({ rating: 9, body: "Too high" }),
-    JSON.stringify({ rating: 2.5, body: "Not whole" }),
-    JSON.stringify({ rating: 4 }),
-    JSON.stringify(null),
+    '{"rating":9,"body":"Too high"}',
+    '{"rating":2.5,"body":"Not whole"}',
+    '{"rating":4}',
+    "null",
   ]) {
     storage.values.set("review-draft:account:localts", value);
     assert.equal(takeReviewDraft("account", "localts", storage), null);

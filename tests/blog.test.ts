@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 import { parseCalculatorNumber } from "@/components/mdx/donut-calculator-format";
 import { formatBlogDate } from "@/lib/blog-date";
 import { pickRelatedPosts } from "@/lib/blog-related";
@@ -8,7 +8,7 @@ import { effectTest } from "./effect-test";
 import { withEnv } from "./support/env";
 
 // Parsed outside the Effect body: the fixture is a fixed instant.
-const frontMatterDate = new Date("2026-02-24");
+const frontMatterDate = DateTime.toDateUtc(DateTime.makeUnsafe("2026-02-24"));
 
 effectTest(
   "formatBlogDate keeps the front-matter calendar day in every time zone",

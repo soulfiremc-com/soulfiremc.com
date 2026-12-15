@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DateTime } from "effect";
 import { isLimitedCouponActive, PROVIDERS } from "@/lib/proxies-data";
 
 await test("limited coupon ends exactly at its expiry", () => {
@@ -7,7 +8,7 @@ await test("limited coupon ends exactly at its expiry", () => {
   const coupon = {
     code: "CODE",
     discount: "offers.tenPercentOff" as const,
-    endsAt: new Date(expiry).toISOString(),
+    endsAt: DateTime.formatIso(DateTime.makeUnsafe(expiry)),
   };
 
   assert.equal(isLimitedCouponActive(coupon, expiry - 1), true);
