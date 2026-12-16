@@ -1,10 +1,11 @@
 import {
+  createControlledPromise,
   type AnyRedirect,
   isNotFound,
   isRedirect,
   type NotFoundError,
 } from "@tanstack/react-router";
-import { Cause, Effect, Option, Schema } from "effect";
+import { Cause, Effect, Exit, Option, Schema, Result } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 
 const GENERIC_MESSAGE = "Request failed";
@@ -50,21 +51,20 @@ function publicMessage(failure: unknown): string {
     : GENERIC_MESSAGE;
 }
 
-/**
- * Ends the program with the signal's abort reason once the caller's signal
- * aborts. The reason is a host value, so it ends the run as a defect.
- */
-function abortedBy(signal: AbortSignal) {
-  return Effect.callback<never>((resume) => {
-    const abort = () => {
-      resume(Effect.die(signal.reason));
-    };
-    if (signal.aborted) abort();
-    else signal.addEventListener("abort", abort, { once: true });
-    return Effect.sync(() => {
-      signal.removeEventListener("abort", abort);
-    });
-  });
+/** Router controls and abort reasons belong to the caller. Other failures
+ * cross the framework serializer with only a public message. */
+function websiteResult<A, E>(
+  exit: Exit.Exit<A, E>,
+  signal?: AbortSignal,
+): Result.Result<A, unknown> {
+  if (Exit.isSuccess(exit)) return Result.succeed(exit.value);
+  if (signal?.aborted && Cause.hasInterruptsOnly(exit.cause)) {
+    return Result.fail(signal.reason);
+  }
+  const failure = findFailure(exit.cause);
+  return Result.fail(
+    routeControl(failure) ?? new Error(publicMessage(failure)),
+  );
 }
 
 /** Run at framework, HTTP, or SDK callbacks; compose Effects inside services. */
@@ -72,15 +72,10 @@ export function runWebsiteEffect<A, E>(
   program: Effect.Effect<A, E, HttpClient.HttpClient>,
   signal?: AbortSignal,
 ): Promise<A> {
-  // The promise rejects with the value the run ends with. An abort interrupts
-  // the program and rejects with the signal's reason.
-  // oxlint-disable-next-line eslint/no-restricted-properties -- runWebsiteEffect is the site's Promise boundary for TanStack, HTTP and SDK callbacks.
-  return Effect.runPromise(
+  const result = createControlledPromise<A>();
+  // oxlint-disable-next-line eslint/no-restricted-properties -- Promise boundary for HTTP, router and SDK callbacks.
+  Effect.runCallback(
     program.pipe(
-      // The thrown error drops causes, so keep them in the Worker logs.
-      // Typed failures, such as a rejected sign-in or an unavailable
-      // provider, are part of a workflow's contract. Only defects are bugs.
-      // Route redirects and not-found results are not failures.
       Effect.tapCause((cause) => {
         if (Cause.hasInterruptsOnly(cause)) return Effect.void;
         if (cause.pipe(findFailure, routeControl)) return Effect.void;
@@ -88,21 +83,19 @@ export function runWebsiteEffect<A, E>(
           ? Effect.logError("Website effect failed", cause)
           : Effect.logWarning("Website effect failed", cause);
       }),
-      Effect.catchCause((cause) => {
-        const failure = findFailure(cause);
-        // TanStack Router follows its redirect and not-found values only
-        // when they are thrown as they are. Framework serializers copy Error
-        // properties, including private cause trees, so other failures keep
-        // only their public message.
-        return Effect.die(
-          routeControl(failure) ?? new Error(publicMessage(failure)),
-        );
-      }),
-      (run) =>
-        signal === undefined ? run : Effect.raceFirst(run, abortedBy(signal)),
       Effect.provide(FetchHttpClient.layer),
     ),
+    {
+      signal,
+      onExit(exit) {
+        Result.match(websiteResult(exit, signal), {
+          onSuccess: result.resolve,
+          onFailure: result.reject,
+        });
+      },
+    },
   );
+  return result;
 }
 
 /** Warm the query cache without making the route fail. The query owns error reporting. */

@@ -98,3 +98,14 @@ effectTest(
     });
   },
 );
+
+effectTest("an abort preserves a router-owned cancellation value", () => {
+  const controller = new AbortController();
+  return Effect.gen(function* () {
+    const reason = { route: "/docs", cancelled: true };
+    const pending = runWebsiteEffect(Effect.never, controller.signal);
+    controller.abort(reason);
+    const error = yield* rejection(() => pending);
+    assert.equal(error, reason);
+  });
+});

@@ -145,8 +145,8 @@ export const reviewMutationAtom = Atom.family(
         (input: ReviewMutationInput) =>
           mutateReview(key.itemType, input).pipe(
             // Keep the original transport failure at the React Query boundary.
-            Effect.catchTag("ReviewMutationRequestError", (error) =>
-              Effect.die(error.cause),
+            Effect.mapError((error) =>
+              error.cause instanceof Error ? error.cause : error,
             ),
           ),
         { concurrent: true },
