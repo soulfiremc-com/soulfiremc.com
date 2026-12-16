@@ -81,32 +81,34 @@ function run<A, E, RS, ES, ROut, LE, T extends boolean>(
       Effect.provideContext(Context.merge(shared, local)),
     );
   }).pipe(Effect.scoped);
-  const started = Deferred.makeUnsafe<Fiber.Fiber<A, E | ES | LE>>();
-  let finished = false;
-  // Bun stops waiting for a test that timed out. Interrupt it and wait for its finalizers.
-  onTestFinished(() => {
-    finished = true;
-    return runTestPromise(
-      started.pipe(Deferred.await, Effect.flatMap(Fiber.interrupt)),
-    );
-  });
-  return runTestPromise(
-    Effect.forkChild(
-      // The body type only allows services that the scope, the shared layer and the test layers provide.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effecttsgo/unsafe-effect-type-assertion -- TypeScript cannot reduce the excluded generic services to never.
-      program as Effect.Effect<A, E | ES | LE>,
-      // Start the body now, so an interrupt right after the test ends still runs its finalizers.
-      { startImmediately: true },
-    ).pipe(
-      Effect.tap((fiber) => Deferred.succeed(started, fiber)),
-      Effect.flatMap(Fiber.await),
-      Effect.flatMap((result) =>
-        // After a timeout Bun already failed the test, so the interruption is not reported again.
-        Exit.isFailure(result) && !finished
-          ? result.cause.pipe(toError, Effect.fail)
-          : Effect.void,
-      ),
-    ),
+  return Deferred.make<Fiber.Fiber<A, E | ES | LE>>().pipe(
+    Effect.flatMap((started) => {
+      let finished = false;
+      // Bun stops waiting for a test that timed out. Interrupt it and wait for its finalizers.
+      onTestFinished(() => {
+        finished = true;
+        return runTestPromise(
+          started.pipe(Deferred.await, Effect.flatMap(Fiber.interrupt)),
+        );
+      });
+      return Effect.forkChild(
+        // The body type only allows services that the scope, the shared layer and the test layers provide.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effecttsgo/unsafe-effect-type-assertion -- TypeScript cannot reduce the excluded generic services to never.
+        program as Effect.Effect<A, E | ES | LE>,
+        // Start the body now, so an interrupt right after the test ends still runs its finalizers.
+        { startImmediately: true },
+      ).pipe(
+        Effect.tap((fiber) => Deferred.succeed(started, fiber)),
+        Effect.flatMap(Fiber.await),
+        Effect.flatMap((result) =>
+          // After a timeout Bun already failed the test, so the interruption is not reported again.
+          Exit.isFailure(result) && !finished
+            ? result.cause.pipe(toError, Effect.fail)
+            : Effect.void,
+        ),
+      );
+    }),
+    runTestPromise,
   );
 }
 
@@ -182,13 +184,15 @@ export function effectDescribe<RS, E>(
   body: (it: EffectTest<RS, E>) => void,
 ): void {
   describe(name, () => {
-    const scope = Scope.makeUnsafe();
+    let release: Effect.Effect<void> = Effect.void;
     let services: Services<RS, E | Cause.NoSuchElementError> = Effect.fail(
       new Cause.NoSuchElementError(`The layer of "${name}" is not built.`),
     );
     beforeAll(() =>
       runTestPromise(
         Effect.gen(function* () {
+          const scope = yield* Scope.make();
+          release = Scope.close(scope, Exit.void);
           services = yield* layer.pipe(
             Layer.buildWithScope(scope),
             Effect.exit,
@@ -196,7 +200,7 @@ export function effectDescribe<RS, E>(
         }),
       ),
     );
-    afterAll(() => runTestPromise(Scope.close(scope, Exit.void)));
+    afterAll(() => runTestPromise(release));
     body(make(Effect.suspend(() => services)));
   });
 }

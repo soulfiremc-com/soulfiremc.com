@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { DateTime } from "effect";
+import { DateTime, Option } from "effect";
 import { getSortedBlogPages } from "@/lib/blog";
 import { siteUrl } from "@/lib/site";
 
@@ -29,8 +29,11 @@ export const Route = createFileRoute("/blog/feed.xml")({
     ${posts
       .map((post) => {
         // A post without a date gets no pubDate, so its date stays stable.
-        const pubDate = post.data.date
-          ? `\n      <pubDate>${DateTime.toDateUtc(DateTime.makeUnsafe(post.data.date)).toUTCString()}</pubDate>`
+        const instant = post.data.date
+          ? DateTime.make(post.data.date)
+          : Option.none();
+        const pubDate = Option.isSome(instant)
+          ? `\n      <pubDate>${DateTime.toDateUtc(instant.value).toUTCString()}</pubDate>`
           : "";
 
         return `

@@ -1,4 +1,4 @@
-import { DateTime } from "effect";
+import { DateTime, Option } from "effect";
 import type { InferPageType } from "fumadocs-core/source";
 import { pickRelatedPosts } from "@/lib/blog-related";
 import { blogSource } from "@/lib/source";
@@ -24,7 +24,10 @@ export function getReadingTime(structuredData?: {
 
 function postTime(page: BlogPage) {
   return page.data.date
-    ? DateTime.toEpochMillis(DateTime.makeUnsafe(page.data.date))
+    ? DateTime.make(page.data.date).pipe(
+        Option.map(DateTime.toEpochMillis),
+        Option.getOrElse(() => 0),
+      )
     : 0;
 }
 

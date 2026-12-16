@@ -1,5 +1,6 @@
 "use client";
 
+import { formatAuthDate } from "@/lib/auth-date";
 import type { OrganizationAuthClient } from "@better-auth-ui/core/plugins/organization";
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react";
 import {
@@ -7,7 +8,6 @@ import {
   useRejectInvitation,
 } from "@better-auth-ui/react/plugins/organization";
 import type { Invitation } from "better-auth/client";
-import { DateTime } from "effect";
 import { Check, Clock, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -54,7 +54,7 @@ export function UserInvitationRow({ invitation }: UserInvitationRowProps) {
           </Badge>
         </ItemTitle>
         <ItemDescription>
-          {DateTime.formatLocal(DateTime.makeUnsafe(invitation.createdAt), {
+          {formatAuthDate(invitation.createdAt, {
             dateStyle: "medium",
             timeStyle: "short",
           })}

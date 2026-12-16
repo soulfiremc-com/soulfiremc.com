@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { MutationObserver, QueryClient } from "@tanstack/react-query";
-import { Deferred, Effect, Exit } from "effect";
+import { Deferred, Effect } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { ReviewChallengeError } from "@/lib/review-challenge";
 import {
@@ -24,16 +24,6 @@ const assertResult = (mutation: () => Promise<unknown>, expected: unknown) =>
   );
 
 const savedReview = { ok: true, ratingStatus: "approved" } as const;
-
-function deferred<T>() {
-  const signal = Deferred.makeUnsafe<T>();
-  return {
-    promise: Deferred.await(signal).pipe(runTestPromise),
-    resolve: (value: T) => {
-      Deferred.doneUnsafe(signal, Exit.succeed(value));
-    },
-  };
-}
 
 function setup(overrides: Partial<ReviewMutationContext> = {}) {
   const queryClient = new QueryClient();
@@ -69,11 +59,11 @@ effectTest(
   "pending mutations remain shared through verification and cache refresh",
   () =>
     Effect.gen(function* () {
-      const verification = deferred<string>();
-      const refresh = deferred<undefined>();
-      const refreshStarted = deferred<undefined>();
+      const verification = yield* Deferred.make<string>();
+      const refresh = yield* Deferred.make<undefined>();
+      const refreshStarted = yield* Deferred.make<undefined>();
       const { queryClient, observer } = setup({
-        executeTurnstile: () => Effect.promise(() => verification.promise),
+        executeTurnstile: () => Deferred.await(verification),
         submitReview: ({ data }) => {
           assert.equal(data.turnstileToken, "verified");
           return Promise.resolve(savedReview);
@@ -81,8 +71,11 @@ effectTest(
       });
       queryClient.invalidateQueries = (filters) => {
         assert.deepEqual(filters?.queryKey, ["reviews", "account"]);
-        refreshStarted.resolve(undefined);
-        return refresh.promise;
+        return refreshStarted.pipe(
+          Deferred.succeed(undefined),
+          Effect.andThen(Deferred.await(refresh)),
+          runTestPromise,
+        );
       };
       const filters = {
         mutationKey: reviewMutationKey("account", "viewer"),
@@ -110,10 +103,10 @@ effectTest(
         }),
         0,
       );
-      verification.resolve("verified");
-      yield* Effect.promise(() => refreshStarted.promise);
+      yield* Deferred.succeed(verification, "verified");
+      yield* Deferred.await(refreshStarted);
       assert.equal(queryClient.isMutating(filters), 1);
-      refresh.resolve(undefined);
+      yield* Deferred.succeed(refresh, undefined);
       yield* assertResult(() => pending, { error: null });
       assert.equal(queryClient.isMutating(filters), 0);
       queryClient.clear();
@@ -299,11 +292,14 @@ effectTest(
   "overlapping saves for different items each get their own result",
   () =>
     Effect.gen(function* () {
-      const first = deferred<{ ok: true; ratingStatus: "pending" }>();
+      const first = yield* Deferred.make<{
+        ok: true;
+        ratingStatus: "pending";
+      }>();
       const { queryClient, observer } = setup({
         submitReview: ({ data }) =>
           data.itemSlug === "first"
-            ? first.promise
+            ? first.pipe(Deferred.await, runTestPromise)
             : Promise.resolve(savedReview),
       });
       queryClient.invalidateQueries = () => Promise.resolve();
@@ -322,7 +318,10 @@ effectTest(
         ...review,
         slug: "second",
       } as const);
-      first.resolve({ ok: true, ratingStatus: "pending" });
+      yield* Deferred.succeed(first, {
+        ok: true,
+        ratingStatus: "pending",
+      } as const);
       yield* assertResult(() => firstResult, {
         error: null,
         held: true,

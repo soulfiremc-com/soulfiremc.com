@@ -1,5 +1,6 @@
 "use client";
 
+import { formatAuthDate, authTimestamp } from "@/lib/auth-date";
 import {
   DEFAULT_TABLE_SEARCH_DEBOUNCE_MS,
   fieldsWithModelValues,
@@ -56,7 +57,7 @@ import {
   UserPlusIcon,
   UserRound,
 } from "lucide-react";
-import { DateTime, Effect } from "effect";
+import { Effect } from "effect";
 import { Atom } from "effect/reactivity";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -186,9 +187,7 @@ const resetPasswordMutationAtom = websiteRuntime
   .pipe(Atom.keepAlive);
 
 const formatDate = (value: Date | string | undefined | null) =>
-  value
-    ? DateTime.formatLocal(DateTime.makeUnsafe(value), { dateStyle: "medium" })
-    : "–";
+  value ? formatAuthDate(value, { dateStyle: "medium" }) : "–";
 
 const asAdminRoles = (roles: string[]) => roles as ("user" | "admin")[];
 
@@ -234,12 +233,9 @@ const adminColumns = adminColumnHelper.columns([
     id: "status",
     enableSorting: false,
   }),
-  adminColumnHelper.accessor(
-    (user) => DateTime.toEpochMillis(DateTime.makeUnsafe(user.createdAt)),
-    {
-      id: "createdAt",
-    },
-  ),
+  adminColumnHelper.accessor((user) => authTimestamp(user.createdAt), {
+    id: "createdAt",
+  }),
 ]);
 const EMPTY_USERS: AdminUser[] = [];
 const INITIAL_ADMIN_SORTING: SortingState = [{ id: "createdAt", desc: true }];

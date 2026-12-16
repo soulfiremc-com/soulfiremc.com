@@ -1,4 +1,3 @@
-import { DateTime } from "effect";
 import { useT, useLocale } from "@/lib/i18n-react";
 import { localizeHref } from "@/lib/i18n";
 import { Link } from "@tanstack/react-router";
@@ -194,12 +193,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
             {/* Pages are prerendered, so the build year can trail the visitor's clock. */}
             <p suppressHydrationWarning>
               &copy;{" "}
-              {
-                DateTime.nowUnsafe().pipe(
-                  DateTime.setZone(DateTime.zoneMakeLocal()),
-                  DateTime.toParts,
-                ).year
-              }{" "}
+              {new Intl.DateTimeFormat("en", { year: "numeric" }).format()}{" "}
               SoulFire
             </p>
             <nav

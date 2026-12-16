@@ -24,7 +24,7 @@ import {
 import { TurnstileVerificationError } from "@/lib/turnstile";
 
 // Accounts older than the new-account hold, so their ratings count at once.
-const OLD_ACCOUNT = DateTime.toDateUtc(DateTime.makeUnsafe(0));
+const OLD_ACCOUNT = DateTime.toDateUtc(DateTime.fromEpochSeconds(0));
 
 function dependencies({
   store = {},

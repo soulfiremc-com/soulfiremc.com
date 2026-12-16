@@ -2,6 +2,7 @@ import type { MessageKey } from "@/lib/messages";
 import { type PartnerLink, partnerLinkProps } from "@/lib/outbound-links";
 import { useT } from "@/lib/i18n-react";
 import { isLimitedCouponActive, type LimitedCoupon } from "@/lib/proxies-data";
+import { useDeadline } from "@/lib/use-deadline";
 import { useHydrated } from "@tanstack/react-router";
 import { useCopyButton } from "fumadocs-ui/utils/use-copy-button";
 import { Check, Copy, ExternalLink } from "lucide-react";
@@ -57,7 +58,13 @@ export function CouponCode({
  */
 export function LimitedCouponCode({ coupon }: { coupon: LimitedCoupon }) {
   const hydrated = useHydrated();
-  if (hydrated && !isLimitedCouponActive(coupon)) return null;
+  const passed = useDeadline(Date.parse(coupon.endsAt));
+  if (
+    hydrated &&
+    passed !== undefined &&
+    !isLimitedCouponActive(coupon, passed)
+  )
+    return null;
   return <CouponCode code={coupon.code} label={coupon.discount} />;
 }
 

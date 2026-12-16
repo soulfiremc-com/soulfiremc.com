@@ -8,9 +8,15 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { DateTime } from "effect";
+import { DateTime, ManagedRuntime } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { user } from "./auth-schema";
+
+// Drizzle invokes these defaults synchronously when it compiles a statement.
+const defaults = ManagedRuntime.make(SecureRandom.layerWebCrypto);
+const uuid = SecureRandom.SecureRandom.use((service) => service.uuidV4());
+const newId = () => defaults.runSync(uuid);
+const updatedAt = () => defaults.runSync(DateTime.nowAsDate);
 
 const reviewCommentStatuses = ["approved", "pending", "rejected"] as const;
 
@@ -21,9 +27,7 @@ const reviewItemTypes = ["account", "proxy", "resource"] as const;
 export const review = sqliteTable(
   "review",
   {
-    id: text("id")
-      .$defaultFn(() => SecureRandom.uuidV4Unsafe())
-      .primaryKey(),
+    id: text("id").$defaultFn(newId).primaryKey(),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -46,7 +50,7 @@ export const review = sqliteTable(
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
-      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+      .$onUpdate(updatedAt)
       .notNull(),
   },
   (table) => [
@@ -103,9 +107,7 @@ export const reviewItemOwner = sqliteTable(
 export const reviewReply = sqliteTable(
   "review_reply",
   {
-    id: text("id")
-      .$defaultFn(() => SecureRandom.uuidV4Unsafe())
-      .primaryKey(),
+    id: text("id").$defaultFn(newId).primaryKey(),
     reviewId: text("review_id")
       .notNull()
       .references(() => review.id, { onDelete: "cascade" }),
@@ -118,7 +120,7 @@ export const reviewReply = sqliteTable(
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
-      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+      .$onUpdate(updatedAt)
       .notNull(),
   },
   (table) => [

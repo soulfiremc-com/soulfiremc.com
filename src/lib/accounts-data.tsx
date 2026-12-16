@@ -1,4 +1,3 @@
-import { DateTime } from "effect";
 import type { MessageKey } from "@/lib/messages";
 import {
   ArrowDownNarrowWide,
@@ -109,7 +108,7 @@ export type Provider = {
 
 export function isProviderPromoted(
   provider: Pick<Provider, "promotedUntil">,
-  now = DateTime.toEpochMillis(DateTime.nowUnsafe()),
+  now: number,
 ): boolean {
   return (
     provider.promotedUntil !== undefined &&

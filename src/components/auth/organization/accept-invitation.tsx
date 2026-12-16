@@ -9,7 +9,8 @@ import {
   useRejectInvitation,
 } from "@better-auth-ui/react/plugins/organization";
 import type { Invitation } from "better-auth/client";
-import { DateTime, Option } from "effect";
+import { authTimestamp } from "@/lib/auth-date";
+import { useDeadline } from "@/lib/use-deadline";
 import { BriefcaseBusiness, Check, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -27,17 +28,6 @@ type UserInvitation = Invitation & { organizationName?: string };
 export type AcceptInvitationProps = {
   className?: string;
 };
-
-function isPendingInvitation(invitation: UserInvitation | undefined) {
-  if (invitation?.status !== "pending") return false;
-
-  const expiresAt = DateTime.make(invitation.expiresAt);
-  return (
-    Option.isSome(expiresAt) &&
-    DateTime.toEpochMillis(expiresAt.value) >
-      DateTime.toEpochMillis(DateTime.nowUnsafe())
-  );
-}
 
 /**
  * Render the organization invitation addressed by the `invitationId` query
@@ -73,12 +63,21 @@ export function AcceptInvitation({ className }: AcceptInvitationProps) {
     useRejectInvitation(organizationAuthClient, {
       onSuccess: returnToApplication,
     });
+  const expiresAt = invitation
+    ? authTimestamp(invitation.expiresAt)
+    : undefined;
+  const passed = useDeadline(expiresAt ?? Number.NaN);
   const isLoading =
+    (expiresAt !== undefined && passed === undefined) ||
     !isHydrated ||
     session.isPending ||
     !session.data ||
     (Boolean(invitationId) && invitationQuery.isPending);
-  const isAvailable = isPendingInvitation(invitation);
+  const isAvailable =
+    invitation?.status === "pending" &&
+    expiresAt !== undefined &&
+    passed !== undefined &&
+    passed < expiresAt;
   const organizationName =
     invitation?.organizationName || localization.organization;
   const role = invitation

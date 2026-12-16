@@ -1,5 +1,5 @@
 import { StartClient } from "@tanstack/react-start/client";
-import { DateTime, Effect } from "effect";
+import { Effect } from "effect";
 import { StrictMode, startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
 import {
@@ -20,7 +20,7 @@ globalThis.addEventListener("vite:preloadError", (event) => {
   // Avoid reload loops for genuine network failures.
   const key = "vite-preload-reload";
   const lastReload = Number(sessionStorage.getItem(key) ?? 0);
-  const now = DateTime.toEpochMillis(DateTime.nowUnsafe());
+  const now = performance.timeOrigin + event.timeStamp;
 
   if (now - lastReload > 10_000) {
     sessionStorage.setItem(key, String(now));

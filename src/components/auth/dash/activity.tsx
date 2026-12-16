@@ -1,5 +1,7 @@
 "use client";
 
+import { useRelativeTime } from "@/lib/use-relative-time";
+import { formatAuthDate } from "@/lib/auth-date";
 import {
   DEFAULT_TABLE_SEARCH_DEBOUNCE_MS,
   getClampedTablePageIndex,
@@ -135,14 +137,14 @@ const generateN = (count: number) =>
     (_, index) => index + 1,
   );
 
-const formatRelativeTime = (value: string, locale: Locale) => {
+const formatRelativeTime = (
+  value: string,
+  locale: Locale,
+  now: number | undefined,
+) => {
   const date = DateTime.make(value);
-  if (Option.isNone(date)) return value;
-  const seconds = Math.floor(
-    (DateTime.toEpochMillis(DateTime.nowUnsafe()) -
-      DateTime.toEpochMillis(date.value)) /
-      1000,
-  );
+  if (Option.isNone(date) || now === undefined) return value;
+  const seconds = Math.floor((now - DateTime.toEpochMillis(date.value)) / 1000);
   if (!Number.isFinite(seconds)) return value;
 
   const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
@@ -200,10 +202,8 @@ function ActivityRow({ event }: { event: DashAuditLog }) {
     localization.unknownEvent;
   const detail = getDashEventDetail(event);
   const location = getDashEventLocation(event, showIpAddress);
-  const absoluteTime = DateTime.formatLocal(
-    DateTime.makeUnsafe(event.createdAt),
-    { locale },
-  );
+  const now = useRelativeTime();
+  const absoluteTime = formatAuthDate(event.createdAt, { locale });
 
   return (
     <li className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
@@ -218,7 +218,7 @@ function ActivityRow({ event }: { event: DashAuditLog }) {
             dateTime={event.createdAt}
             title={absoluteTime}
           >
-            {formatRelativeTime(event.createdAt, locale)}
+            {formatRelativeTime(event.createdAt, locale, now)}
           </time>
         </div>
         {(detail || location) && (

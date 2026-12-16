@@ -1,4 +1,4 @@
-import { DateTime, Result } from "effect";
+import { DateTime, Option, Result } from "effect";
 import { defineI18n } from "fumadocs-core/i18n";
 
 export const locales = ["en", "de", "pl", "ru"] as const;
@@ -62,10 +62,12 @@ export function localizeHref(href: string, locale: Locale): string {
 
 /** Format in UTC with the URL locale so server and browser output match. */
 export function formatLocaleDate(date: Date | string | number, locale: Locale) {
+  const instant = DateTime.make(date);
+  if (Option.isNone(instant)) return "";
   return new Intl.DateTimeFormat(locale, {
     dateStyle: "long",
     timeZone: "UTC",
-  }).format(DateTime.toEpochMillis(DateTime.makeUnsafe(date)));
+  }).format(DateTime.toEpochMillis(instant.value));
 }
 
 /** Whole euro amounts, such as "€5" in English and "5 €" in German. */

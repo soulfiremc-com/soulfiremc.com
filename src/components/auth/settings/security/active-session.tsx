@@ -3,7 +3,8 @@
 import { useAuth, useRevokeSession, useSession } from "@better-auth-ui/react";
 import type { Session } from "better-auth";
 import Bowser from "bowser";
-import { DateTime } from "effect";
+import { useRelativeTime } from "@/lib/use-relative-time";
+import { authTimestamp } from "@/lib/auth-date";
 import { LogOut, Monitor, Smartphone, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -21,12 +22,10 @@ import { Spinner } from "@/components/ui/spinner";
 import type { Locale } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 
-function timeAgo(date: Date, locale: Locale) {
-  const seconds = Math.floor(
-    (DateTime.toEpochMillis(DateTime.nowUnsafe()) -
-      DateTime.toEpochMillis(DateTime.fromDateUnsafe(date))) /
-      1000,
-  );
+function timeAgo(date: Date, locale: Locale, now: number | undefined) {
+  const timestamp = authTimestamp(date);
+  if (timestamp === undefined || now === undefined) return "–";
+  const seconds = Math.floor((now - timestamp) / 1000);
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
 
   const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -65,6 +64,7 @@ export function ActiveSession({ activeSession }: ActiveSessionProps) {
   const { authClient, basePaths, localization, viewPaths, navigate } =
     useAuth();
   const locale = useLocale();
+  const now = useRelativeTime();
   const t = useT();
   const { data: session } = useSession(authClient, { refetchOnMount: false });
 
@@ -98,7 +98,7 @@ export function ActiveSession({ activeSession }: ActiveSessionProps) {
         ) : (
           activeSession.createdAt && (
             <ItemDescription className="first-letter:uppercase">
-              {timeAgo(activeSession.createdAt, locale)}
+              {timeAgo(activeSession.createdAt, locale, now)}
             </ItemDescription>
           )
         )}

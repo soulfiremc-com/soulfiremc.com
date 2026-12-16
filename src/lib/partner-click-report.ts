@@ -67,17 +67,19 @@ export type PartnerClickReport = {
   listStatsStatus: PartnerListStatsStatus;
 };
 
-function shiftDay(day: string, offset: number): string {
-  return DateTime.makeUnsafe(`${day}T00:00:00Z`).pipe(
-    DateTime.add({ days: offset }),
-    DateTime.formatIsoDateUtc,
-  );
+function shiftDay(day: DateTime.Utc, offset: number): string {
+  return day.pipe(DateTime.add({ days: offset }), DateTime.formatIsoDateUtc);
 }
 
 /** The first UTC day of the current and the previous period. */
-export function getReportWindow(endDay: string, days: PartnerClickReportDays) {
-  const startDay = shiftDay(endDay, -(days - 1));
-  return { startDay, previousStartDay: shiftDay(startDay, -days) };
+export function getReportWindow(
+  now: DateTime.Utc,
+  days: PartnerClickReportDays,
+) {
+  return {
+    startDay: shiftDay(now, 1 - days),
+    previousStartDay: shiftDay(now, 1 - 2 * days),
+  };
 }
 
 function addTo(map: Map<string, number>, key: string, value: number) {
@@ -91,7 +93,7 @@ function addTo(map: Map<string, number>, key: string, value: number) {
  */
 export function buildPartnerClickReport({
   counts,
-  endDay,
+  now,
   days,
   category,
   getPartner,
@@ -99,14 +101,15 @@ export function buildPartnerClickReport({
   listStatsStatus,
 }: {
   counts: readonly OutboundClickDailyCount[];
-  endDay: string;
+  now: DateTime.Utc;
   days: PartnerClickReportDays;
   category: PartnerClickCategoryFilter;
   getPartner: (partnerId: string) => PartnerInfo | undefined;
   listStats: readonly PartnerListStats[];
   listStatsStatus: PartnerListStatsStatus;
 }): PartnerClickReport {
-  const { startDay, previousStartDay } = getReportWindow(endDay, days);
+  const endDay = DateTime.formatIsoDateUtc(now);
+  const { startDay, previousStartDay } = getReportWindow(now, days);
   const current = new Map<string, number>();
   const previous = new Map<string, number>();
   const placements = new Map<string, number>();
@@ -181,7 +184,7 @@ export function buildPartnerClickReport({
 
   const daily: PartnerClickDay[] = [];
   for (let index = 0; index < days; index++) {
-    const day = shiftDay(startDay, index);
+    const day = shiftDay(now, index + 1 - days);
     const series: Record<string, number> = {};
     for (const entry of chartSeries) series[entry.key] = 0;
     for (const [partnerId, value] of byDay.get(day) ?? []) {

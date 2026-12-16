@@ -1,4 +1,4 @@
-import { DateTime } from "effect";
+import { DateTime, Option } from "effect";
 
 const blogDateFormat = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
@@ -13,12 +13,16 @@ const blogDateFormat = new Intl.DateTimeFormat("en-US", {
  * and make the client render differ from the server render.
  */
 export function formatBlogDate(value: string | Date) {
-  return blogDateFormat.format(
-    DateTime.toEpochMillis(DateTime.makeUnsafe(value)),
-  );
+  return Option.match(DateTime.make(value), {
+    onSome: (instant) => blogDateFormat.format(DateTime.toEpochMillis(instant)),
+    onNone: () => "",
+  });
 }
 
 /** The UTC ISO instant for a blog post's `<time datetime>`. */
 export function formatBlogDateIso(value: string | Date) {
-  return DateTime.formatIso(DateTime.makeUnsafe(value));
+  return DateTime.make(value).pipe(
+    Option.map(DateTime.formatIso),
+    Option.getOrUndefined,
+  );
 }

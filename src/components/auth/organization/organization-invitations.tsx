@@ -14,7 +14,8 @@ import {
   useListOrganizationInvitations
 } from "@better-auth-ui/react/plugins/organization"
 import type { Invitation } from "better-auth/client"
-import { DateTime, Record as EffectRecord } from "effect"
+import { Record as EffectRecord } from "effect"
+import { authTimestamp } from "@/lib/auth-date"
 import { Filter, Search, X } from "lucide-react"
 import { type ComponentProps, useState } from "react"
 import { toast } from "sonner"
@@ -68,7 +69,7 @@ const invitationColumns = invitationColumnHelper.columns([
   }),
   invitationColumnHelper.accessor(
     (invitation) =>
-      DateTime.toEpochMillis(DateTime.makeUnsafe(invitation.createdAt)),
+      authTimestamp(invitation.createdAt),
     { id: "createdAt", enableGlobalFilter: false }
   ),
   invitationColumnHelper.accessor("role", {

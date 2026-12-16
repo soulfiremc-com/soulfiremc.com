@@ -158,7 +158,7 @@ effectDescribe(
         const run = asUser({
           id: userId,
           role: "admin",
-          createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(0)),
+          createdAt: DateTime.toDateUtc(DateTime.fromEpochSeconds(0)),
         });
         yield* inD1Request(
           sessions,
@@ -264,7 +264,7 @@ effectDescribe(
         const run = asUser({
           id: userId,
           role: "admin",
-          createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(0)),
+          createdAt: DateTime.toDateUtc(DateTime.fromEpochSeconds(0)),
         });
         yield* inD1Request(
           sessions,

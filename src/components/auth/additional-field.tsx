@@ -77,8 +77,7 @@ function valueToString(value: AdditionalFieldFormValue) {
 
 /** Convert a `defaultValue` into a `Date` for the calendar. */
 function toDate(value: unknown): Date | undefined {
-  if (value instanceof Date) return value;
-  if (typeof value === "string") {
+  if (value instanceof Date || typeof value === "string") {
     return Option.getOrUndefined(
       DateTime.make(value).pipe(Option.map(DateTime.toDateUtc)),
     );
@@ -88,8 +87,10 @@ function toDate(value: unknown): Date | undefined {
 
 /** Format a Date as `HH:mm:ss` for an `<input type="time">`. */
 function formatTime(date: Date) {
+  const instant = DateTime.make(date);
+  if (Option.isNone(instant)) return "";
   const parts = DateTime.toParts(
-    DateTime.setZone(DateTime.fromDateUnsafe(date), DateTime.zoneMakeLocal()),
+    DateTime.setZone(instant.value, DateTime.zoneMakeLocal()),
   );
   const pad = (n: number) => n.toString().padStart(2, "0");
   return `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`;
@@ -648,9 +649,8 @@ function DateInput({
                 if (!value) {
                   onChange(null);
                 } else {
-                  const nextValue = DateTime.toDateUtc(
-                    DateTime.makeUnsafe(value),
-                  );
+                  const nextValue = toDate(value);
+                  if (!nextValue) return;
                   if (isDateTime && time.trim()) {
                     const [hours = "0", minutes = "0", seconds = "0"] =
                       time.split(":");
@@ -686,9 +686,8 @@ function DateInput({
                 const nextTime = event.target.value;
                 setTime(nextTime);
                 if (!date) return;
-                const nextValue = DateTime.toDateUtc(
-                  DateTime.makeUnsafe(date),
-                );
+                const nextValue = toDate(date);
+                if (!nextValue) return;
                 const [hours = "0", minutes = "0", seconds = "0"] =
                   nextTime.split(":");
                 nextValue.setHours(

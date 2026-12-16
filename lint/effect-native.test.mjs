@@ -136,6 +136,51 @@ test("the failure and lifetime rules cover operator references and respect the o
       "HttpServerResponse",
       "jsonUnsafe",
     ],
+    [plugin.rules["no-promise-reject"], "Promise", "reject"],
+    [plugin.rules["no-promise-with-resolvers"], "Promise", "withResolvers"],
+    [plugin.rules["no-queue-offer-unsafe"], "Queue", "offerUnsafe"],
+    [plugin.rules["no-queue-offer-all-unsafe"], "Queue", "offerAllUnsafe"],
+    [plugin.rules["no-queue-shutdown-unsafe"], "Queue", "shutdownUnsafe"],
+    [plugin.rules["no-queue-take-unsafe"], "Queue", "takeUnsafe"],
+    [plugin.rules["no-queue-flush-unsafe"], "Queue", "flushUnsafe"],
+    [plugin.rules["no-queue-fail-cause-unsafe"], "Queue", "failCauseUnsafe"],
+    [plugin.rules["no-queue-end-unsafe"], "Queue", "endUnsafe"],
+    [
+      plugin.rules["no-secure-random-bytes-unsafe"],
+      "SecureRandom",
+      "randomBytesUnsafe",
+    ],
+    [
+      plugin.rules["no-secure-random-uuid-v4-unsafe"],
+      "SecureRandom",
+      "uuidV4Unsafe",
+    ],
+    [
+      plugin.rules["no-duration-from-input-unsafe"],
+      "Duration",
+      "fromInputUnsafe",
+    ],
+    [
+      plugin.rules["no-date-time-set-zone-named-unsafe"],
+      "DateTime",
+      "setZoneNamedUnsafe",
+    ],
+    [plugin.rules["no-date-time-make-unsafe"], "DateTime", "makeUnsafe"],
+    [plugin.rules["no-date-time-now-unsafe"], "DateTime", "nowUnsafe"],
+    [
+      plugin.rules["no-date-time-from-date-unsafe"],
+      "DateTime",
+      "fromDateUnsafe",
+    ],
+    [
+      plugin.rules["no-date-time-make-zoned-unsafe"],
+      "DateTime",
+      "makeZonedUnsafe",
+    ],
+    [plugin.rules["no-deferred-done-unsafe"], "Deferred", "doneUnsafe"],
+    [plugin.rules["no-deferred-make-unsafe"], "Deferred", "makeUnsafe"],
+    [plugin.rules["no-semaphore-make-unsafe"], "Semaphore", "makeUnsafe"],
+    [plugin.rules["no-scope-make-unsafe"], "Scope", "makeUnsafe"],
     [plugin.rules["no-promise-all"], "Promise", "all"],
     [plugin.rules["no-promise-any"], "Promise", "any"],
     [plugin.rules["no-effect-die"], "Effect", "die"],
@@ -159,12 +204,12 @@ test("the failure and lifetime rules cover operator references and respect the o
       property: { name: member },
     });
   }
-  assert.equal(reports, 30);
+  assert.equal(reports, 51);
   const check = plugin.rules["no-throw-on-error"].create(context);
   check.Property({
     computed: false,
     key: { name: "throwOnError" },
     value: { type: "Literal", value: true },
   });
-  assert.equal(reports, 31);
+  assert.equal(reports, 52);
 });

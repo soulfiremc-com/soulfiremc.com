@@ -7,7 +7,7 @@ import {
   type PartnerInfo,
   type PartnerListStats,
 } from "@/lib/partner-click-report";
-import { defined } from "./support/defined";
+import { defined, fixtureTime } from "./support/defined";
 
 const PARTNERS: Record<string, PartnerInfo> = {
   localts: { name: "Localts", category: "account" },
@@ -31,7 +31,7 @@ function build(
 ) {
   return buildPartnerClickReport({
     counts,
-    endDay: "2026-12-09",
+    now: fixtureTime("2026-12-09"),
     days: 7,
     category: "all",
     getPartner: (partnerId) => PARTNERS[partnerId],
@@ -46,12 +46,12 @@ function letterPartner(id: string): PartnerInfo {
 }
 
 void test("report window covers the period and the one before it", () => {
-  assert.deepEqual(getReportWindow("2026-12-09", 7), {
+  assert.deepEqual(getReportWindow(fixtureTime("2026-12-09T23:59:59Z"), 7), {
     startDay: "2026-12-03",
     previousStartDay: "2026-11-26",
   });
   // Month and year boundaries use UTC days.
-  assert.deepEqual(getReportWindow("2026-01-02", 7), {
+  assert.deepEqual(getReportWindow(fixtureTime("2026-01-02"), 7), {
     startDay: "2025-12-27",
     previousStartDay: "2025-12-20",
   });

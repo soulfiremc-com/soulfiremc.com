@@ -72,11 +72,10 @@ const getReport = Effect.fn("OutboundClicks.adminReport")(function* (
     return { ok: false, error: "unauthorized" } as const;
   }
   const now = yield* DateTime.now;
-  const endDay = DateTime.formatIsoDateUtc(now);
   const tomorrow = DateTime.formatIsoDateUtc(
     now.pipe(DateTime.add({ days: 1 })),
   );
-  const { startDay, previousStartDay } = getReportWindow(endDay, input.days);
+  const { startDay, previousStartDay } = getReportWindow(now, input.days);
   const [counts, listStats] = yield* Effect.all(
     [
       getOutboundClickDailyCounts(previousStartDay),
@@ -86,7 +85,7 @@ const getReport = Effect.fn("OutboundClicks.adminReport")(function* (
   );
   const report = buildPartnerClickReport({
     counts,
-    endDay,
+    now,
     days: input.days,
     category: input.category,
     getPartner: (partnerId) => PARTNERS.get(partnerId),

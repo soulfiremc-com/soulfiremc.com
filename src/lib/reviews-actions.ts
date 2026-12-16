@@ -120,19 +120,22 @@ function readSessionUser(
       ReviewSessionError.make({ operation: "session", cause }),
     ),
     Effect.uninterruptible,
-    Effect.map((session) =>
-      session
-        ? {
-            id: session.user.id,
-            role: session.user.role,
-            // The cookie cache stores the session as JSON, so the date can
-            // arrive as a string.
-            createdAt: DateTime.toDateUtc(
-              DateTime.makeUnsafe(session.user.createdAt),
-            ),
-          }
-        : null,
-    ),
+    Effect.flatMap((session) => {
+      if (!session) return Effect.succeed(null);
+      // The cookie cache serializes the date as JSON. Fail closed on malformed data.
+      return Effect.fromOption(DateTime.make(session.user.createdAt), () =>
+        ReviewSessionError.make({
+          operation: "session",
+          cause: new RangeError("Invalid account creation date"),
+        }),
+      ).pipe(
+        Effect.map((date) => ({
+          id: session.user.id,
+          role: session.user.role,
+          createdAt: DateTime.toDateUtc(date),
+        })),
+      );
+    }),
   );
 }
 

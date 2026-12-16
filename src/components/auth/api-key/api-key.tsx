@@ -1,8 +1,8 @@
 "use client";
 
+import { formatAuthDate } from "@/lib/auth-date";
 import type { ListedApiKey } from "@better-auth-ui/core/plugins/api-key";
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react";
-import { DateTime } from "effect";
 import { Key, Pencil, X } from "lucide-react";
 import { useState } from "react";
 
@@ -52,15 +52,15 @@ export function ApiKey({
         <ItemDescription className="font-mono">{preview}</ItemDescription>
         <ItemDescription>
           {apiKeyLocalization.created}{" "}
-          {DateTime.formatLocal(DateTime.makeUnsafe(apiKey.createdAt), {
+          {formatAuthDate(apiKey.createdAt, {
             dateStyle: "medium",
             timeStyle: "short",
           })}
         </ItemDescription>
         <ItemDescription>
           {apiKey.expiresAt
-            ? `${apiKeyLocalization.expires} ${DateTime.formatLocal(
-                DateTime.makeUnsafe(apiKey.expiresAt),
+            ? `${apiKeyLocalization.expires} ${formatAuthDate(
+                apiKey.expiresAt,
                 {
                   dateStyle: "medium",
                   timeStyle: "short",
@@ -80,7 +80,7 @@ export function ApiKey({
         <ItemDescription>
           {apiKeyLocalization.lastRequest}:{" "}
           {apiKey.lastRequest
-            ? DateTime.formatLocal(DateTime.makeUnsafe(apiKey.lastRequest))
+            ? formatAuthDate(apiKey.lastRequest)
             : apiKeyLocalization.neverRequested}
         </ItemDescription>
       </ItemContent>

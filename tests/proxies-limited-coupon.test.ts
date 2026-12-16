@@ -1,3 +1,4 @@
+import { fixtureTime } from "./support/defined";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DateTime } from "effect";
@@ -8,7 +9,7 @@ await test("limited coupon ends exactly at its expiry", () => {
   const coupon = {
     code: "CODE",
     discount: "offers.tenPercentOff" as const,
-    endsAt: DateTime.formatIso(DateTime.makeUnsafe(expiry)),
+    endsAt: DateTime.formatIso(fixtureTime(expiry)),
   };
 
   assert.equal(isLimitedCouponActive(coupon, expiry - 1), true);

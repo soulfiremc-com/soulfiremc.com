@@ -83,11 +83,10 @@ function coalesceLoad<T, R>(
   key: string,
   load: Effect.Effect<T | null, never, R>,
 ) {
-  return Effect.suspend(() => {
+  return Effect.flatMap(Deferred.make<T | null>(), (nextLoad) => {
     const pendingLoad = pendingLoads.get(key);
     if (pendingLoad) return Deferred.await(pendingLoad);
 
-    const nextLoad = Deferred.makeUnsafe<T | null>();
     pendingLoads.set(key, nextLoad);
     return load.pipe(
       Effect.onExit((exit) => Deferred.done(nextLoad, exit)),

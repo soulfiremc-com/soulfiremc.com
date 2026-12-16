@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { DateTime } from "effect";
+import { DateTime, Option } from "effect";
 import { BlogOgImage } from "@/components/og/soulfire";
 import { getReadingTime } from "@/lib/blog";
 import { stripOgSuffix } from "@/lib/og";
@@ -8,7 +8,9 @@ import { blogSource } from "@/lib/source";
 
 function formatDate(date?: string | Date) {
   if (!date) return undefined;
-  return DateTime.formatLocal(DateTime.makeUnsafe(date), {
+  const instant = DateTime.make(date);
+  if (Option.isNone(instant)) return undefined;
+  return DateTime.formatLocal(instant.value, {
     locale: "en-US",
     year: "numeric",
     month: "short",

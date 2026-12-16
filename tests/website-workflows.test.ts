@@ -5,7 +5,7 @@ import { defined } from "./support/defined";
 import { assertFails, rejection } from "./support/effect";
 import { encodeJsonEffect } from "./support/json";
 import { runInTest } from "./support/run-in-test";
-import { Deferred, Effect, Exit, Fiber, Record as EffectRecord } from "effect";
+import { Deferred, Effect, Fiber, Record as EffectRecord } from "effect";
 import { createElement } from "react";
 import { render } from "react-email";
 import { SHOPS } from "../src/lib/accounts-data";
@@ -198,9 +198,14 @@ effectTest(
           url: `/docs/${index}`,
           data: {
             getText: () => {
-              if (++started === 4)
-                Deferred.doneUnsafe(ready, Exit.succeed(undefined));
-              return Deferred.await(blocked).pipe(runPromise);
+              const wait = Deferred.await(blocked);
+              return (
+                ++started === 4
+                  ? Deferred.succeed(ready, undefined).pipe(
+                      Effect.andThen(wait),
+                    )
+                  : wait
+              ).pipe(runPromise);
             },
           },
         }),
@@ -474,10 +479,13 @@ effectTest(
       const runPromise = yield* runInTest();
       let settled = false;
       const fiber = yield* Effect.forkChild(
-        query("publish-review", () => {
-          Deferred.doneUnsafe(started, Exit.succeed(undefined));
-          return Deferred.await(statement).pipe(runPromise);
-        }).pipe(
+        query("publish-review", () =>
+          started.pipe(
+            Deferred.succeed(undefined),
+            Effect.andThen(Deferred.await(statement)),
+            runPromise,
+          ),
+        ).pipe(
           Effect.provideService(
             Database,
             makeDatabase({ primary: db, reviews: reviewDb }),

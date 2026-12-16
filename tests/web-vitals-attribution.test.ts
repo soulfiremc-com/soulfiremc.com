@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DateTime } from "effect";
-import { defined } from "./support/defined";
+import { defined, fixtureTime } from "./support/defined";
 import type { CaptureResult } from "posthog-js";
 import { attributeWebVitals } from "../src/lib/web-vitals-attribution";
 
@@ -9,7 +9,7 @@ function event(properties: CaptureResult["properties"]): CaptureResult {
   return {
     uuid: "vitals-event",
     event: "$web_vitals",
-    timestamp: DateTime.toDateUtc(DateTime.makeUnsafe("2026-11-02T13:48:02Z")),
+    timestamp: DateTime.toDateUtc(fixtureTime("2026-11-02T13:48:02Z")),
     properties: {
       $current_url: "https://soulfiremc.com/get-proxies",
       $pathname: "/get-proxies",
