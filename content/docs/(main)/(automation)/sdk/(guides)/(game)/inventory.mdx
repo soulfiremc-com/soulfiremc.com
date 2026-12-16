@@ -16,14 +16,18 @@ The handle includes the latest revision and rejects a stale or replaced menu.
 
 Pass an item ID such as `"bread"`, or prefix a tag with `#`, such as `"#logs"`.
 IDs without a namespace use `minecraft`.
-Counts accept these strings directly. Use `itemSelector` / `item_selector` to build selectors for other inventory and container operations:
+Counts accept these strings directly. For transfers, build a selector with `itemSelector` in TypeScript or `item_selector` in Python.
+In TypeScript, `Effect.fromResult` stops the program before either transfer if a selector is invalid.
 
 ```ts
+import { Effect } from "effect";
 import { itemSelector } from "@soulfiremc/sdk";
 
 const logs = yield* bot.inventory.count("#logs");
-yield* chest.deposit(itemSelector("cobblestone"), 64);
-yield* chest.withdraw(itemSelector("#foods"), 16);
+const blocks = yield* Effect.fromResult(itemSelector("cobblestone"));
+const food = yield* Effect.fromResult(itemSelector("#foods"));
+yield* chest.deposit(blocks, 64);
+yield* chest.withdraw(food, 16);
 ```
 
 ```python

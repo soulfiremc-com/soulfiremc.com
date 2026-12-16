@@ -39,9 +39,11 @@ Set the chest coordinates in the program. The bot must be near a loaded, accessi
           z: 10,
         };
 
+        const blocks = yield* Effect.fromResult(itemSelector("cobblestone"));
+        const food = yield* Effect.fromResult(itemSelector("#foods"));
         const chest = yield* bot.inventory.openScoped(chestPosition);
-        yield* chest.deposit(itemSelector("cobblestone"), 64);
-        yield* chest.withdraw(itemSelector("#foods"), 16);
+        yield* chest.deposit(blocks, 64);
+        yield* chest.withdraw(food, 16);
       }),
     );
 
