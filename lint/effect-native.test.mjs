@@ -180,6 +180,51 @@ test("the failure and lifetime rules cover operator references and respect the o
     [plugin.rules["no-deferred-done-unsafe"], "Deferred", "doneUnsafe"],
     [plugin.rules["no-deferred-make-unsafe"], "Deferred", "makeUnsafe"],
     [plugin.rules["no-semaphore-make-unsafe"], "Semaphore", "makeUnsafe"],
+    [plugin.rules["no-fiber-handle-get-unsafe"], "FiberHandle", "getUnsafe"],
+    [plugin.rules["no-fiber-handle-set-unsafe"], "FiberHandle", "setUnsafe"],
+    [plugin.rules["no-fiber-set-add-unsafe"], "FiberSet", "addUnsafe"],
+    [plugin.rules["no-fiber-map-set-unsafe"], "FiberMap", "setUnsafe"],
+    [plugin.rules["no-pub-sub-end-unsafe"], "PubSub", "endUnsafe"],
+    [
+      plugin.rules["no-pub-sub-is-shutdown-unsafe"],
+      "PubSub",
+      "isShutdownUnsafe",
+    ],
+    [plugin.rules["no-pub-sub-remaining-unsafe"], "PubSub", "remainingUnsafe"],
+    [
+      plugin.rules["no-subscription-ref-get-unsafe"],
+      "SubscriptionRef",
+      "getUnsafe",
+    ],
+    [
+      plugin.rules["no-layer-make-memo-map-unsafe"],
+      "Layer",
+      "makeMemoMapUnsafe",
+    ],
+    [
+      plugin.rules["no-layer-fork-memo-map-unsafe"],
+      "Layer",
+      "forkMemoMapUnsafe",
+    ],
+    [plugin.rules["no-metric-snapshot-unsafe"], "Metric", "snapshotUnsafe"],
+    [plugin.rules["no-effect-request-unsafe"], "Effect", "requestUnsafe"],
+    [plugin.rules["no-fiber-poll-unsafe"], "Fiber", "pollUnsafe"],
+    [plugin.rules["no-fiber-interrupt-unsafe"], "Fiber", "interruptUnsafe"],
+    [
+      plugin.rules["no-clock-current-time-millis-unsafe"],
+      "Clock",
+      "currentTimeMillisUnsafe",
+    ],
+    [
+      plugin.rules["no-random-next-double-unsafe"],
+      "Random",
+      "nextDoubleUnsafe",
+    ],
+    [
+      plugin.rules["no-reactivity-register-unsafe"],
+      "Reactivity",
+      "registerUnsafe",
+    ],
     [plugin.rules["no-latch-make-unsafe"], "Latch", "makeUnsafe"],
     [plugin.rules["no-latch-open-unsafe"], "Latch", "openUnsafe"],
     [plugin.rules["no-latch-close-unsafe"], "Latch", "closeUnsafe"],
@@ -247,12 +292,12 @@ test("the failure and lifetime rules cover operator references and respect the o
       property: { name: member },
     });
   }
-  assert.equal(reports, 74);
+  assert.equal(reports, 96);
   const check = plugin.rules["no-throw-on-error"].create(context);
   check.Property({
     computed: false,
     key: { name: "throwOnError" },
     value: { type: "Literal", value: true },
   });
-  assert.equal(reports, 75);
+  assert.equal(reports, 97);
 });

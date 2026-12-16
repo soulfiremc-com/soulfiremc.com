@@ -20,7 +20,12 @@ effectTest("mockTimers fires timers only when tick reaches them", () =>
     const start = yield* Clock.currentTimeMillis;
     assert.equal(start, 1000);
     yield* tick(499);
-    assert.equal(sleeper.pollUnsafe(), undefined);
+    let wokeEarly = false;
+    const detach = sleeper.addObserver(() => {
+      wokeEarly = true;
+    });
+    detach();
+    assert.equal(wokeEarly, false);
     yield* tick(1);
     const woke = yield* Fiber.join(sleeper);
     assert.equal(woke, 1500);

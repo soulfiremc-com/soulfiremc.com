@@ -370,10 +370,11 @@ export function getShopAggregateOffer(
     return undefined;
   }
 
-  const totalStock = listings.reduce((total, { category }) => {
+  let totalStock = 0;
+  for (const { category } of listings) {
     const value = liveData?.stockByCategory?.[category];
-    return typeof value === "number" ? total + value : total;
-  }, 0);
+    if (typeof value === "number") totalStock += value;
+  }
   const knownStockCount = listings.filter(
     ({ category }) => typeof liveData?.stockByCategory?.[category] === "number",
   ).length;
