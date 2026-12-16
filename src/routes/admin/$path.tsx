@@ -22,10 +22,11 @@ const sectionTitleKeys = new Map<string, MessageKey>([
 ]);
 
 export const Route = createFileRoute("/admin/$path")({
-  beforeLoad({ params: { path } }) {
+  loader({ params: { path } }) {
     if (!validAdminPathSegments.has(path)) {
-      notFound({ throw: true });
+      return notFound();
     }
+    return undefined;
   },
   // Admin pages have no locale prefix, so they render in English.
   head: ({ params: { path } }) => {

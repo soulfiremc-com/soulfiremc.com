@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import test from "node:test";
 import { Effect } from "effect";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -16,6 +15,7 @@ import { LocaleLink } from "@/components/locale-link";
 import { LocaleProvider } from "@/components/locale-provider";
 import { Route as LangRoute } from "@/routes/{-$lang}/route";
 import { effectTest } from "./effect-test";
+import { rejection } from "./support/effect";
 
 function parse(href: string): ParsedLocation {
   const router = createRouter({
@@ -25,44 +25,41 @@ function parse(href: string): ParsedLocation {
   return router.parseLocation(router.history.location);
 }
 
-function englishRedirect(href: string) {
+const englishRedirect = Effect.fn("englishRedirect")(function* (href: string) {
   const beforeLoad = LangRoute.options.beforeLoad;
   assert.ok(beforeLoad);
-  let target: string | null = null;
-  assert.throws(
-    () => {
+  const error = yield* rejection(() =>
+    Promise.resolve(
       beforeLoad(
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- beforeLoad reads only params and location
         {
           params: { lang: "en" },
           location: parse(href),
         } as unknown as Parameters<typeof beforeLoad>[0],
-      );
-    },
-    (error) => {
-      assert.ok(isRedirect(error));
-      assert.equal(error.status, 308);
-      target = error.headers.get("Location");
-      return true;
-    },
+      ),
+    ),
   );
-  return target;
-}
-
-void test("/en URLs redirect to the unprefixed URL with an encoded path, query and fragment", () => {
-  assert.equal(englishRedirect("/en"), "/");
-  assert.equal(
-    englishRedirect("/en/download?os=linux#build"),
-    "/download?os=linux#build",
-  );
-  // A decoded non-ASCII path cannot go in a Location header.
-  assert.equal(
-    englishRedirect("/en/docs/%D0%BF%D1%80%D0%B8"),
-    "/docs/%D0%BF%D1%80%D0%B8",
-  );
-  // A decoded %3F would turn part of the path into a query string.
-  assert.equal(englishRedirect("/en/docs/a%3Fb"), "/docs/a%3Fb");
+  assert.ok(isRedirect(error));
+  assert.equal(error.status, 308);
+  return error.headers.get("Location");
 });
+
+effectTest(
+  "/en URLs redirect to the unprefixed URL with an encoded path, query and fragment",
+  () =>
+    Effect.gen(function* () {
+      for (const [path, target] of [
+        ["/en", "/"],
+        ["/en/download?os=linux#build", "/download?os=linux#build"],
+        // Keep non-ASCII characters and reserved delimiters encoded in Location.
+        ["/en/docs/%D0%BF%D1%80%D0%B8", "/docs/%D0%BF%D1%80%D0%B8"],
+        ["/en/docs/a%3Fb", "/docs/a%3Fb"],
+      ] as const) {
+        const location = yield* englishRedirect(path);
+        assert.equal(location, target);
+      }
+    }),
+);
 
 const renderLinks = Effect.fn("renderLinks")(function* (hrefs: string[]) {
   const root = createRootRoute({
