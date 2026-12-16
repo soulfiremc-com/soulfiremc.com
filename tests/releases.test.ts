@@ -10,7 +10,7 @@ import {
   latestReleaseEffect,
   serverVersionEffect,
 } from "@/lib/releases";
-import { effectTest } from "./effect-test";
+import { effectTest, failTestPromise } from "./effect-test";
 import { assertFails } from "./support/effect";
 import { mockFetchScoped, mockHttpClient } from "./support/http";
 
@@ -155,4 +155,28 @@ effectTest("interrupted release lookups preserve cancellation", () =>
     );
     assert.ok(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
   }),
+);
+
+effectTest(
+  "transport failures still use the release page after retries",
+  () =>
+    Effect.gen(function* () {
+      yield* mockFetchScoped(() => failTestPromise(new Error("offline")));
+      const release = yield* latestReleaseEffect;
+      assert.equal(release.releaseName, "latest");
+      assert.deepEqual(release.clientDownloads, createClientDownloads(null));
+    }),
+  options,
+);
+
+effectTest("defects during release lookup propagate to the caller", () =>
+  assertFails(
+    latestReleaseEffect.pipe(
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make(() => Effect.sync(() => assert.fail("broken client"))),
+      ),
+    ),
+    /broken client/u,
+  ),
 );
