@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { APIError } from "better-auth/api";
 import { Effect, Schema } from "effect";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 import { assertFails } from "./support/effect";
 import { AuthApiError, makeAuthApi } from "@/lib/auth-api";
 
@@ -28,7 +28,9 @@ effectTest("a Better Auth APIError keeps its status and message", () =>
   assertFails(
     makeAuthApi({
       getSession: () =>
-        Promise.reject(new APIError("UNAUTHORIZED", { message: "No session" })),
+        failTestPromise(
+          new APIError("UNAUTHORIZED", { message: "No session" }),
+        ),
     }).getSession({ headers: new Headers(), disableCookieCache: false }),
     (error: unknown) => {
       assert.ok(Schema.is(AuthApiError)(error));
@@ -43,7 +45,7 @@ effectTest("a Better Auth APIError keeps its status and message", () =>
 effectTest("other failures map to status 500", () =>
   assertFails(
     makeAuthApi({
-      getSession: () => Promise.reject(new Error("D1 offline")),
+      getSession: () => failTestPromise(new Error("D1 offline")),
     }).getSession({ headers: new Headers(), disableCookieCache: false }),
     (error: unknown) => {
       assert.ok(Schema.is(AuthApiError)(error));

@@ -7,6 +7,7 @@ import {
   Effect,
   Exit,
   Fiber,
+  flow,
   Layer,
   Scope,
   Schema,
@@ -212,3 +213,6 @@ export const readTestBody = <A>(read: () => Promise<A>) =>
     try: read,
     catch: (cause) => TestBodyReadError.make({ cause }),
   });
+
+/** Fail a Promise-based fake with the exact value the caller should observe. */
+export const failTestPromise = flow(Effect.fail, runTestPromise);

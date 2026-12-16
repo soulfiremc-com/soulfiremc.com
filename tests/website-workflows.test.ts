@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mock } from "node:test";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 import { defined } from "./support/defined";
 import { assertFails, rejection } from "./support/effect";
 import { encodeJsonEffect } from "./support/json";
@@ -415,7 +415,7 @@ effectTest(
         Effect.promise(() =>
           runWebsiteEffect(
             Effect.promise(() =>
-              Promise.reject(new Error("D1_ERROR: no such column: secret")),
+              failTestPromise(new Error("D1_ERROR: no such column: secret")),
             ),
           ),
         ),

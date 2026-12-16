@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { Effect, Schema } from "effect";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 import { assertFails } from "./support/effect";
 import {
   Database,
@@ -36,7 +36,7 @@ effectTest(
   "a rejected statement fails with DatabaseError and its operation",
   () =>
     assertFails(
-      query("Users.find", () => Promise.reject(new Error("D1_ERROR"))).pipe(
+      query("Users.find", () => failTestPromise(new Error("D1_ERROR"))).pipe(
         provide,
       ),
       (error: unknown) => {
@@ -50,7 +50,7 @@ effectTest(
 
 effectTest("review queries keep the ReviewStoreError tag and operation", () =>
   assertFails(
-    queryReviews("moderate", () => Promise.reject(new Error("busy"))).pipe(
+    queryReviews("moderate", () => failTestPromise(new Error("busy"))).pipe(
       provideReviewDatabase(service),
     ),
     (error: unknown) => {

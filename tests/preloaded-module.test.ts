@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { renderToString } from "react-dom/server";
 import { createElement } from "react";
 import { preloadedModule } from "@/lib/preloaded-module";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 import { assertFails } from "./support/effect";
 
 effectTest(
@@ -34,7 +34,7 @@ effectTest("a failed chunk load can retry on the next visit", () =>
     const ui = preloadedModule(() => {
       calls++;
       return calls === 1
-        ? Promise.reject(error)
+        ? failTestPromise(error)
         : Promise.resolve({ title: "Settings" });
     });
     yield* assertFails(ui.preload, { _tag: "RouteLoadError", cause: error });

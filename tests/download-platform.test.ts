@@ -6,7 +6,7 @@ import {
   detectDownloadCpuFromHints,
   detectDownloadPlatform,
 } from "@/lib/download-platform";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 
 await test("phones and tablets do not receive desktop platform recommendations", () => {
   for (const browser of [
@@ -104,7 +104,7 @@ effectTest(
         {
           userAgent: "Chrome",
           userAgentData: {
-            getHighEntropyValues: () => Promise.reject(new Error("blocked")),
+            getHighEntropyValues: () => failTestPromise(new Error("blocked")),
           },
         },
         null,

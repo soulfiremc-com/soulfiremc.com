@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { ExternalRequestError } from "@/lib/backend-http";
 import { makeWebsiteMailer, submitToResend } from "@/lib/resend";
 import { decodeJsonRecordEffect } from "./support/json";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 import { assertFails } from "./support/effect";
 import {
   mockFetchScoped,
@@ -73,7 +73,7 @@ effectTest(
       assert.equal(rejected.mock.callCount(), 1);
 
       const offline = yield* mockFetchScoped(() =>
-        Promise.reject(new TypeError("network down")),
+        failTestPromise(new TypeError("network down")),
       );
       yield* assertFails(mailer.send(email), {
         _tag: "EmailDeliveryError",

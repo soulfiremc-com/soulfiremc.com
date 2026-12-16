@@ -2,7 +2,7 @@ import { SecureRandom } from "effect/crypto";
 import assert from "node:assert/strict";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Clock, Effect, Fiber, FileSystem, Path } from "effect";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 import { assertFails, rejection } from "./support/effect";
 import { readJsonRecord, readText } from "./support/files";
 import { encodeJsonEffect } from "./support/json";
@@ -40,7 +40,7 @@ effectTest("mockTimers restores the real timers when its scope closes", () =>
 effectTest("rejection gives the error a Promise rejects with", () =>
   Effect.gen(function* () {
     const failure = new Error("offline");
-    const error = yield* rejection(() => Promise.reject(failure));
+    const error = yield* rejection(() => failTestPromise(failure));
     assert.equal(error, failure);
   }),
 );

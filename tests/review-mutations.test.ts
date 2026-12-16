@@ -10,7 +10,7 @@ import {
   reviewMutationOptions,
   selectReviewMutationSlug,
 } from "@/lib/review-mutations";
-import { effectTest, runTestPromise } from "./effect-test";
+import { failTestPromise, effectTest, runTestPromise } from "./effect-test";
 import { assertFails } from "./support/effect";
 
 /** Waits for a mutation and checks its result. */
@@ -195,7 +195,7 @@ effectTest(
       const { queryClient, observer } = setup({
         deleteReview: () => {
           calls++;
-          return Promise.reject(failure);
+          return failTestPromise(failure);
         },
       });
       yield* assertFails(
@@ -254,7 +254,7 @@ effectTest(
           return Promise.resolve(savedReview);
         },
       });
-      queryClient.invalidateQueries = () => Promise.reject(failure);
+      queryClient.invalidateQueries = () => failTestPromise(failure);
       yield* assertFails(
         Effect.promise(() =>
           observer.mutate({

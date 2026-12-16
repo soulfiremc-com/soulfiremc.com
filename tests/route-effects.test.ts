@@ -8,7 +8,7 @@ import {
 import { Effect, Exit } from "effect";
 import { cacheSuccess } from "../src/lib/effect-cache";
 import { routeRequest, runWebsiteEffect } from "../src/lib/effect-runtime";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 import { assertFails, rejection } from "./support/effect";
 
 effectTest("a cached load keeps its value and retries after a failure", () =>
@@ -50,19 +50,14 @@ effectTest(
       // A server function rejects with the router's own not-found value.
       yield* assertFails(
         Effect.promise(() =>
-          runWebsiteEffect(
-            routeRequest(() =>
-              // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- server functions reject with the router's not-found object
-              Promise.reject(notFound()),
-            ),
-          ),
+          runWebsiteEffect(routeRequest(() => failTestPromise(notFound()))),
         ),
         (error) => isNotFound(error),
       );
       yield* assertFails(
         Effect.promise(() =>
           runWebsiteEffect(
-            routeRequest(() => Promise.reject(new Error("D1_ERROR: secret"))),
+            routeRequest(() => failTestPromise(new Error("D1_ERROR: secret"))),
           ),
         ),
         { message: "Request failed" },

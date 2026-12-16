@@ -7,7 +7,7 @@ import {
   reportedAuthMutationAtom,
 } from "@/lib/auth/auth-action";
 import { deleteImageAtom, uploadImageAtom } from "@/lib/auth/image-actions";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 
 function run<A, E, Arg>(
   atom: Atom.Writable<AsyncResult.AsyncResult<A, E>, Arg>,
@@ -32,7 +32,7 @@ effectTest("an unverified email continues to verification", () =>
   Effect.gen(function* () {
     const events: string[] = [];
     const exit = yield* run(passwordSignInAtom, {
-      signIn: () => Promise.reject(authFailure("email_not_verified")),
+      signIn: () => failTestPromise(authFailure("email_not_verified")),
       onEmailNotVerified: () => events.push("verify"),
     });
 
@@ -48,7 +48,7 @@ effectTest(
       const rejection = authFailure("INVALID_EMAIL_OR_PASSWORD");
       const events: string[] = [];
       const exit = yield* run(passwordSignInAtom, {
-        signIn: () => Promise.reject(rejection),
+        signIn: () => failTestPromise(rejection),
         onEmailNotVerified: () => events.push("verify"),
       });
 
@@ -63,7 +63,7 @@ effectTest(
 effectTest("a reported mutation failure does not fail the form again", () =>
   Effect.gen(function* () {
     const exit = yield* run(reportedAuthMutationAtom("test"), () =>
-      Promise.reject(new Error("toasted")),
+      failTestPromise(new Error("toasted")),
     );
 
     assert.ok(Exit.isSuccess(exit));
@@ -124,13 +124,13 @@ effectTest("image failures are reported and the delete always settles", () =>
     yield* run(uploadImageAtom, {
       file: file("broken.png"),
       config: {},
-      encode: () => Promise.reject(new Error("unreadable")),
+      encode: () => failTestPromise(new Error("unreadable")),
       onUploaded: () => events.push("saved"),
       onFailed: () => events.push("upload failed"),
     });
     yield* run(deleteImageAtom, {
       url: "https://cdn.example/old.png",
-      remove: () => Promise.reject(new Error("storage down")),
+      remove: () => failTestPromise(new Error("storage down")),
       onDeleted: () => events.push("deleted"),
       onFailed: () => events.push("delete failed"),
       onSettled: () => events.push("settled"),

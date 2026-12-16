@@ -4,7 +4,7 @@ import { type AuthClient, sessionOptions } from "@better-auth-ui/core";
 import { Effect } from "effect";
 import { sessionQueryOptions } from "../src/lib/auth/session-query";
 import { assertFails } from "./support/effect";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 
 type GetSessionInput = { fetchOptions?: { signal?: AbortSignal } };
 
@@ -57,7 +57,7 @@ effectTest(
             error: { status: 500, message: "private" },
           }),
         ),
-        fakeClient(() => Promise.reject(new Error("offline"))),
+        fakeClient(() => failTestPromise(new Error("offline"))),
       ]) {
         yield* assertFails(fetchSession(client, signal), {
           message: "Request failed",
@@ -73,7 +73,7 @@ effectTest("an aborted session request preserves the caller's reason", () => {
     const reason = new Error("session query cancelled");
     const client = fakeClient(() => {
       controller.abort(reason);
-      return Promise.reject(reason);
+      return failTestPromise(reason);
     });
     yield* assertFails(
       fetchSession(client, controller.signal),

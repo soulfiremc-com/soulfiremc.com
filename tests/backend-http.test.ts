@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Effect, Fiber, Result, Schema } from "effect";
 import { HttpClientRequest } from "effect/http";
 import { requestJson, requestText, requestVoid } from "@/lib/backend-http";
-import { effectTest } from "./effect-test";
+import { failTestPromise, effectTest } from "./effect-test";
 import { assertFails } from "./support/effect";
 import { mockFetchScoped, mockHttpClient } from "./support/http";
 import { runInTest } from "./support/run-in-test";
@@ -64,7 +64,7 @@ effectTest(
       let calls = 0;
       const fetch = yield* mockFetchScoped(() => {
         if (++calls === 1)
-          return Promise.reject(new TypeError("Network unavailable"));
+          return failTestPromise(new TypeError("Network unavailable"));
         return Promise.resolve(new Response("ok"));
       });
       const text = yield* requestText("https://example.com");

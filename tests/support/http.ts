@@ -1,3 +1,4 @@
+import { failTestPromise } from "../effect-test";
 import { mock } from "node:test";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
@@ -8,7 +9,7 @@ type FetchMock = (url: string, init: RequestInit) => Promise<Response>;
 const requestUrl = (input: Parameters<Fetch>[0]) =>
   input instanceof Request ? input.url : input.toString();
 const unexpected: Fetch = (input) =>
-  Promise.reject(new Error(`Unexpected request: ${requestUrl(input)}`));
+  failTestPromise(new Error(`Unexpected request: ${requestUrl(input)}`));
 let active: Fetch = unexpected;
 
 /**

@@ -11,7 +11,7 @@ import {
   resolveDiscordInviteCodeEffect,
   runWithDiscordLookupScope,
 } from "@/lib/discord";
-import { effectTest, runEffectTest } from "./effect-test";
+import { failTestPromise, effectTest, runEffectTest } from "./effect-test";
 import { assertFails } from "./support/effect";
 import {
   mockFetchScoped,
@@ -72,7 +72,7 @@ effectTest(
             new Headers(init.headers).get("authorization"),
             "Bearer token",
           );
-          if (++reads === 1) return Promise.reject(new TypeError("offline"));
+          if (++reads === 1) return failTestPromise(new TypeError("offline"));
           return Promise.resolve(
             Response.json({
               id: "123",
@@ -308,12 +308,12 @@ effectTest(
           default: {
             match(key: string) {
               if (cacheUnavailable)
-                return Promise.reject(new Error("cache unavailable"));
+                return failTestPromise(new Error("cache unavailable"));
               return Promise.resolve(entries.get(key)?.clone());
             },
             put(key: string, response: Response) {
               if (cacheUnavailable)
-                return Promise.reject(new Error("cache unavailable"));
+                return failTestPromise(new Error("cache unavailable"));
               entries.set(key, response.clone());
               return Promise.resolve();
             },
