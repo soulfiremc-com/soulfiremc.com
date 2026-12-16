@@ -110,6 +110,9 @@ test("the failure and lifetime rules cover operator references and respect the o
   for (const [entry, owner, member] of /** @type {const} */ ([
     [plugin.rules["no-get-or-throw"], "Option", "getOrThrowWith"],
     [plugin.rules["no-detached-fork"], "Effect", "forkDetach"],
+    [plugin.rules["no-effect-deferred-die"], "Deferred", "die"],
+    [plugin.rules["no-effect-deferred-die"], "Deferred", "dieSync"],
+    [plugin.rules["no-effect-stream-die"], "Stream", "die"],
     [plugin.rules["no-effect-die"], "Effect", "die"],
     [plugin.rules["no-effect-die-sync"], "Effect", "dieSync"],
     [plugin.rules["no-effect-exit-die"], "Exit", "die"],
@@ -131,12 +134,12 @@ test("the failure and lifetime rules cover operator references and respect the o
       property: { name: member },
     });
   }
-  assert.equal(reports, 10);
+  assert.equal(reports, 13);
   const check = plugin.rules["no-throw-on-error"].create(context);
   check.Property({
     computed: false,
     key: { name: "throwOnError" },
     value: { type: "Literal", value: true },
   });
-  assert.equal(reports, 11);
+  assert.equal(reports, 14);
 });
