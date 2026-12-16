@@ -16,8 +16,14 @@ import {
 import { redactSecretUrls } from "@/lib/integrations/url-redaction";
 import { attributeWebVitals } from "@/lib/web-vitals-attribution";
 
-const POSTHOG_KEY = import.meta.env.VITE_POSTHOG_KEY;
-export const isPostHogConfigured = Boolean(POSTHOG_KEY);
+// Preview builds can contain the production key. Only the public site may use it.
+const POSTHOG_HOST = import.meta.env.VITE_POSTHOG_HOST;
+const POSTHOG_KEY =
+  typeof window === "undefined" ||
+  globalThis.location.origin === "https://soulfiremc.com"
+    ? import.meta.env.VITE_POSTHOG_KEY
+    : undefined;
+export const isPostHogConfigured = Boolean(POSTHOG_HOST && POSTHOG_KEY);
 
 export type AnalyticsConsent = "granted" | "denied" | "pending";
 
@@ -50,7 +56,7 @@ let client: Promise<PostHog | null> | null = null;
  * loads only after the visitor has answered the consent banner.
  */
 function loadPostHog(): Promise<PostHog | null> {
-  if (!POSTHOG_KEY || typeof window === "undefined") {
+  if (!POSTHOG_HOST || !POSTHOG_KEY || typeof window === "undefined") {
     return Promise.resolve(null);
   }
 
@@ -65,7 +71,7 @@ function loadPostHog(): Promise<PostHog | null> {
                 attributeWebVitals,
                 redactSecretUrls,
               ],
-              api_host: "https://t.soulfiremc.com",
+              api_host: POSTHOG_HOST,
               ui_host: "https://eu.posthog.com",
               defaults: "2025-05-24",
               capture_exceptions: true,

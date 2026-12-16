@@ -342,7 +342,8 @@ function CookiePolicy() {
               <code>__ph_opt_in_out_*</code>
             </TableCell>
             <TableCell>
-              Remembers whether you accepted or declined analytics cookies
+              Remembers your analytics choice and when you last declined so
+              other tabs can honor it
             </TableCell>
             <TableCell>Persistent (until cleared)</TableCell>
           </TableRow>

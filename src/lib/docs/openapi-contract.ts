@@ -22,20 +22,23 @@ export function referencedSchemas(
     const result: Record<string, unknown> = {};
     const visited = new Set<object>();
     const pending: unknown[] = [contract];
+    // Push children backwards so the stack visits them in document order.
+    function pushChildren(children: readonly unknown[]) {
+      for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
+    }
     while (pending.length > 0) {
       const value = pending.pop();
       if (typeof value !== "object" || value === null || visited.has(value))
         continue;
       visited.add(value);
       if (Array.isArray(value)) {
-        for (const item of value.toReversed()) pending.push(item);
+        pushChildren(value);
         continue;
       }
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the visitor only walks JSON objects from the OpenAPI document
       const object = value as Record<string, unknown>;
       // Visit referenced schemas before siblings and preserve their order in the JSON.
-      for (const item of EffectRecord.values(object).toReversed())
-        pending.push(item);
+      pushChildren(EffectRecord.values(object));
       const reference = object["$ref"];
       if (typeof reference === "string" && reference.startsWith(prefix)) {
         const name = (yield* decodePointer(reference.slice(prefix.length)))

@@ -1,3 +1,4 @@
+import { recoverPreload } from "./preload-recovery";
 import { StartClient } from "@tanstack/react-start/client";
 import { Effect } from "effect";
 import { StrictMode, startTransition } from "react";
@@ -15,17 +16,7 @@ installOutboundClickTracking();
 Effect.runFork(preloadPostHog);
 
 globalThis.addEventListener("vite:preloadError", (event) => {
-  event.preventDefault();
-
-  // Avoid reload loops for genuine network failures.
-  const key = "vite-preload-reload";
-  const lastReload = Number(sessionStorage.getItem(key) ?? 0);
-  const now = performance.timeOrigin + event.timeStamp;
-
-  if (now - lastReload > 10_000) {
-    sessionStorage.setItem(key, String(now));
-    globalThis.location.reload();
-  }
+  recoverPreload(event, globalThis, performance.timeOrigin + event.timeStamp);
 });
 
 startTransition(() => {

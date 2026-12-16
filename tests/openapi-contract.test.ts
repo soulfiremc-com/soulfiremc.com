@@ -46,3 +46,15 @@ test("API schema references decode JSON pointers and reject missing local contra
     Result.succeed({}),
   );
 });
+
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+
+test("schema traversal keeps array and object order without changing the contract", () => {
+  const contract = Object.freeze([
+    Object.freeze({ first: ref("B"), next: ref("A") }),
+    ref("C"),
+  ]);
+  const result = referencedSchemas(contract, { A: {}, B: {}, C: {} });
+  assert.ok(Result.isSuccess(result));
+  assert.deepEqual(EffectRecord.keys(result.success), ["B", "A", "C"]);
+});

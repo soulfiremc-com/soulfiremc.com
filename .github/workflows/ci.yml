@@ -76,6 +76,33 @@ jobs:
           POSTHOG_PERSONAL_API_KEY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.POSTHOG_PERSONAL_API_KEY || '' }}
         run: bun run generate-images && bunx cf build
 
+      - name: Restore previous production chunks
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/production-chunks
+          key: production-chunks-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: production-chunks-v1-
+
+      - name: Keep the previous release available to open tabs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -eu
+          assets=.cloudflare/output/v1/workers/default/assets/assets
+          test -d "$assets"
+          previous="$RUNNER_TEMP/production-chunks"
+          current="$RUNNER_TEMP/current-chunks"
+          mkdir -p "$current" "$previous"
+          # Snapshot before merging so a chunk ages out after one subsequent deployment.
+          copy_chunks() {
+            find "$1" -maxdepth 1 -regextype posix-extended -type f \
+              -regex '.*/[^/]+-[A-Za-z0-9_-]{8}\.(js|css)' -exec cp --update=none -t "$2" -- {} +
+          }
+          copy_chunks "$assets" "$current"
+          copy_chunks "$previous" "$assets"
+          mv "$previous" "$RUNNER_TEMP/retired-chunks"
+          mv "$current" "$previous"
+
       - name: Test concurrent provider rendering in Workers runtime
         env:
           PROVIDER_WORKER_BUNDLE: .cloudflare/output/v1/workers/default/bundle
@@ -95,6 +122,13 @@ jobs:
           CF_SEND_TELEMETRY: "false"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: bunx cf deploy --prebuilt
+
+      - name: Save current production chunks
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/production-chunks
+          key: production-chunks-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Apply migrations to the preview database
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
