@@ -113,6 +113,17 @@ test("the failure and lifetime rules cover operator references and respect the o
     [plugin.rules["no-effect-deferred-die"], "Deferred", "die"],
     [plugin.rules["no-effect-deferred-die"], "Deferred", "dieSync"],
     [plugin.rules["no-effect-stream-die"], "Stream", "die"],
+    [plugin.rules["no-effect-ignore-cause"], "Effect", "ignoreCause"],
+    [plugin.rules["no-stream-or-die"], "Stream", "orDie"],
+    [plugin.rules["no-stream-ignore"], "Stream", "ignore"],
+    [plugin.rules["no-stream-ignore-cause"], "Stream", "ignoreCause"],
+    [plugin.rules["no-layer-or-die"], "Layer", "orDie"],
+    [plugin.rules["no-channel-die"], "Channel", "die"],
+    [plugin.rules["no-channel-or-die"], "Channel", "orDie"],
+    [plugin.rules["no-channel-ignore"], "Channel", "ignore"],
+    [plugin.rules["no-channel-ignore-cause"], "Channel", "ignoreCause"],
+    [plugin.rules["no-promise-all"], "Promise", "all"],
+    [plugin.rules["no-promise-any"], "Promise", "any"],
     [plugin.rules["no-effect-die"], "Effect", "die"],
     [plugin.rules["no-effect-die-sync"], "Effect", "dieSync"],
     [plugin.rules["no-effect-exit-die"], "Exit", "die"],
@@ -134,12 +145,12 @@ test("the failure and lifetime rules cover operator references and respect the o
       property: { name: member },
     });
   }
-  assert.equal(reports, 13);
+  assert.equal(reports, 24);
   const check = plugin.rules["no-throw-on-error"].create(context);
   check.Property({
     computed: false,
     key: { name: "throwOnError" },
     value: { type: "Literal", value: true },
   });
-  assert.equal(reports, 14);
+  assert.equal(reports, 25);
 });

@@ -102,13 +102,16 @@ export function submitToResend(email: WebsiteEmailSubmission) {
 // Rendering finishes before submission starts, so a template failure is a
 // "prepare" failure and never reaches Resend.
 function prepareEmail(email: WebsiteEmail) {
-  return Effect.tryPromise({
-    try: () =>
-      Promise.all([
-        render(email.react),
-        render(email.react, { plainText: true }),
-      ]),
-    catch: (cause) => EmailDeliveryError.make({ reason: "prepare", cause }),
+  const renderBody = (plainText: boolean) =>
+    Effect.tryPromise({
+      try: () =>
+        plainText
+          ? render(email.react, { plainText: true })
+          : render(email.react),
+      catch: (cause) => EmailDeliveryError.make({ reason: "prepare", cause }),
+    });
+  return Effect.all([renderBody(false), renderBody(true)], {
+    concurrency: "unbounded",
   }).pipe(
     Effect.map(([html, text]): WebsiteEmailSubmission => ({
       ...email,
