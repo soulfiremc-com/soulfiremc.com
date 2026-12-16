@@ -1,3 +1,4 @@
+import { SecureRandom } from "effect/crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, Layer } from "effect";
@@ -24,7 +25,8 @@ const validateTurnstileToken = (
 
 // validateTurnstileTokenEffect reads the secret through ConfigProvider.fromEnv().
 const testLayer = (secret: string | undefined) =>
-  Layer.merge(
+  Layer.mergeAll(
+    SecureRandom.layerWebCrypto,
     mockHttpClient,
     Layer.effectDiscard(withEnv("REVIEW_TURNSTILE_SECRET_KEY", secret)),
   );

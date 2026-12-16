@@ -1,4 +1,5 @@
 import { Database, database as requestDatabase } from "../src/lib/database";
+import { SecureRandom } from "effect/crypto";
 import assert from "node:assert/strict";
 import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -128,7 +129,10 @@ const fixture = Layer.effect(D1Fixture)(
       userId: created.user.id,
     };
   }),
-).pipe(Layer.provide(NodeServices.layer));
+).pipe(
+  Layer.provide(NodeServices.layer),
+  Layer.provideMerge(SecureRandom.layerWebCrypto),
+);
 
 /** Signs in with the fixture user and gives the session cookie headers. */
 const signIn = Effect.gen(function* () {
@@ -739,4 +743,5 @@ effectTest(
         "first-unconstrained",
       ]);
     }),
+  { layer: SecureRandom.layerWebCrypto },
 );

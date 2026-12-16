@@ -122,6 +122,20 @@ test("the failure and lifetime rules cover operator references and respect the o
     [plugin.rules["no-channel-or-die"], "Channel", "orDie"],
     [plugin.rules["no-channel-ignore"], "Channel", "ignore"],
     [plugin.rules["no-channel-ignore-cause"], "Channel", "ignoreCause"],
+    [plugin.rules["no-cause-make-die-reason"], "Cause", "makeDieReason"],
+    [plugin.rules["no-sink-die"], "Sink", "die"],
+    [plugin.rules["no-unsafe-body-json"], "HttpBody", "jsonUnsafe"],
+    [plugin.rules["no-unsafe-cookie-encoding"], "Cookies", "makeCookieUnsafe"],
+    [
+      plugin.rules["no-unsafe-request-json"],
+      "HttpClientRequest",
+      "bodyJsonUnsafe",
+    ],
+    [
+      plugin.rules["no-unsafe-response-json"],
+      "HttpServerResponse",
+      "jsonUnsafe",
+    ],
     [plugin.rules["no-promise-all"], "Promise", "all"],
     [plugin.rules["no-promise-any"], "Promise", "any"],
     [plugin.rules["no-effect-die"], "Effect", "die"],
@@ -145,12 +159,12 @@ test("the failure and lifetime rules cover operator references and respect the o
       property: { name: member },
     });
   }
-  assert.equal(reports, 24);
+  assert.equal(reports, 30);
   const check = plugin.rules["no-throw-on-error"].create(context);
   check.Property({
     computed: false,
     key: { name: "throwOnError" },
     value: { type: "Literal", value: true },
   });
-  assert.equal(reports, 25);
+  assert.equal(reports, 31);
 });

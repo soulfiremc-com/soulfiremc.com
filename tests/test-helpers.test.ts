@@ -1,3 +1,4 @@
+import { SecureRandom } from "effect/crypto";
 import assert from "node:assert/strict";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Clock, Effect, Fiber, FileSystem, Path } from "effect";
@@ -84,14 +85,17 @@ effectTest(
   { layer: NodeServices.layer },
 );
 
-effectTest("randomUuid gives a different version 4 UUID each time", () =>
-  Effect.gen(function* () {
-    const first = yield* randomUuid;
-    const second = yield* randomUuid;
-    assert.match(
-      first,
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
-    );
-    assert.notEqual(first, second);
-  }),
+effectTest(
+  "randomUuid gives a different version 4 UUID each time",
+  () =>
+    Effect.gen(function* () {
+      const first = yield* randomUuid;
+      const second = yield* randomUuid;
+      assert.match(
+        first,
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+      );
+      assert.notEqual(first, second);
+    }),
+  { layer: SecureRandom.layerWebCrypto },
 );

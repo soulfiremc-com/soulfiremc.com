@@ -1,3 +1,4 @@
+import type { SecureRandom } from "effect/crypto";
 import { getRequest } from "@tanstack/react-start/server";
 import { Effect } from "effect";
 import type { HttpClient } from "effect/http";
@@ -14,7 +15,11 @@ const authApi = makeAuthApi({
 type ServerFailure = Error | RouteControl;
 
 /** The services that server functions and server routes can use. */
-export type ServerServices = HttpClient.HttpClient | Database | AuthApi;
+export type ServerServices =
+  | HttpClient.HttpClient
+  | SecureRandom.SecureRandom
+  | Database
+  | AuthApi;
 
 /**
  * Runs a server-side program with the request's database and Better Auth.

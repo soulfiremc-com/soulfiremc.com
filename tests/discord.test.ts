@@ -1,6 +1,7 @@
+import { SecureRandom } from "effect/crypto";
 import assert from "node:assert/strict";
 import { test as bunTest } from "bun:test";
-import { Deferred, Effect, Exit, Fiber } from "effect";
+import { Deferred, Effect, Exit, Fiber, Layer } from "effect";
 import type { HttpClient } from "effect/http";
 import {
   exchangeDiscordCodeEffect,
@@ -22,7 +23,9 @@ import { withEnv } from "./support/env";
 import { randomUuid } from "./support/random";
 
 // Each test sends its Discord requests to its fetch mock.
-const options = { layer: mockHttpClient };
+const options = {
+  layer: Layer.merge(mockHttpClient, SecureRandom.layerWebCrypto),
+};
 
 effectTest(
   "Discord validates OAuth responses and never retries a token exchange",

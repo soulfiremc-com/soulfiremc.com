@@ -5,8 +5,14 @@ import {
   isRedirect,
   type NotFoundError,
 } from "@tanstack/react-router";
-import { Cause, Effect, Exit, Option, Schema, Result } from "effect";
+import { Cause, Effect, Exit, Layer, Option, Schema, Result } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, type HttpClient } from "effect/http";
+
+const websiteLayer = Layer.merge(
+  FetchHttpClient.layer,
+  SecureRandom.layerWebCrypto,
+);
 
 const GENERIC_MESSAGE = "Request failed";
 
@@ -69,7 +75,11 @@ function websiteResult<A, E>(
 
 /** Run at framework, HTTP, or SDK callbacks; compose Effects inside services. */
 export function runWebsiteEffect<A, E>(
-  program: Effect.Effect<A, E, HttpClient.HttpClient>,
+  program: Effect.Effect<
+    A,
+    E,
+    HttpClient.HttpClient | SecureRandom.SecureRandom
+  >,
   signal?: AbortSignal,
 ): Promise<A> {
   const result = createControlledPromise<A>();
@@ -83,7 +93,7 @@ export function runWebsiteEffect<A, E>(
           ? Effect.logError("Website effect failed", cause)
           : Effect.logWarning("Website effect failed", cause);
       }),
-      Effect.provide(FetchHttpClient.layer),
+      Effect.provide(websiteLayer),
     ),
     {
       signal,

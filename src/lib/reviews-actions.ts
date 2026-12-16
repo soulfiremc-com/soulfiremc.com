@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHost } from "@tanstack/react-start/server";
 import { type Context, DateTime, Effect, Schema } from "effect";
-import { HttpClient } from "effect/http";
+import type { SecureRandom } from "effect/crypto";
+import type { HttpClient } from "effect/http";
 import { getShopBySlug } from "@/lib/accounts-data";
 import { getProviderBySlug } from "@/lib/proxies-data";
 import type { ItemType } from "@/lib/review-core";
@@ -139,7 +140,10 @@ function reviewWorkflow<A, E>(
   program: Effect.Effect<
     A,
     E,
-    ReviewSession | ReviewStore | HttpClient.HttpClient
+    | ReviewSession
+    | ReviewStore
+    | HttpClient.HttpClient
+    | SecureRandom.SecureRandom
   >,
   request: Request,
 ) {
@@ -177,15 +181,20 @@ export const submitReviewServerFn = createServerFn({ method: "POST" })
           submitReview(data).pipe(
             Effect.provideServiceEffect(
               ReviewVerification,
-              Effect.map(HttpClient.HttpClient, (client) => ({
-                verify: validateTurnstileTokenEffect({
-                  token: data.turnstileToken ?? "",
-                  remoteIp: getTurnstileRemoteIp(request.headers),
-                  expectedAction: REVIEW_TURNSTILE_ACTION,
-                  expectedHostname:
-                    getExpectedTurnstileHostname(getRequestHost()),
-                }).pipe(Effect.provideService(HttpClient.HttpClient, client)),
-              })),
+              Effect.map(
+                Effect.context<
+                  HttpClient.HttpClient | SecureRandom.SecureRandom
+                >(),
+                (services) => ({
+                  verify: validateTurnstileTokenEffect({
+                    token: data.turnstileToken ?? "",
+                    remoteIp: getTurnstileRemoteIp(request.headers),
+                    expectedAction: REVIEW_TURNSTILE_ACTION,
+                    expectedHostname:
+                      getExpectedTurnstileHostname(getRequestHost()),
+                  }).pipe(Effect.provideContext(services)),
+                }),
+              ),
             ),
           ),
           request,

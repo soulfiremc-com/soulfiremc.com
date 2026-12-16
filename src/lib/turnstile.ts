@@ -6,8 +6,6 @@ import { requestJson } from "@/lib/backend-http";
 const TURNSTILE_SITEVERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
-const webCryptoRandom = SecureRandom.make(SecureRandom.randomBytesUnsafe);
-
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 export const REVIEW_TURNSTILE_ACTION = "review";
@@ -133,5 +131,4 @@ export const validateTurnstileTokenEffect = Effect.fn("validateTurnstileToken")(
     }
     return undefined;
   },
-  Effect.provideService(SecureRandom.SecureRandom, webCryptoRandom),
 );
