@@ -1,13 +1,13 @@
 import { prefetchQuery } from "@/lib/effect-runtime";
 import { translate, type MessageKey } from "@/lib/messages";
 import { isLocale } from "@/lib/i18n";
-import { localizeProviderJsonLd } from "@/lib/provider-i18n";
+import { localizeProviderData } from "@/lib/provider-i18n";
 import { useT, useLocale } from "@/lib/i18n-react";
 import { TranslatedMessage } from "@/components/translated-message";
 import { ProviderFaq } from "@/components/provider-faq";
 import { ListYourShopCredenza } from "@/components/list-your-shop-credenza";
 import { createProviderFaqJsonLd } from "@/lib/provider-faq-data";
-import { Schema, Effect, Result } from "effect";
+import { Schema, Effect } from "effect";
 import { usePartnerListViewed } from "@/hooks/use-partner-list-viewed";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
@@ -87,11 +87,10 @@ const proxiesSearchSchema = Schema.Struct({
 });
 
 /** The search values that prerendering and the hydration render use. */
-const defaultProxiesSearch = Result.getOrThrow(
-  Schema.decodeResult(proxiesSearchSchema)({}),
-);
-
-const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
+const defaultProxiesSearch: typeof proxiesSearchSchema.Type = {
+  badges: [],
+  sort: "default",
+};
 
 const PENDING_SEARCH_STYLE_ID = "get-proxies-pending-search";
 
@@ -216,17 +215,12 @@ function MainContent() {
   const badges = search.badges.filter((badge) => FILTER_BADGES.includes(badge));
   const navigate = Route.useNavigate();
   const hydrated = useHydrated();
-  const orderSummaries = usePrerenderedSearchOrder(
-    summaries,
-    Result.getOrThrow(
-      encodeJson([
-        badges,
-        sort,
-        // A rating sort from a shared link applies once the reviews arrive.
-        sort === "best-rated" && summaryStatus === "loading",
-      ]),
-    ),
-  );
+  const orderSummaries = usePrerenderedSearchOrder(summaries, [
+    badges,
+    sort,
+    // A rating sort from a shared link applies once the reviews arrive.
+    sort === "best-rated" && summaryStatus === "loading",
+  ]);
 
   useEffect(() => {
     if (hydrated) {
@@ -554,35 +548,33 @@ const proxyReviewsQueryOptions = reviewsQueryOptions({
 function createProxiesItemListJsonLd(
   reviewSummaries?: Record<string, ReviewSummary>,
 ) {
-  return Result.getOrThrow(
-    encodeJson({
-      "@context": "https://schema.org",
-      "@type": "ItemList",
-      "@id": "https://soulfiremc.com/get-proxies#provider-list",
-      name: "common.proxyProvidersForSoulfire",
-      description: "providers.proxies.social.description",
-      numberOfItems: PROVIDERS.length,
-      itemListElement: PROVIDERS.map((provider, index) => {
-        const reviewSummary = reviewSummaries?.[provider.slug];
-        const aggregateRating = reviewSummary
-          ? getAggregateRatingJsonLd(reviewSummary)
-          : undefined;
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "@id": "https://soulfiremc.com/get-proxies#provider-list",
+    name: "common.proxyProvidersForSoulfire",
+    description: "providers.proxies.social.description",
+    numberOfItems: PROVIDERS.length,
+    itemListElement: PROVIDERS.map((provider, index) => {
+      const reviewSummary = reviewSummaries?.[provider.slug];
+      const aggregateRating = reviewSummary
+        ? getAggregateRatingJsonLd(reviewSummary)
+        : undefined;
 
-        return {
-          "@type": "ListItem",
-          position: index + 1,
+      return {
+        "@type": "ListItem",
+        position: index + 1,
+        url: `https://soulfiremc.com/get-proxies/${provider.slug}`,
+        item: {
+          "@type": "Product",
+          name: provider.name,
+          description: provider.summary,
           url: `https://soulfiremc.com/get-proxies/${provider.slug}`,
-          item: {
-            "@type": "Product",
-            name: provider.name,
-            description: provider.summary,
-            url: `https://soulfiremc.com/get-proxies/${provider.slug}`,
-            ...(aggregateRating ? { aggregateRating } : {}),
-          },
-        };
-      }),
+          ...(aggregateRating ? { aggregateRating } : {}),
+        },
+      };
     }),
-  );
+  };
 }
 
 function ProxiesItemListStructuredData() {
@@ -591,7 +583,7 @@ function ProxiesItemListStructuredData() {
 
   return (
     <JsonLdScript
-      json={localizeProviderJsonLd(
+      data={localizeProviderData(
         createProxiesItemListJsonLd(data.summaries),
         locale,
       )}
@@ -641,10 +633,10 @@ const proxiesPageData = (() => {
   };
 
   return {
-    breadcrumbJsonLd: Result.getOrThrow(encodeJson(breadcrumbJsonLd)),
+    breadcrumbJsonLd,
 
     itemListJsonLd: createProxiesItemListJsonLd(),
-    pageJsonLd: Result.getOrThrow(encodeJson(pageJsonLd)),
+    pageJsonLd,
   };
 })();
 
@@ -682,13 +674,13 @@ function GetProxiesPage() {
   const locale = useLocale();
   const staticItemListJsonLd = (
     <JsonLdScript
-      json={localizeProviderJsonLd(proxiesPageData.itemListJsonLd, locale)}
+      data={localizeProviderData(proxiesPageData.itemListJsonLd, locale)}
     />
   );
   return (
     <SiteShell>
       <JsonLdScript
-        json={localizeProviderJsonLd(proxiesPageData.pageJsonLd, locale)}
+        data={localizeProviderData(proxiesPageData.pageJsonLd, locale)}
       />
       {/* A failed review request must not replace the page with an error. */}
       <CatchBoundary
@@ -699,13 +691,9 @@ function GetProxiesPage() {
           <ProxiesItemListStructuredData />
         </Suspense>
       </CatchBoundary>
+      <JsonLdScript data={createProviderFaqJsonLd("proxies", locale)} />
       <JsonLdScript
-        json={Result.getOrThrow(
-          encodeJson(createProviderFaqJsonLd("proxies", locale)),
-        )}
-      />
-      <JsonLdScript
-        json={localizeProviderJsonLd(proxiesPageData.breadcrumbJsonLd, locale)}
+        data={localizeProviderData(proxiesPageData.breadcrumbJsonLd, locale)}
       />
       <GetProxiesClient />
     </SiteShell>

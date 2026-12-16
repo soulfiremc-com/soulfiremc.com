@@ -156,7 +156,7 @@ const saveRoleAtom = websiteRuntime.fn(
       }
       yield* authRequest(save);
     },
-    (saved) => Effect.ignore(saved),
+    (saved) => saved.pipe(Effect.catch(() => Effect.logDebug("Organization roles failed"))),
   ),
 );
 

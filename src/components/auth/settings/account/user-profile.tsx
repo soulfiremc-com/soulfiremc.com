@@ -8,7 +8,7 @@ import {
 } from "@better-auth-ui/core";
 import type { UsernameAuthClient } from "@better-auth-ui/core/plugins/username";
 import { useAuth, useSession, useUpdateUser } from "@better-auth-ui/react";
-import { Result, Schema } from "effect";
+import { Equal } from "effect";
 import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 
@@ -24,7 +24,7 @@ import {
 } from "../../auth-form";
 import { ChangeAvatar } from "./change-avatar";
 
-const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
+
 
 export type UserProfileProps = {
   className?: string;
@@ -66,7 +66,6 @@ export function UserProfile({ className }: UserProfileProps) {
     }),
     [modelFields, sessionUser],
   );
-  const savedValuesKey = Result.getOrThrow(encodeJson(savedValues));
 
   const form = useAuthForm({
     defaultValues: savedValues,
@@ -83,12 +82,12 @@ export function UserProfile({ className }: UserProfileProps) {
   // Session refetches (for example on window focus) return new objects with
   // the same values. Reset only when the saved values change, so unsaved
   // edits survive a refetch.
-  const appliedValuesKey = useRef(savedValuesKey);
+  const appliedValues = useRef(savedValues);
   useEffect(() => {
-    if (appliedValuesKey.current === savedValuesKey) return;
-    appliedValuesKey.current = savedValuesKey;
+    if (Equal.equals(appliedValues.current, savedValues)) return;
+    appliedValues.current = savedValues;
     form.reset(savedValues);
-  }, [form, savedValues, savedValuesKey]);
+  }, [form, savedValues]);
 
   return (
     <div>

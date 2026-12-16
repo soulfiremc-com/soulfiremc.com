@@ -143,9 +143,13 @@ export function escapeScriptJson(json: string) {
 const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
 
 export function jsonLdScript(data: Record<string, unknown>) {
+  // An empty JSON-LD object contributes no statements when metadata is invalid.
+  const encoded = encodeJson(data);
   return {
     type: "application/ld+json",
-    children: escapeScriptJson(encodeJson(data).pipe(Result.getOrThrow)),
+    children: Result.isSuccess(encoded)
+      ? escapeScriptJson(encoded.success)
+      : "{}",
   };
 }
 

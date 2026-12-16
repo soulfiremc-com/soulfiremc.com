@@ -106,7 +106,13 @@ export function AgentApproval({ className }: AgentApprovalProps) {
     agentId: request?.agentId ?? "",
   };
 
-  if (!request) {
+  // Do not offer approval if a requested constraint cannot be displayed.
+  const capabilities = Result.all(
+    requested.map((grant) => grant.constraints
+      ? encodeJson(grant.constraints).pipe(Result.map((constraints) => ({...grant, constraints})))
+      : Result.succeed({...grant, constraints: undefined})),
+  );
+  if (!request || Result.isFailure(capabilities)) {
     return (
       <Card className={cn("w-full max-w-md", className)}>
         <CardContent className="text-sm text-destructive">
@@ -189,7 +195,7 @@ export function AgentApproval({ className }: AgentApprovalProps) {
                 {plugin.localization.requestedCapabilities}
               </h2>
               {requested.length ? (
-                requested.map((grant) => (
+                capabilities.success.map((grant) => (
                   <label
                     key={grant.capability}
                     htmlFor={`agent-capability-${grant.capability}`}
@@ -223,7 +229,7 @@ export function AgentApproval({ className }: AgentApprovalProps) {
                         <span className="text-xs text-muted-foreground">
                           {plugin.localization.constraints}:{" "}
                           <code>
-                            {Result.getOrThrow(encodeJson(grant.constraints))}
+                            {grant.constraints}
                           </code>
                         </span>
                       )}

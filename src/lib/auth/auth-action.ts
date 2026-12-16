@@ -38,7 +38,7 @@ export function authErrorCause(error: unknown): unknown {
  */
 export const reportedAuthMutationAtom = Atom.family((name: string) =>
   websiteRuntime.fn((mutate: () => PromiseLike<unknown>) =>
-    authRequest(mutate).pipe(Effect.ignore, Effect.withSpan(name)),
+    authRequest(mutate).pipe(Effect.catch(() => Effect.logDebug("Auth action failed")), Effect.withSpan(name)),
   ),
 );
 

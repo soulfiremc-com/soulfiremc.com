@@ -175,7 +175,7 @@ const saveAdminUserAtom = websiteRuntime.fn(
       });
       onSaved();
     },
-    (saved) => Effect.ignore(saved),
+    (saved) => saved.pipe(Effect.catch(() => Effect.logDebug("User update failed"))),
   ),
 );
 

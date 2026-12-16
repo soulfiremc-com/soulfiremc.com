@@ -1,5 +1,5 @@
 import { mock } from "node:test";
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
 type Fetch = typeof globalThis.fetch;
@@ -50,8 +50,8 @@ export const requestSite = (
   init: { redirect?: RequestRedirect } = {},
 ) =>
   HttpClient.get(url).pipe(
-    Effect.map((response) =>
-      HttpClientResponse.toWeb(response).pipe(Option.getOrThrow),
+    Effect.flatMap((response) =>
+      response.pipe(HttpClientResponse.toWeb, Effect.fromOption),
     ),
     Effect.timeout("15 seconds"),
     Effect.provideService(FetchHttpClient.RequestInit, init),

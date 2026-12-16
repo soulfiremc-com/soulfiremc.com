@@ -80,8 +80,6 @@ export function submitToResend(email: WebsiteEmailSubmission) {
         html: email.html,
         text: email.text,
       }).pipe(
-        // Every field is a string, so encoding cannot fail.
-        Effect.orDie,
         Effect.flatMap((body) =>
           requestVoid(
             HttpClientRequest.post(RESEND_EMAILS_URL, {
@@ -95,7 +93,7 @@ export function submitToResend(email: WebsiteEmailSubmission) {
     ),
     Effect.as({ error: null }),
     Effect.catchIf(
-      (error) => error.reason === "status",
+      (error) => "reason" in error && error.reason === "status",
       (error) => Effect.succeed({ error }),
     ),
   );

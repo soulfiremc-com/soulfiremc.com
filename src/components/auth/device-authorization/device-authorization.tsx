@@ -54,7 +54,7 @@ import { useAuthForm } from "../auth-form";
 
 const autoSubmitAtom = websiteRuntime.fn(
   ({ submit }: { submit: () => Promise<unknown> | undefined }) =>
-    routeRequest(() => Promise.resolve(submit())).pipe(Effect.ignore),
+    routeRequest(() => Promise.resolve(submit())).pipe(Effect.catch(() => Effect.logDebug("Device authorization failed"))),
 );
 
 type DeviceAuthorizationStep = "code" | "approval" | "approved" | "denied";

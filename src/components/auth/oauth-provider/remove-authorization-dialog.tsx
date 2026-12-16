@@ -61,7 +61,7 @@ const removeAuthorizationAtom = websiteRuntime.fn(
       onRemoved();
     },
     (removal, { onSettled }) =>
-      removal.pipe(Effect.ignore, Effect.ensuring(Effect.sync(onSettled))),
+      removal.pipe(Effect.catch(() => Effect.logDebug("Remove authorization dialog failed")), Effect.ensuring(Effect.sync(onSettled))),
   ),
 );
 

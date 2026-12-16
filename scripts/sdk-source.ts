@@ -87,7 +87,13 @@ export const cachedCheckout = Effect.fn("cachedCheckout")(function* (
     return cloned === undefined
       ? yield* fs.rename(staging, directory)
       : yield* scriptError(`Cloned SoulFire source is invalid: ${cloned}`);
-  }).pipe(Effect.ensuring(Effect.ignore(removeStaging)));
+  }).pipe(
+    Effect.ensuring(
+      removeStaging.pipe(
+        Effect.catch(() => Effect.logDebug("SDK staging cleanup failed")),
+      ),
+    ),
+  );
   return directory;
 });
 

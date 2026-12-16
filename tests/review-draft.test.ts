@@ -50,7 +50,7 @@ await test("review drafts reject invalid stored values", () => {
 });
 
 for (const method of ["getItem", "setItem", "removeItem"] as const) {
-  await test(`review drafts survive a blocked storage.${method}`, () => {
+  test(`review drafts survive a blocked storage.${method}`, () => {
     const storage = memoryStorage();
     // Lose access to one operation while the other two still work.
     const handle = Proxy.revocable(storage[method], {});

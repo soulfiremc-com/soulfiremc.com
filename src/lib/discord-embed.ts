@@ -56,10 +56,9 @@ function publicUrl(value: string, maximum = 512) {
 const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
 
 export function serializeDiscordEmbed(component: APIContainerComponent) {
-  return Result.getOrThrow(encodeJson({ component })).replaceAll(
-    "<",
-    String.raw`\u003c`,
-  );
+  const encoded = encodeJson({ component });
+  if (Result.isFailure(encoded)) return undefined;
+  return encoded.success.replaceAll("<", String.raw`\u003c`);
 }
 
 export function createDiscordEmbed(
@@ -128,10 +127,9 @@ export function createDiscordEmbed(
         },
       ],
     };
-    if (
-      new TextEncoder().encode(serializeDiscordEmbed(component)).byteLength <=
-      3000
-    )
+    const serialized = serializeDiscordEmbed(component);
+    if (!serialized) return undefined;
+    if (new TextEncoder().encode(serialized).byteLength <= 3000)
       return component;
     if (images.length > 0) images.pop();
     else if (links.length > 1) links.pop();
@@ -148,12 +146,13 @@ export function createDiscordEmbed(
 export function discordEmbedScript(options: DiscordEmbedOptions) {
   const component = createDiscordEmbed(options);
   // TanStack's HeadContent renders script children with dangerouslySetInnerHTML.
-  return component
+  const children = component && serializeDiscordEmbed(component);
+  return children
     ? [
         {
           id: "discord:component-embed",
           type: "application/json",
-          children: serializeDiscordEmbed(component),
+          children,
         },
       ]
     : [];

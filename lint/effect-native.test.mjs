@@ -99,3 +99,40 @@ test("only explicit true throw options are rejected", () => {
   visitor.Property({ computed: true, key: { value: "throw" }, value });
   assert.equal(reports, 2);
 });
+
+test("the failure and lifetime rules cover operator references and respect the owner", () => {
+  let reports = 0;
+  const context = {
+    report: () => {
+      reports++;
+    },
+  };
+  for (const [entry, owner, member] of /** @type {const} */ ([
+    [plugin.rules["no-get-or-throw"], "Option", "getOrThrowWith"],
+    [plugin.rules["no-detached-fork"], "Effect", "forkDetach"],
+    [plugin.rules["no-effect-or-die"], "Effect", "orDie"],
+    [plugin.rules["no-effect-ignore"], "Effect", "ignore"],
+    [plugin.rules["no-promise-race"], "Promise", "race"],
+    [plugin.rules["no-promise-all-settled"], "Promise", "allSettled"],
+  ])) {
+    const visitor = entry.create(context);
+    visitor.MemberExpression({
+      computed: false,
+      object: { name: owner },
+      property: { name: member },
+    });
+    visitor.MemberExpression({
+      computed: false,
+      object: { name: "other" },
+      property: { name: member },
+    });
+  }
+  assert.equal(reports, 6);
+  const check = plugin.rules["no-throw-on-error"].create(context);
+  check.Property({
+    computed: false,
+    key: { name: "throwOnError" },
+    value: { type: "Literal", value: true },
+  });
+  assert.equal(reports, 7);
+});

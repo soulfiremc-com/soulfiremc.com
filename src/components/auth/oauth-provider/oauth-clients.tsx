@@ -129,7 +129,7 @@ const saveOAuthClientAtom = websiteRuntime.fn(
       const created = yield* authRequest(save.create);
       save.onSaved(created);
     },
-    (save) => Effect.ignore(save),
+    (save) => save.pipe(Effect.catch(() => Effect.logDebug("Oauth clients failed"))),
   ),
 );
 

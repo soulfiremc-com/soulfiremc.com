@@ -54,6 +54,9 @@
     "src/routeTree.gen.ts"
   ],
   "rules": {
+    "unicorn/no-process-exit": "error",
+    "promise/no-multiple-resolved": "error",
+    "promise/no-nesting": "error",
     "effect-native/require-disable-reason": "error",
     "effect-native/no-fallible-promise": "error",
     "unicorn/no-useless-switch-case": "error",
@@ -153,7 +156,7 @@
         "null": "ignore"
       }
     ],
-    "eslint/no-await-in-loop": "off",
+    "eslint/no-await-in-loop": "error",
     "eslint/no-shadow": [
       "error",
       {
@@ -367,7 +370,7 @@
     "eslint/no-warning-comments": "off",
     "eslint/no-negated-condition": "off",
     "unicorn/no-negated-condition": "off",
-    "eslint/require-await": "off",
+    "eslint/require-await": "error",
     "typescript/strict-boolean-expressions": "off",
     "unicorn/no-useless-undefined": "off",
     "typescript/consistent-type-definitions": ["error", "type"],

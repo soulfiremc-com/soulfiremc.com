@@ -1,4 +1,4 @@
-import { Record as EffectRecord, Result, Schema } from "effect";
+import { Record as EffectRecord } from "effect";
 import { hrefPath, isProviderPath, localizePath, type Locale } from "./i18n";
 import { resolveMessage } from "./messages";
 
@@ -72,14 +72,4 @@ export function localizeProviderData<T>(data: T, locale: Locale): T {
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- visit returns a copy with the same shape and translated strings
   return visit(data) as T;
-}
-
-const jsonLdString = Schema.fromJsonString(Schema.Unknown);
-
-export function localizeProviderJsonLd(json: string, locale: Locale) {
-  return Schema.decodeResult(jsonLdString)(json).pipe(
-    Result.map((data) => localizeProviderData(data, locale)),
-    Result.flatMap(Schema.encodeResult(jsonLdString)),
-    Result.getOrThrow,
-  );
 }

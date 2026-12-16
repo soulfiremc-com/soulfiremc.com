@@ -134,7 +134,9 @@ effectTest(
       yield* TestClock.adjust("15 seconds");
       const exit = yield* Fiber.await(fiber);
       assert.ok(Exit.isFailure(exit));
-      const error = exit.cause.pipe(Cause.findErrorOption, Option.getOrThrow);
+      const found = Cause.findErrorOption(exit.cause);
+      assert.ok(Option.isSome(found));
+      const error = found.value;
       assert.equal(error.reason, "transport");
       assert.ok(Schema.is(ExternalRequestError)(error.cause));
       assert.equal(error.cause.reason, "timeout");

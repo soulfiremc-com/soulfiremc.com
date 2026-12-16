@@ -8,7 +8,10 @@ export function setDocsContentPreloader<E>(
   preloader: (path: string) => Effect.Effect<void, E>,
 ) {
   // React loads the content again while rendering and reports the failure.
-  preloadContent = (path) => preloader(path).pipe(Effect.ignore);
+  preloadContent = (path) =>
+    preloader(path).pipe(
+      Effect.catch(() => Effect.logDebug("Content preload failed")),
+    );
 }
 
 /**

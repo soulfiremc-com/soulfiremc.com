@@ -39,7 +39,9 @@ export function getRouter() {
           [
             preloadDocsContentForHydration(),
             isAuthUiPath(globalThis.location.pathname)
-              ? preloadAuthUi.pipe(Effect.ignore)
+              ? preloadAuthUi.pipe(
+                  Effect.catch(() => Effect.logDebug("Route preload failed")),
+                )
               : Effect.void,
             // Server-rendered text must match the first client render.
             routeRequest(() =>
@@ -59,7 +61,11 @@ export function getRouter() {
   // route chunks so the page does not render empty cards first.
   router.subscribe("onBeforeLoad", ({ toLocation }) => {
     if (isAuthUiPath(toLocation.pathname))
-      void runWebsiteEffect(preloadAuthUi.pipe(Effect.ignore));
+      void runWebsiteEffect(
+        preloadAuthUi.pipe(
+          Effect.catch(() => Effect.logDebug("Route preload failed")),
+        ),
+      );
   });
 
   setupRouterSsrQueryIntegration({

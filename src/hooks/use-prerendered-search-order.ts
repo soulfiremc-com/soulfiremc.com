@@ -1,3 +1,4 @@
+import { Equal } from "effect";
 import { useState } from "react";
 
 /**
@@ -8,9 +9,12 @@ import { useState } from "react";
  * visitor already sees. Any change to `searchKey` takes the current `value`,
  * because the visitor then expects the list to change.
  */
-export function usePrerenderedSearchOrder<T>(value: T, searchKey: string): T {
+export function usePrerenderedSearchOrder<T>(
+  value: T,
+  searchKey: readonly unknown[],
+): T {
   const [order, setOrder] = useState({ searchKey, value });
-  if (order.searchKey !== searchKey) {
+  if (!Equal.equals(order.searchKey, searchKey)) {
     setOrder({ searchKey, value });
     return value;
   }

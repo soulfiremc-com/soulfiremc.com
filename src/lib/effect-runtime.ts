@@ -107,5 +107,9 @@ export function runWebsiteEffect<A, E>(
 
 /** Warm the query cache without making the route fail. The query owns error reporting. */
 export function prefetchQuery(query: () => PromiseLike<unknown>) {
-  return runWebsiteEffect(routeRequest(query).pipe(Effect.ignore));
+  return runWebsiteEffect(
+    routeRequest(query).pipe(
+      Effect.catch(() => Effect.logDebug("Query prefetch failed")),
+    ),
+  );
 }

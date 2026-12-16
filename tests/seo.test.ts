@@ -15,7 +15,7 @@ import {
   withSiteName,
 } from "@/lib/seo";
 import { effectTest } from "./effect-test";
-import { decodeJsonEffect, encodeJsonEffect } from "./support/json";
+import { decodeJsonEffect } from "./support/json";
 
 void test("long meta descriptions end at a word boundary within 160 characters", () => {
   const description =
@@ -154,10 +154,9 @@ effectTest("JSON-LD text cannot close its script element", () =>
     const decoded = yield* decodeJsonEffect(children);
     assert.deepEqual(decoded, hostileReview);
 
-    const json = yield* encodeJsonEffect(hostileReview);
     for (const element of [
       createElement(JsonLd, { data: hostileReview }),
-      createElement(JsonLdScript, { json }),
+      createElement(JsonLdScript, { data: hostileReview }),
     ]) {
       const html = renderToStaticMarkup(element);
       assert.equal(html.match(/<\/script>/gu)?.length, 1);
@@ -168,5 +167,17 @@ effectTest("JSON-LD text cannot close its script element", () =>
       const rendered = yield* decodeJsonEffect(text ?? "");
       assert.deepEqual(rendered, hostileReview);
     }
+  }),
+);
+
+effectTest("invalid structured data cannot interrupt page rendering", () =>
+  Effect.sync(() => {
+    const data: Record<string, unknown> = {};
+    data["self"] = data;
+    assert.equal(
+      renderToStaticMarkup(createElement(JsonLdScript, { data })),
+      "",
+    );
+    assert.equal(jsonLdScript(data).children, "{}");
   }),
 );

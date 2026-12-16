@@ -39,7 +39,12 @@ function readCachedValue<T>(
       Effect.tryPromise({
         try: () => cache.delete(cacheKey),
         catch: (cause) => EdgeCacheError.make({ cause }),
-      }).pipe(Effect.ignore, Effect.as({ hit: false } as const)),
+      }).pipe(
+        Effect.catchTag("EdgeCacheError", () =>
+          Effect.logDebug("Edge cache operation failed"),
+        ),
+        Effect.as({ hit: false } as const),
+      ),
     ),
   );
 }
@@ -65,7 +70,11 @@ function writeCachedValue(
         ),
       ),
     catch: (cause) => EdgeCacheError.make({ cause }),
-  }).pipe(Effect.ignore);
+  }).pipe(
+    Effect.catchTag("EdgeCacheError", () =>
+      Effect.logDebug("Edge cache operation failed"),
+    ),
+  );
 }
 
 // Complete every waiter and remove the slot even if a lookup fails or is interrupted.

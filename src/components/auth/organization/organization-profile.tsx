@@ -13,7 +13,7 @@ import {
   useHasPermission,
   useUpdateOrganization,
 } from "@better-auth-ui/react/plugins/organization";
-import { Result, Schema } from "effect";
+import { Equal } from "effect";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
@@ -31,7 +31,7 @@ import {
 import { ChangeOrganizationLogo } from "./change-organization-logo";
 import { SlugField } from "./slug-field";
 
-const encodeJson = Schema.encodeResult(Schema.fromJsonString(Schema.Unknown));
+
 
 export type OrganizationProfileProps = {
   className?: string;
@@ -87,7 +87,7 @@ export function OrganizationProfile({
 
   // Refetches return new objects with the same values. Reset only when the
   // saved values change, so unsaved edits survive a refetch.
-  const appliedValuesKey = useRef<string>(undefined);
+  const appliedValues = useRef<typeof form.state.values>(undefined);
   useEffect(() => {
     if (!activeOrganization) return;
     const savedValues = {
@@ -100,9 +100,8 @@ export function OrganizationProfile({
       name: activeOrganization.name,
       slug: activeOrganization.slug,
     };
-    const savedValuesKey = Result.getOrThrow(encodeJson(savedValues));
-    if (appliedValuesKey.current === savedValuesKey) return;
-    appliedValuesKey.current = savedValuesKey;
+    if (Equal.equals(appliedValues.current, savedValues)) return;
+    appliedValues.current = savedValues;
     form.reset(savedValues);
   }, [activeOrganization, additionalFields, form]);
 
