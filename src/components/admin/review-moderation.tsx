@@ -1,7 +1,7 @@
 "use client";
 
 import { useAtomSet } from "@effect/atom-react";
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { Atom } from "effect/reactivity";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +39,11 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  ModerationAccessError,
+  ModerationStaleError,
+  sendModeration,
+} from "@/lib/moderation-request";
 import { websiteRuntime } from "@/lib/atom-runtime";
 import { type Locale, localizePath } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
@@ -53,17 +58,6 @@ import { generateN } from "@/lib/utils";
 
 const pendingReviewCommentsQueryKey = ["admin", "pending-reviews"] as const;
 
-// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
-class ModerationAccessError extends Schema.TaggedError<
-  ModerationAccessError,
-  { readonly brand: unique symbol }
->()("ModerationAccessError", {}) {}
-// oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
-class ModerationStaleError extends Schema.TaggedError<
-  ModerationStaleError,
-  { readonly brand: unique symbol }
->()("ModerationStaleError", {}) {}
-
 type ModerationInput = {
   body: string;
   commentStatus: "approved" | "rejected";
@@ -75,23 +69,10 @@ type ModerationInput = {
  * function and keeps the pending comment. The atom stays alive, so a decision
  * finishes even when the panel unmounts.
  */
-const sendModeration = (data: ModerationInput) =>
-  // React Query shows a connection error for request failures.
-  Effect.promise(() => moderateReviewCommentServerFn({ data })).pipe(
-    Effect.flatMap((result) =>
-      result.ok
-        ? Effect.void
-        : Effect.fail(
-            result.error === "stale"
-              ? ModerationStaleError.make()
-              : ModerationAccessError.make(),
-          ),
-    ),
-    Effect.withSpan("moderateReviewComment"),
-  );
-
 const moderateCommentAtom = websiteRuntime
-  .fn((data: ModerationInput) => sendModeration(data))
+  .fn((data: ModerationInput) =>
+    sendModeration(() => moderateReviewCommentServerFn({ data })),
+  )
   .pipe(Atom.keepAlive);
 
 function getInitial(name: string) {

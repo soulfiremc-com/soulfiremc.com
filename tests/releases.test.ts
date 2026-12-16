@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { Effect } from "effect";
+import { HttpClient } from "effect/http";
+import { Cause, Effect, Exit } from "effect";
 import {
   createClientDownloads,
   createServerDownloads,
@@ -141,4 +142,17 @@ effectTest(
       );
     }),
   options,
+);
+
+effectTest("interrupted release lookups preserve cancellation", () =>
+  Effect.gen(function* () {
+    const exit = yield* latestReleaseEffect.pipe(
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make(() => Effect.interrupt),
+      ),
+      Effect.exit,
+    );
+    assert.ok(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
+  }),
 );

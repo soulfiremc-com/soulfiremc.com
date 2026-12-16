@@ -30,10 +30,8 @@ export const serverVersionEffect = requestText(SERVER_VERSION_URL).pipe(
  */
 export const latestReleaseEffect = Effect.all(
   [
-    clientReleaseManifestEffect.pipe(
-      Effect.catchCause(() => Effect.succeed(null)),
-    ),
-    serverVersionEffect.pipe(Effect.catchCause(() => Effect.undefined)),
+    clientReleaseManifestEffect.pipe(Effect.orElseSucceed(() => null)),
+    serverVersionEffect.pipe(Effect.orElseSucceed(() => undefined)),
   ],
   { concurrency: "unbounded" },
 ).pipe(
