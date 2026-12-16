@@ -1,3 +1,5 @@
+import { inspect } from "node:util";
+import { withRequestId } from "@/lib/request-id.server";
 import assert from "node:assert/strict";
 import { mock } from "node:test";
 import { failTestPromise, effectTest } from "./effect-test";
@@ -446,7 +448,13 @@ effectTest("typed failures log as warnings and defects log as errors", () =>
     yield* Effect.acquireRelease(
       Effect.sync(() =>
         mock.method(console, "log", (...args: unknown[]) => {
-          logged.push(args.map(String).join(" "));
+          logged.push(
+            args
+              .map((value) =>
+                typeof value === "string" ? value : inspect(value),
+              )
+              .join(" "),
+          );
         }),
       ),
       (log) =>
@@ -455,9 +463,15 @@ effectTest("typed failures log as warnings and defects log as errors", () =>
         }),
     );
     yield* rejection(() =>
-      EmailDeliveryError.make({ reason: "rejected", cause: "invalid" }).pipe(
-        Effect.fail,
-        runWebsiteEffect,
+      withRequestId("test-correlation", () =>
+        EmailDeliveryError.make({
+          reason: "rejected",
+          cause: {
+            message: "private-marker",
+            headers: { authorization: "Bearer private-marker" },
+            stack: "private-marker",
+          },
+        }).pipe(Effect.fail, runWebsiteEffect),
       ),
     );
     yield* rejection(() =>
@@ -467,6 +481,8 @@ effectTest("typed failures log as warnings and defects log as errors", () =>
       .filter((line) => line.includes("Website effect failed"))
       .map((line) => /\b(DEBUG|INFO|WARN|ERROR|FATAL)\b/u.exec(line)?.[1]);
     assert.deepEqual(levels, ["WARN", "ERROR"]);
+    assert.ok(logged.some((line) => line.includes("test-correlation")));
+    assert.ok(logged.every((line) => !line.includes("private-marker")));
   }),
 );
 

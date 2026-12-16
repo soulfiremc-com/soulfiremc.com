@@ -1,3 +1,6 @@
+import { SecureRandom } from "effect/crypto";
+import { runWebsiteEffect } from "@/lib/effect-runtime";
+import { withRequestId } from "@/lib/request-id.server";
 import handler from "@tanstack/react-start/server-entry";
 import { runWithD1Database } from "@/lib/db";
 import { createRequestSessions, setReviewBookmark } from "@/lib/db/replication";
@@ -26,11 +29,17 @@ const securityHeaders = [
 const server = {
   // oxlint-disable-next-line effecttsgo/async-function -- Cloudflare Worker fetch entry point; TanStack Start's handler and the D1 request scope are Promise APIs.
   fetch: async (request: Request, env: Cloudflare.Env) => {
+    const requestId = await runWebsiteEffect(
+      SecureRandom.SecureRandom.use((random) => random.uuidV4()),
+    );
     const sessions = createRequestSessions(env.DB, request);
-    const originalResponse = await runWithD1Database(sessions, () =>
-      runWithDiscordLookupScope(() => handler.fetch(request)),
+    const originalResponse = await withRequestId(requestId, () =>
+      runWithD1Database(sessions, () =>
+        runWithDiscordLookupScope(() => handler.fetch(request)),
+      ),
     );
     const response = new Response(originalResponse.body, originalResponse);
+    response.headers.set("X-Request-Id", requestId);
     setReviewBookmark(request, response, sessions.reviews);
 
     for (const [key, value] of securityHeaders) {

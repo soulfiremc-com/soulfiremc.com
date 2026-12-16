@@ -1,3 +1,5 @@
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { currentRequestId } from "./request-id.server";
 import {
   createControlledPromise,
   type AnyRedirect,
@@ -8,6 +10,10 @@ import {
 import { Cause, Effect, Exit, Layer, Option, Schema, Result } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, type HttpClient } from "effect/http";
+
+const requestId = createIsomorphicFn()
+  .server(() => currentRequestId())
+  .client(() => undefined);
 
 const websiteLayer = Layer.merge(
   FetchHttpClient.layer,
@@ -83,15 +89,24 @@ export function runWebsiteEffect<A, E>(
   signal?: AbortSignal,
 ): Promise<A> {
   const result = createControlledPromise<A>();
+  const id = requestId();
   // oxlint-disable-next-line eslint/no-restricted-properties -- Promise boundary for HTTP, router and SDK callbacks.
   Effect.runCallback(
     program.pipe(
       Effect.tapCause((cause) => {
         if (Cause.hasInterruptsOnly(cause)) return Effect.void;
         if (cause.pipe(findFailure, routeControl)) return Effect.void;
-        return Cause.hasDies(cause)
-          ? Effect.logError("Website effect failed", cause)
-          : Effect.logWarning("Website effect failed", cause);
+        // Raw failures, nested causes and stacks can include SQL or provider credentials.
+        const defect = Cause.hasDies(cause);
+        const log = defect
+          ? Effect.logError("Website effect failed")
+          : Effect.logWarning("Website effect failed");
+        return log.pipe(
+          Effect.annotateLogs({
+            category: defect ? "defect" : "failure",
+            ...(id ? { requestId: id } : {}),
+          }),
+        );
       }),
       Effect.provide(websiteLayer),
     ),
