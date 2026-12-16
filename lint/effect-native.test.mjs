@@ -180,6 +180,49 @@ test("the failure and lifetime rules cover operator references and respect the o
     [plugin.rules["no-deferred-done-unsafe"], "Deferred", "doneUnsafe"],
     [plugin.rules["no-deferred-make-unsafe"], "Deferred", "makeUnsafe"],
     [plugin.rules["no-semaphore-make-unsafe"], "Semaphore", "makeUnsafe"],
+    [plugin.rules["no-latch-make-unsafe"], "Latch", "makeUnsafe"],
+    [plugin.rules["no-latch-open-unsafe"], "Latch", "openUnsafe"],
+    [plugin.rules["no-latch-close-unsafe"], "Latch", "closeUnsafe"],
+    [plugin.rules["no-fiber-map-has-unsafe"], "FiberMap", "hasUnsafe"],
+    [plugin.rules["no-fiber-map-get-unsafe"], "FiberMap", "getUnsafe"],
+    [plugin.rules["no-ref-make-unsafe"], "Ref", "makeUnsafe"],
+    [plugin.rules["no-ref-get-unsafe"], "Ref", "getUnsafe"],
+    [
+      plugin.rules["no-synchronized-ref-make-unsafe"],
+      "SynchronizedRef",
+      "makeUnsafe",
+    ],
+    [plugin.rules["no-scope-fork-unsafe"], "Scope", "forkUnsafe"],
+    [plugin.rules["no-scope-close-unsafe"], "Scope", "closeUnsafe"],
+    [plugin.rules["no-deferred-is-done-unsafe"], "Deferred", "isDoneUnsafe"],
+    [plugin.rules["no-queue-size-unsafe"], "Queue", "sizeUnsafe"],
+    [plugin.rules["no-queue-is-full-unsafe"], "Queue", "isFullUnsafe"],
+    [plugin.rules["no-pub-sub-publish-unsafe"], "PubSub", "publishUnsafe"],
+    [plugin.rules["no-pub-sub-size-unsafe"], "PubSub", "sizeUnsafe"],
+    [
+      plugin.rules["no-date-time-zone-make-named-unsafe"],
+      "DateTime",
+      "zoneMakeNamedUnsafe",
+    ],
+    [
+      plugin.rules["no-date-time-is-future-unsafe"],
+      "DateTime",
+      "isFutureUnsafe",
+    ],
+    [plugin.rules["no-date-time-is-past-unsafe"], "DateTime", "isPastUnsafe"],
+    [plugin.rules["no-duration-divide-unsafe"], "Duration", "divideUnsafe"],
+    [plugin.rules["no-duration-to-nanos-unsafe"], "Duration", "toNanosUnsafe"],
+    [
+      plugin.rules["no-secure-random-uuid-v7-unsafe"],
+      "SecureRandom",
+      "uuidV7Unsafe",
+    ],
+    [
+      plugin.rules["no-secure-random-ulid-unsafe"],
+      "SecureRandom",
+      "ulidUnsafe",
+    ],
+    [plugin.rules["no-get-or-throw"], "AsyncResult", "getOrThrow"],
     [plugin.rules["no-scope-make-unsafe"], "Scope", "makeUnsafe"],
     [plugin.rules["no-promise-all"], "Promise", "all"],
     [plugin.rules["no-promise-any"], "Promise", "any"],
@@ -204,12 +247,12 @@ test("the failure and lifetime rules cover operator references and respect the o
       property: { name: member },
     });
   }
-  assert.equal(reports, 51);
+  assert.equal(reports, 74);
   const check = plugin.rules["no-throw-on-error"].create(context);
   check.Property({
     computed: false,
     key: { name: "throwOnError" },
     value: { type: "Literal", value: true },
   });
-  assert.equal(reports, 52);
+  assert.equal(reports, 75);
 });

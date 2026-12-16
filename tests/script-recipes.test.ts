@@ -32,10 +32,12 @@ const rejection = (graph: unknown) =>
     ),
   );
 const withFirstEdge = (change: Partial<Edge>) =>
-  Effect.map(fixture, (graph) => {
-    const [first, ...rest] = graph.edges;
-    return { ...graph, edges: [{ ...defined(first), ...change }, ...rest] };
-  });
+  fixture.pipe(
+    Effect.map((graph) => {
+      const [first, ...rest] = graph.edges;
+      return { ...graph, edges: [{ ...defined(first), ...change }, ...rest] };
+    }),
+  );
 const options = { layer: NodeServices.layer };
 
 effectTest(

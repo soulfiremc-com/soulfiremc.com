@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path, Record as EffectRecord } from "effect";
+import { pipe, Effect, FileSystem, Path, Record as EffectRecord } from "effect";
 import { Miniflare } from "miniflare";
 import { runWithD1Database } from "@/lib/db";
 import type { RequestSessions } from "@/lib/db/replication";
@@ -36,10 +36,13 @@ export const localD1 = <Binding extends string>(
                       },
                     },
                   },
-                  env: EffectRecord.map(databases, (id) => ({
-                    type: "d1" as const,
-                    id,
-                  })),
+                  env: pipe(
+                    databases,
+                    EffectRecord.map((id) => ({
+                      type: "d1" as const,
+                      id,
+                    })),
+                  ),
                 },
               },
             ],

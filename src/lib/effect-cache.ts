@@ -1,4 +1,4 @@
-import { Effect, Option, Ref } from "effect";
+import { Effect, Option } from "effect";
 
 /**
  * Runs `load` and keeps its value for the life of the Worker isolate. A
@@ -11,12 +11,16 @@ import { Effect, Option, Ref } from "effect";
 export function cacheSuccess<A, E, R>(
   load: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R> {
-  const cached = Ref.makeUnsafe(Option.none<A>());
-  return Ref.get(cached).pipe(
-    Effect.flatMap((current) =>
-      Option.isSome(current)
-        ? Effect.succeed(current.value)
-        : load.pipe(Effect.tap((value) => Ref.set(cached, Option.some(value)))),
-    ),
+  let cached = Option.none<A>();
+  return Effect.suspend(() =>
+    Option.isSome(cached)
+      ? Effect.succeed(cached.value)
+      : load.pipe(
+          Effect.tap((value) =>
+            Effect.sync(() => {
+              cached = Option.some(value);
+            }),
+          ),
+        ),
   );
 }

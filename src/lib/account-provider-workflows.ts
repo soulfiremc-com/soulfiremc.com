@@ -27,19 +27,20 @@ export class AccountProviderSources extends Context.Service<
   }
 >()("soulfiremc.com/lib/account-provider-workflows/AccountProviderSources") {}
 
-export const accountProviderSources = Effect.map(
-  HttpClient.HttpClient,
-  (client): Context.Service.Shape<typeof AccountProviderSources> => ({
-    stock: (shop) =>
-      getLiveShopDataEffect(shop).pipe(
-        Effect.provideService(HttpClient.HttpClient, client),
-      ),
-    invite: (url) =>
-      fetchDiscordInviteEffect(url).pipe(
-        Effect.orElseSucceed(() => null),
-        Effect.provideService(HttpClient.HttpClient, client),
-      ),
-  }),
+export const accountProviderSources = HttpClient.HttpClient.pipe(
+  Effect.map(
+    (client): Context.Service.Shape<typeof AccountProviderSources> => ({
+      stock: (shop) =>
+        getLiveShopDataEffect(shop).pipe(
+          Effect.provideService(HttpClient.HttpClient, client),
+        ),
+      invite: (url) =>
+        fetchDiscordInviteEffect(url).pipe(
+          Effect.orElseSucceed(() => null),
+          Effect.provideService(HttpClient.HttpClient, client),
+        ),
+    }),
+  ),
 );
 
 export const loadAllAccountStock = Effect.fn("Providers.allStock")(

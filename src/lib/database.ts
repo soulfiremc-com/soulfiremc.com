@@ -68,7 +68,9 @@ export function query<A>(
   operation: string,
   run: (db: DrizzleDb) => PromiseLike<A>,
 ) {
-  return Effect.flatMap(Database, (service) => service.query(operation, run));
+  return Database.pipe(
+    Effect.flatMap((service) => service.query(operation, run)),
+  );
 }
 
 /** Runs a statement on the review session. */
@@ -76,7 +78,7 @@ export function queryReviews<A>(
   operation: string,
   run: (db: DrizzleDb) => PromiseLike<A>,
 ) {
-  return Effect.flatMap(Database, (service) =>
-    service.queryReviews(operation, run),
+  return Database.pipe(
+    Effect.flatMap((service) => service.queryReviews(operation, run)),
   );
 }

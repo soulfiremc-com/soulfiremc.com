@@ -54,9 +54,10 @@ const reportInputSchema = Schema.Struct({
 // The check reads the session from the database, so a removed role takes
 // effect at once instead of after the cookie cache expires.
 function readIsAdmin(request: Request) {
-  return Effect.flatMap(AuthApi, (auth) =>
-    auth.getSession({ headers: request.headers, disableCookieCache: true }),
-  ).pipe(
+  return AuthApi.pipe(
+    Effect.flatMap((auth) =>
+      auth.getSession({ headers: request.headers, disableCookieCache: true }),
+    ),
     Effect.mapBoth({
       onFailure: (cause) => OutboundClickSessionError.make({ cause }),
       onSuccess: (session) => hasAdminRole(session?.user.role),

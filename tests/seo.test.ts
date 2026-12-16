@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Effect, FileSystem, Path } from "effect";
+import { pipe, Effect, FileSystem, Path } from "effect";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JsonLd, JsonLdScript } from "@/components/json-ld";
@@ -130,10 +130,15 @@ effectTest(
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const logos = [...SHOPS, ...proxies].map((provider) => provider.logo);
-      const missing = yield* Effect.filter(logos, (logo) =>
-        path.fromFileUrl(new URL(`../src/assets${logo}`, import.meta.url)).pipe(
-          Effect.flatMap(fs.exists),
-          Effect.map((exists) => !exists),
+      const missing = yield* pipe(
+        logos,
+        Effect.filter((logo) =>
+          path
+            .fromFileUrl(new URL(`../src/assets${logo}`, import.meta.url))
+            .pipe(
+              Effect.flatMap(fs.exists),
+              Effect.map((exists) => !exists),
+            ),
         ),
       );
       assert.deepEqual(missing, []);

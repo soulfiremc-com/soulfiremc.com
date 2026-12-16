@@ -150,13 +150,15 @@ function reviewWorkflow<A, E>(
   >,
   request: Request,
 ) {
-  return Effect.flatMap(AuthApi, (auth) =>
-    program.pipe(
-      Effect.provideService(ReviewStore, reviewStore),
-      Effect.provideService(ReviewSession, {
-        currentUser: readSessionUser(auth, request, false),
-        freshUser: readSessionUser(auth, request, true),
-      }),
+  return AuthApi.pipe(
+    Effect.flatMap((auth) =>
+      program.pipe(
+        Effect.provideService(ReviewStore, reviewStore),
+        Effect.provideService(ReviewSession, {
+          currentUser: readSessionUser(auth, request, false),
+          freshUser: readSessionUser(auth, request, true),
+        }),
+      ),
     ),
   );
 }

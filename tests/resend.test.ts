@@ -119,14 +119,14 @@ effectTest(
   () =>
     Effect.gen(function* () {
       const mailer = yield* makeMailer;
-      const requested = Latch.makeUnsafe();
+      const requested = yield* Latch.make();
       const runPromise = yield* runInTest();
       let signal: AbortSignal | null | undefined;
       yield* mockFetchScoped((_url, init) => {
         signal = init.signal;
-        Latch.openUnsafe(requested);
+
         // The request never answers, so only the mailer's deadline ends it.
-        return runPromise(Effect.never);
+        return requested.open.pipe(Effect.andThen(Effect.never), runPromise);
       });
       const fiber = yield* mailer.send(email).pipe(Effect.forkChild);
       yield* requested.await;
