@@ -78,3 +78,24 @@ test("Oxlint checks reasons and direct body reads but accepts typed reads", () =
     ],
   );
 });
+
+test("only explicit true throw options are rejected", () => {
+  let reports = 0;
+  const visitor = plugin.rules["no-throw-option"].create({
+    report: () => {
+      reports++;
+    },
+  });
+  const value = { type: "Literal", value: true };
+  visitor.Property({
+    computed: false,
+    key: { name: "throw" },
+    value: { type: "Literal", value: false },
+  });
+  visitor.Property({ computed: true, key: { name: "dynamic" }, value });
+  visitor.Property({ computed: false, key: { name: "enabled" }, value });
+  assert.equal(reports, 0);
+  visitor.Property({ computed: false, key: { name: "throw" }, value });
+  visitor.Property({ computed: true, key: { value: "throw" }, value });
+  assert.equal(reports, 2);
+});
