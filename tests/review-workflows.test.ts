@@ -45,7 +45,9 @@ function dependencies({
     ReviewSessionError
   >;
 } = {}) {
-  const unexpected = Effect.die(new Error("Unexpected repository call"));
+  const unexpected = Effect.sync(() =>
+    assert.fail("Unexpected repository call"),
+  );
   const repository: ReviewStoreService = {
     summaries: () => unexpected,
     userReviews: () => unexpected,
@@ -385,7 +387,7 @@ effectTest(
         user: null,
         store: {
           ...store,
-          userReviews: () => Effect.die("Guest personal read"),
+          userReviews: () => assert.fail("Guest personal read"),
         },
       })(getReviews(readInput));
       assert.deepEqual(guestRead, {
@@ -437,11 +439,15 @@ effectTest(
       });
       const broken = dependencies({
         store: {
-          summaries: () => Effect.die(new Error("programming defect")),
+          summaries: () =>
+            Effect.sync(() => decodeURIComponent("%")).pipe(Effect.as({})),
           userReviews: () => Effect.succeed({}),
         },
       });
-      yield* assertFails(broken(getReviews(readInput)), /programming defect/u);
+      yield* assertFails(
+        broken(getReviews(readInput)),
+        (failure) => failure instanceof URIError,
+      );
       yield* assertFails(
         dependencies({
           currentUser: Effect.fail(
@@ -553,7 +559,9 @@ effectTest(
   "every review needs text before it reaches verification or storage",
   () =>
     Effect.gen(function* () {
-      const run = dependencies({ verify: Effect.die(new Error("Verified")) });
+      const run = dependencies({
+        verify: Effect.sync(() => assert.fail("Verified")),
+      });
       for (const body of ["", "   ", "Too short", ` ${"x".repeat(19)} `]) {
         const submitResult = yield* run(submitReview({ ...input, body }));
         assert.deepEqual(submitResult, {

@@ -455,7 +455,9 @@ effectTest("typed failures log as warnings and defects log as errors", () =>
         runWebsiteEffect,
       ),
     );
-    yield* rejection(() => runWebsiteEffect(Effect.die(new Error("bug"))));
+    yield* rejection(() =>
+      runWebsiteEffect(Effect.sync(() => decodeURIComponent("%"))),
+    );
     const levels = logged
       .filter((line) => line.includes("Website effect failed"))
       .map((line) => /\b(DEBUG|INFO|WARN|ERROR|FATAL)\b/u.exec(line)?.[1]);
