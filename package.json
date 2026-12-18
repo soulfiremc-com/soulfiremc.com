@@ -106,7 +106,7 @@
   },
   "devDependencies": {
     "@effect/tsgo": "0.76.2",
-    "@posthog/rollup-plugin": "^1.6.2",
+    "@posthog/rollup-plugin": "^2.0.0",
     "@shadcn/lint": "0.2.5",
     "@tanstack/eslint-plugin-query": "5.108.7",
     "@tanstack/eslint-plugin-router": "1.163.0",
