@@ -7,7 +7,16 @@ import {
   isRedirect,
   type NotFoundError,
 } from "@tanstack/react-router";
-import { Cause, Effect, Exit, Layer, Option, Schema, Result } from "effect";
+import {
+  Cause,
+  Effect,
+  Exit,
+  Layer,
+  ManagedRuntime,
+  Option,
+  Schema,
+  Result,
+} from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 
@@ -15,9 +24,9 @@ const requestId = createIsomorphicFn()
   .server(() => currentRequestId())
   .client(() => undefined);
 
-const websiteLayer = Layer.merge(
-  FetchHttpClient.layer,
-  SecureRandom.layerWebCrypto,
+const websiteRuntime = FetchHttpClient.layer.pipe(
+  Layer.merge(SecureRandom.layerWebCrypto),
+  ManagedRuntime.make,
 );
 
 const GENERIC_MESSAGE = "Request failed";
@@ -90,8 +99,7 @@ export function runWebsiteEffect<A, E>(
 ): Promise<A> {
   const result = createControlledPromise<A>();
   const id = requestId();
-  // oxlint-disable-next-line eslint/no-restricted-properties -- Promise boundary for HTTP, router and SDK callbacks.
-  Effect.runCallback(
+  websiteRuntime.runCallback(
     program.pipe(
       Effect.tapCause((cause) => {
         if (Cause.hasInterruptsOnly(cause)) return Effect.void;
@@ -108,7 +116,6 @@ export function runWebsiteEffect<A, E>(
           }),
         );
       }),
-      Effect.provide(websiteLayer),
     ),
     {
       signal,

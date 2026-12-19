@@ -1,3 +1,4 @@
+import { FetchHttpClient, HttpClient } from "effect/http";
 import assert from "node:assert/strict";
 import {
   isNotFound,
@@ -104,3 +105,27 @@ effectTest("an abort preserves a router-owned cancellation value", () => {
     assert.equal(error, reason);
   });
 });
+
+const readWithFetch = (body: string) =>
+  Effect.promise(() =>
+    runWebsiteEffect(
+      HttpClient.get("https://example.com").pipe(
+        Effect.flatMap((response) => response.text),
+        Effect.provideService(FetchHttpClient.Fetch, () =>
+          Promise.resolve(new Response(body)),
+        ),
+      ),
+    ),
+  );
+
+effectTest("concurrent website requests keep their own fetch overrides", () =>
+  Effect.gen(function* () {
+    const results = yield* Effect.all(
+      [readWithFetch("first"), readWithFetch("second")],
+      {
+        concurrency: "unbounded",
+      },
+    );
+    assert.deepEqual(results, ["first", "second"]);
+  }),
+);
