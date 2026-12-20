@@ -12,11 +12,44 @@ pre-commit:
       glob: "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,json,jsonc,css,scss,md,mdx,yml,yaml,toml}"
       run: bunx --no-install oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
+    - name: whitespace
+      run: git diff --cached --check
+    - name: secrets
+      run: bun scripts/check-staged-secrets.ts
 
 pre-push:
+  commands:
+    verify-push:
+      use_stdin: true
+      run: sh .lefthook/push.sh
+
+push-checks:
+  # The pre-push wrapper overrides this default with the actual updated paths.
+  files: git ls-files
   commands:
     types:
       glob: "*.{ts,tsx,mts,cts,json,jsonc}"
       run: bun run typecheck
     knip:
       run: bun run knip
+    validation:
+      glob:
+        [
+          "*.ts",
+          "*.tsx",
+          "*.js",
+          "*.jsx",
+          "*.mjs",
+          "*.cjs",
+          "*.mts",
+          "*.cts",
+          "*.css",
+          "*.json",
+          "*.jsonc",
+          "bun.lock",
+          "package-lock.json",
+          "*.astro",
+          "*.vue",
+          "*.svelte",
+        ]
+      run: bun run check && bun run test
