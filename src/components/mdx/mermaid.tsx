@@ -91,6 +91,7 @@ function MermaidContent({ chart, id }: { chart: string; id: string }) {
       ref={(container) => {
         if (container) bindFunctions?.(container);
       }}
+      className="[&>svg]:mx-auto [&>svg]:mt-6"
       // oxlint-disable-next-line react/no-danger -- Mermaid renders the diagram to an SVG string
       dangerouslySetInnerHTML={{ __html: svg }}
     />
