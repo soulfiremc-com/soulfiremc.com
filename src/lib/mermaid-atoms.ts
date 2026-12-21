@@ -17,10 +17,8 @@ const renderDiagram = Effect.fn("mermaid.render")(function* ({
     mermaid.initialize({
       startOnLoad: false,
       layout: "dagre",
-      look: "classic",
       securityLevel: "loose",
       fontFamily: "inherit",
-      themeCSS: "margin: 1.5rem auto 0;",
       theme: theme === "dark" ? "dark" : "default",
       // The dark theme's gray edge label box drops its text to 4.4:1.
       // Set both values so a light render does not keep the dark override.
