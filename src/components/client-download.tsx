@@ -19,7 +19,7 @@ import type { ClientDownloads } from "@/hooks/use-client-downloads";
 import { trackClientDownload } from "@/lib/analytics";
 import { OS_ICONS, OS_LABELS, releaseLinkProps } from "@/lib/client-builds";
 import type { ClientDownloadOs } from "@/lib/download-links";
-import { isReleaseAssetUrl } from "@/lib/download-links";
+import { CLIENT_RELEASES_URL, isReleaseAssetUrl } from "@/lib/download-links";
 import { useT } from "@/lib/i18n-react";
 import { kofiUrl } from "@/lib/support-links";
 import { cn } from "@/lib/utils";
@@ -117,6 +117,24 @@ export function ClientDownloadDialog({
           </CredenzaDescription>
         </CredenzaHeader>
         <CredenzaBody>
+          {isReleaseAssetUrl(href) && (
+            <a
+              href={CLIENT_RELEASES_URL}
+              {...releaseLinkProps(CLIENT_RELEASES_URL)}
+              className={buttonVariants({ variant: "outline" })}
+              onClick={() => {
+                trackClientDownload({
+                  os: build.os,
+                  architecture: build.cpu,
+                  href: CLIENT_RELEASES_URL,
+                  source,
+                  retry: true,
+                });
+              }}
+            >
+              {t("download.otherBuilds")} · GitHub
+            </a>
+          )}
           <DownloadNextSteps os={build.os} osLabel={osLabel} />
           <p className="mt-6 text-sm text-muted-foreground">
             {t("download.soulfireIsFreeOpenSourceAndCommunityDrivenIf")}

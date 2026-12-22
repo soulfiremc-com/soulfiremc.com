@@ -38,6 +38,7 @@ const cpuHintAtom = websiteRuntime.fn(
 type Platform =
   | { status: "pending" }
   | { status: "mobile" }
+  | { status: "unknown" }
   | { status: "desktop"; os: ClientDownloadOs; cpu: ClientDownloadArch };
 
 /**
@@ -64,7 +65,11 @@ function useDownloadPlatform(preferred: {
           setPlatform({ status: "mobile" });
           return;
         }
-        const os = preferred.os ?? detected.os ?? "windows";
+        const os = preferred.os ?? detected.os;
+        if (!os) {
+          setPlatform({ status: "unknown" });
+          return;
+        }
         // This computer's CPU only applies to its own operating system.
         const detectedCpu = os === detected.os ? (cpu ?? detected.cpu) : null;
         setPlatform({

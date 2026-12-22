@@ -13,6 +13,10 @@ export type AnalyticsEventCatalog = {
   installer_releases_opened: InstallerEventProperties;
   on_rate_docs: { opinion: "good" | "bad"; message: string };
   outbound_link_clicked: OutboundLinkClickedProperties;
+  account_provider_viewed: { partner_id: string; position: number };
+  account_provider_selected: { partner_id: string; position: number };
+  account_filters_changed: { result_count: number; active_filters: number };
+  mobile_handoff_selected: { method: "copy" | "demo" };
   partner_list_viewed: PartnerListViewedProperties;
 };
 

@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n-react";
 import { isLocale } from "@/lib/i18n";
 import { Schema, Effect } from "effect";
 import { useHydratedQueryResult } from "@/hooks/use-hydrated-query-result";
+import { captureAnalyticsEvent } from "@/lib/integrations/posthog";
 import { useCopyButton } from "fumadocs-ui/utils/use-copy-button";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -102,6 +103,11 @@ function DownloadHero({
                 )}
               />
               <a
+                onClick={() => {
+                  captureAnalyticsEvent("mobile_handoff_selected", {
+                    method: "demo",
+                  });
+                }}
                 href="https://demo.soulfiremc.com"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -178,7 +184,16 @@ function MobileDownloadNotice() {
       <AlertDescription>
         <p>{t("download.mobile.description")}</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={handleCopy}>
+          <Button
+            type="button"
+            size="sm"
+            onClick={(event) => {
+              captureAnalyticsEvent("mobile_handoff_selected", {
+                method: "copy",
+              });
+              handleCopy(event);
+            }}
+          >
             {copied ? (
               <Check data-icon="inline-start" />
             ) : (
@@ -187,6 +202,11 @@ function MobileDownloadNotice() {
             {copied ? t("download.pageLinkCopied") : t("download.copyPageLink")}
           </Button>
           <a
+            onClick={() => {
+              captureAnalyticsEvent("mobile_handoff_selected", {
+                method: "demo",
+              });
+            }}
             href="https://demo.soulfiremc.com"
             target="_blank"
             rel="noopener noreferrer"

@@ -29,12 +29,19 @@ function detectBrowserOS(
   platform: string,
 ): ClientDownloadOs | null {
   // Check for Windows
-  if (userAgent.includes("win") || platform.includes("win")) {
+  if (
+    /\b(?:windows|win32|win64|wow64)\b/u.test(userAgent) ||
+    platform.startsWith("win")
+  ) {
     return "windows";
   }
 
   // Check for macOS
-  if (userAgent.includes("mac") || platform.includes("mac")) {
+  if (
+    userAgent.includes("mac") ||
+    platform.includes("mac") ||
+    platform === "darwin"
+  ) {
     return "macos";
   }
 
@@ -55,11 +62,10 @@ function detectBrowserCPU(
   platform: string,
 ): ClientDownloadArch | null {
   // Check for ARM architecture
-  // Common indicators: aarch64, arm64, arm in platform/userAgent
+  // Common indicators: aarch64, arm64 in platform/userAgent
   if (
     platform.includes("aarch64") ||
     platform.includes("arm64") ||
-    platform.includes("arm") ||
     userAgent.includes("aarch64") ||
     userAgent.includes("arm64")
   ) {

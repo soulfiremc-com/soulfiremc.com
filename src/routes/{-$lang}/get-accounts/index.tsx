@@ -15,6 +15,7 @@ import { createProviderFaqJsonLd } from "@/lib/provider-faq-data";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Clock, Effect, Number as EffectNumber, Schema } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { captureAnalyticsEvent } from "@/lib/integrations/posthog";
 import { usePartnerListViewed } from "@/hooks/use-partner-list-viewed";
 import { usePrerenderedSearch } from "@/hooks/use-prerendered-search";
 import { usePrerenderedSearchOrder } from "@/hooks/use-prerendered-search-order";
@@ -280,6 +281,32 @@ const ProviderCard = memo(function ProviderCard({
 }) {
   const t = useT();
   const locale = useLocale();
+  const card = useRef<HTMLDivElement>(null);
+  const seen = useRef(false);
+  useEffect(() => {
+    if (
+      !card.current ||
+      seen.current ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.intersectionRatio >= 0.25)) return;
+        seen.current = true;
+        observer.disconnect();
+        captureAnalyticsEvent("account_provider_viewed", {
+          partner_id: provider.slug,
+          position,
+        });
+      },
+      { threshold: 0.25 },
+    );
+    observer.observe(card.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, [provider.slug, position]);
   const discordInviteUrl = getDiscordInviteUrl(provider);
   const partnerLink = {
     partnerId: provider.slug,
@@ -291,6 +318,7 @@ const ProviderCard = memo(function ProviderCard({
 
   return (
     <Card
+      ref={card}
       variant="interactive"
       className={cn(
         "relative overflow-hidden",
@@ -316,6 +344,12 @@ const ProviderCard = memo(function ProviderCard({
             <h3 className="text-xl font-semibold">
               {/* The overlay makes the whole card open the provider page. */}
               <Link
+                onClick={() => {
+                  captureAnalyticsEvent("account_provider_selected", {
+                    partner_id: provider.slug,
+                    position,
+                  });
+                }}
                 to="/{-$lang}/get-accounts/$slug"
                 params={{ slug: provider.slug }}
                 className="rounded-sm outline-none after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:ring-2 focus-visible:ring-ring"
@@ -606,6 +640,19 @@ function MainContent() {
 
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  const matchingCount = resultProviders.length;
+  const filterKey = [category, ...badges, sort].join("|");
+  const lastFilter = useRef(filterKey);
+  const activeFilters =
+    badges.length + Number(Boolean(category)) + Number(sort !== "default");
+  useEffect(() => {
+    if (lastFilter.current === filterKey) return;
+    lastFilter.current = filterKey;
+    captureAnalyticsEvent("account_filters_changed", {
+      result_count: matchingCount,
+      active_filters: activeFilters,
+    });
+  }, [filterKey, activeFilters, matchingCount, lastFilter]);
   const resultCount = t("providers.accounts.resultCount", {
     count: filteredProviders.length,
     total: providers.length,
@@ -802,7 +849,9 @@ function MainContent() {
         data-provider-results
         className="flex min-w-0 flex-1 scroll-mt-20 flex-col gap-10"
       >
-        <output className="sr-only">{resultCount}</output>
+        <output className="text-sm text-muted-foreground lg:sr-only">
+          {resultCount}
+        </output>
         {resultProviders.length === 0 ? (
           <Empty className="border">
             <EmptyHeader>

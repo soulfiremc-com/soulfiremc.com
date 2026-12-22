@@ -122,3 +122,18 @@ effectTest(
       );
     }),
 );
+
+await test("Darwin is not Windows and 32-bit ARM is not ARM64", () => {
+  assert.deepEqual(
+    detectDownloadPlatform({ userAgent: "Darwin", platform: "Darwin" }),
+    { mobile: false, os: "macos", cpu: null },
+  );
+  assert.equal(
+    detectDownloadPlatform({
+      userAgent: "Linux armv7l",
+      platform: "Linux armv7l",
+    }).cpu,
+    null,
+  );
+  assert.equal(detectDownloadPlatform({ userAgent: "Linux AMD64" }).cpu, "x64");
+});
