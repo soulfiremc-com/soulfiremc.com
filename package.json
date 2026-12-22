@@ -106,7 +106,7 @@
   },
   "devDependencies": {
     "@effect/tsgo": "0.76.2",
-    "@posthog/rollup-plugin": "^1.6.2",
+    "@posthog/rollup-plugin": "^2.0.0",
     "@secretlint/core": "13.1.0",
     "@secretlint/secretlint-rule-preset-recommend": "13.1.0",
     "@shadcn/lint": "0.2.5",
