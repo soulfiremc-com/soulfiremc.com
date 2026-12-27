@@ -112,6 +112,7 @@
   "download.copyPageLink": "Kopiuj link do strony",
   "download.installGuide": "Instalacja",
   "download.startupHelp": "Problemy z uruchomieniem",
+  "download.windowsArmJavaHelp": "Po nowej instalacji na Windows ARM64 wersja 2.10.9 nie może pobrać Javy. Sprawdź dostępne opcje.",
   "download.openReleases": "Wydania na GitHubie",
   "download.installOn": "Instalacja w systemie {os}",
   "download.installOn.description": "Opisuje ostrzeżenia bezpieczeństwa i pierwsze uruchomienie.",

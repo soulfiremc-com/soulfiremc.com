@@ -42,6 +42,16 @@ export const CLIENT_BUILDS: ClientBuild[] = [
   { os: "linux", cpu: "x64", label: "Linux (Flathub)" },
 ];
 
+// 2.10.9 requests a Windows ARM64 runtime that Temurin does not publish.
+export function needsWindowsArmJavaHelp(
+  build: ClientBuild | null,
+  version: string | undefined,
+) {
+  return (
+    build?.os === "windows" && build.cpu === "arm64" && version === "2.10.9"
+  );
+}
+
 export function releaseLinkProps(href: string) {
   // Without a resolved version the link is a release page, not a file.
   return isReleaseAssetUrl(href)

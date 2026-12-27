@@ -30,6 +30,14 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
   </Step>
 </Steps>
 
+## Windows ARM64 and SoulFire 2.10.9 [#windows-arm64]
+
+The Windows ARM64 installer for 2.10.9 cannot download Java 25 for a new local server.
+If you see `JVM metadata was incomplete`, retrying or clearing local data won’t supply the missing runtime.
+
+- For a new installation on Windows 11 on Arm, you can try the [Windows x64 installer](/download?os=windows&cpu=x64). Windows 11 can [run x64 apps through emulation](https://learn.microsoft.com/en-us/windows/arm/apps-on-arm-x86-emulation).
+- If you already have access to a SoulFire server, choose **Use another SoulFire server**. You can connect without starting Java on your PC.
+
 ## Next steps
 
 After installing SoulFire, continue with [Connect your first bot](/docs/start-here/gui-mode).

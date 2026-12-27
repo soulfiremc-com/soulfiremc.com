@@ -78,7 +78,7 @@ function DownloadHero({
   const { primary, otherBuilds, start } = downloads;
 
   return (
-    <section className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center">
+    <section className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center">
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-3">
           <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
@@ -93,14 +93,14 @@ function DownloadHero({
           <MobileDownloadNotice />
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <PrimaryDownloadLink
                 downloads={downloads}
                 pendingLabel={t("download.openReleases")}
                 pendingIcon={<Download data-icon="inline-start" />}
                 className={cn(
                   buttonVariants({ size: "lg" }),
-                  "h-14 gap-3 px-7 text-base",
+                  "h-auto min-h-14 max-w-full gap-3 px-7 text-center text-base whitespace-normal",
                 )}
               />
               <a
@@ -114,7 +114,7 @@ function DownloadHero({
                 rel="noopener noreferrer"
                 className={cn(
                   buttonVariants({ size: "lg", variant: "ghost" }),
-                  "h-14 gap-2 px-5 text-base text-muted-foreground",
+                  "h-auto min-h-14 max-w-full gap-2 px-5 text-center text-base whitespace-normal text-muted-foreground",
                 )}
               >
                 <PlayCircle className="size-5" />

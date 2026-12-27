@@ -16,7 +16,12 @@ import {
 } from "@/components/ui/credenza";
 import type { ClientDownloads } from "@/hooks/use-client-downloads";
 import { trackClientDownload } from "@/lib/analytics";
-import { OS_ICONS, OS_LABELS, releaseLinkProps } from "@/lib/client-builds";
+import {
+  OS_ICONS,
+  OS_LABELS,
+  releaseLinkProps,
+  needsWindowsArmJavaHelp,
+} from "@/lib/client-builds";
 import type { ClientDownloadOs } from "@/lib/download-links";
 import {
   CLIENT_RELEASES_URL,
@@ -109,7 +114,22 @@ export function ClientInstallSupport({
         {t("download.installGuide")}
       </Link>
       <StartupHelpLink />
+      {needsWindowsArmJavaHelp(primary, primaryVersion) && <WindowsArmHelp />}
     </div>
+  );
+}
+
+function WindowsArmHelp() {
+  const t = useT();
+  return (
+    <Link
+      to="/{-$lang}/docs/$"
+      params={{ _splat: "start-here/windows" }}
+      hash="windows-arm64"
+      className="text-sm text-foreground underline underline-offset-4"
+    >
+      {t("download.windowsArmJavaHelp")}
+    </Link>
   );
 }
 
@@ -178,6 +198,7 @@ export function ClientDownloadDialog({
         </CredenzaHeader>
         <CredenzaBody>
           <div className="flex flex-col gap-5 py-3">
+            {needsWindowsArmJavaHelp(build, version) && <WindowsArmHelp />}
             <DownloadNextSteps os={build.os} osLabel={osLabel} />
             <div className="flex flex-wrap gap-x-4 gap-y-2 border-t pt-3 text-sm text-muted-foreground">
               <StartupHelpLink />

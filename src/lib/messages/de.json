@@ -112,6 +112,7 @@
   "download.copyPageLink": "Seitenlink kopieren",
   "download.installGuide": "Installation",
   "download.startupHelp": "Starthilfe",
+  "download.windowsArmJavaHelp": "Bei einer Neuinstallation von 2.10.9 auf Windows ARM64 lässt sich Java nicht herunterladen. Diese Optionen hast du.",
   "download.openReleases": "Releases auf GitHub",
   "download.installOn": "Installation unter {os}",
   "download.installOn.description": "Erklärt Sicherheitswarnungen und den ersten Start.",

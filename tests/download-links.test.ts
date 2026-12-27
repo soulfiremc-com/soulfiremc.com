@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveClientBuilds, CLIENT_BUILDS } from "@/lib/client-builds";
+import {
+  needsWindowsArmJavaHelp,
+  resolveClientBuilds,
+  CLIENT_BUILDS,
+} from "@/lib/client-builds";
 import {
   type ClientReleaseManifest,
   createClientDownloads,
@@ -144,4 +148,14 @@ test("each build shows its own version and only the other installers", () => {
       CLIENT_BUILDS.filter((b) => b !== build),
     );
   }
+});
+
+test("only the Windows ARM64 installer affected by the missing Java build shows a warning", () => {
+  for (const build of CLIENT_BUILDS) {
+    const affected = build.os === "windows" && build.cpu === "arm64";
+    assert.equal(needsWindowsArmJavaHelp(build, "2.10.9"), affected);
+    assert.equal(needsWindowsArmJavaHelp(build, "2.11.0"), false);
+    assert.equal(needsWindowsArmJavaHelp(build, undefined), false);
+  }
+  assert.equal(needsWindowsArmJavaHelp(null, "2.10.9"), false);
 });

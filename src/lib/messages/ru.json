@@ -112,6 +112,7 @@
   "download.copyPageLink": "Скопировать ссылку",
   "download.installGuide": "Установка",
   "download.startupHelp": "Помощь при запуске",
+  "download.windowsArmJavaHelp": "При первой установке на Windows ARM64 версия 2.10.9 не может скачать Java. Посмотрите, что можно сделать.",
   "download.openReleases": "Выпуски на GitHub",
   "download.installOn": "Установка на {os}",
   "download.installOn.description": "Описывает предупреждения безопасности и первый запуск.",
