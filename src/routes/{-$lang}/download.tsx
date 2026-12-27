@@ -22,6 +22,7 @@ import { type ReactNode, Suspense } from "react";
 import { Image } from "@/components/image";
 import {
   ClientDownloadDialog,
+  ClientInstallSupport,
   PrimaryDownloadLink,
 } from "@/components/client-download";
 import { useClientDownloads } from "@/hooks/use-client-downloads";
@@ -95,7 +96,7 @@ function DownloadHero({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <PrimaryDownloadLink
                 downloads={downloads}
-                pendingLabel={t("download.title")}
+                pendingLabel={t("download.openReleases")}
                 pendingIcon={<Download data-icon="inline-start" />}
                 className={cn(
                   buttonVariants({ size: "lg" }),
@@ -104,8 +105,8 @@ function DownloadHero({
               />
               <a
                 onClick={() => {
-                  captureAnalyticsEvent("mobile_handoff_selected", {
-                    method: "demo",
+                  captureAnalyticsEvent("browser_demo_clicked", {
+                    source: "download_page",
                   });
                 }}
                 href="https://demo.soulfiremc.com"
@@ -129,26 +130,32 @@ function DownloadHero({
         )}
 
         <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-          <div>{release}</div>
-          <p className="flex flex-wrap gap-x-4 gap-y-1">
-            <span>{t("download.otherBuilds")}</span>
-            {otherBuilds.map((build) => {
-              const href = links[build.os][build.cpu];
-              return (
-                <a
-                  key={`${build.os}-${build.cpu}`}
-                  href={href}
-                  {...releaseLinkProps(href)}
-                  onClick={() => {
-                    start(build, href);
-                  }}
-                  className="font-medium text-foreground underline-offset-4 hover:underline"
-                >
-                  {build.label}
-                </a>
-              );
-            })}
-          </p>
+          <ClientInstallSupport downloads={downloads} />
+          <div>
+            {primary?.os === "linux" ? "GitHub · " : null}
+            {release}
+          </div>
+          {otherBuilds.length > 0 && (
+            <p className="flex flex-wrap gap-x-4 gap-y-1">
+              <span>{t("download.otherBuilds")}</span>
+              {otherBuilds.map((build) => {
+                const href = links[build.os][build.cpu];
+                return (
+                  <a
+                    key={`${build.os}-${build.cpu}`}
+                    href={href}
+                    {...releaseLinkProps(href)}
+                    onClick={() => {
+                      start(build, href);
+                    }}
+                    className="font-medium text-foreground underline-offset-4 hover:underline"
+                  >
+                    {build.label}
+                  </a>
+                );
+              })}
+            </p>
+          )}
         </div>
       </div>
 

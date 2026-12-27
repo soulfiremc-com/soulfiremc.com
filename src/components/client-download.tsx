@@ -1,10 +1,9 @@
-import { SiGithub } from "@icons-pack/react-simple-icons";
 import { Link } from "@tanstack/react-router";
-import { Coffee, Heart } from "lucide-react";
+import { Download } from "lucide-react";
 import type { ReactNode } from "react";
 import { Image } from "@/components/image";
 import { TranslatedMessage } from "@/components/translated-message";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Credenza,
   CredenzaBody,
@@ -19,14 +18,17 @@ import type { ClientDownloads } from "@/hooks/use-client-downloads";
 import { trackClientDownload } from "@/lib/analytics";
 import { OS_ICONS, OS_LABELS, releaseLinkProps } from "@/lib/client-builds";
 import type { ClientDownloadOs } from "@/lib/download-links";
-import { CLIENT_RELEASES_URL, isReleaseAssetUrl } from "@/lib/download-links";
+import {
+  CLIENT_RELEASES_URL,
+  isReleaseAssetUrl,
+  clientInstallerVersion,
+} from "@/lib/download-links";
 import { useT } from "@/lib/i18n-react";
-import { kofiUrl } from "@/lib/support-links";
 import { cn } from "@/lib/utils";
 
 /** A link that starts the download even before hydration finishes. */
 export function PrimaryDownloadLink({
-  downloads: { primary, primaryHref, start },
+  downloads: { primary, primaryHref, primaryResolved, start },
   className,
   pendingLabel,
   pendingIcon,
@@ -49,7 +51,7 @@ export function PrimaryDownloadLink({
       }}
       className={className}
     >
-      {primary ? (
+      {primary && primaryResolved ? (
         <Image
           src={OS_ICONS[primary.os]}
           alt=""
@@ -61,14 +63,70 @@ export function PrimaryDownloadLink({
       ) : (
         pendingIcon
       )}
-      {primary
+      {primary && primaryResolved
         ? t("download.downloadFor", { os: OS_LABELS[primary.os] })
         : pendingLabel}
     </a>
   );
 }
 
-/** The thank-you dialog after a download starts. Render it once per page. */
+/** Keep the same installation and recovery destinations on both entry pages. */
+export function ClientInstallSupport({
+  downloads,
+  home = false,
+}: {
+  downloads: ClientDownloads;
+  home?: boolean;
+}) {
+  const t = useT();
+  const { primary, primaryVersion } = downloads;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground",
+        home && "justify-center",
+      )}
+    >
+      {primary && (
+        <span>
+          {primary.label}
+          {home && primaryVersion ? ` · v${primaryVersion}` : null}
+        </span>
+      )}
+      {home && downloads.primaryResolved && (
+        <Link
+          to="/{-$lang}/download"
+          className="underline underline-offset-4 hover:text-foreground"
+        >
+          {t("home.otherPlatforms")}
+        </Link>
+      )}
+      <Link
+        to="/{-$lang}/docs/$"
+        params={{ _splat: primary ? `start-here/${primary.os}` : "start-here" }}
+        className="underline underline-offset-4 hover:text-foreground"
+      >
+        {t("download.installGuide")}
+      </Link>
+      <StartupHelpLink />
+    </div>
+  );
+}
+
+function StartupHelpLink() {
+  const t = useT();
+  return (
+    <Link
+      to="/{-$lang}/docs/$"
+      params={{ _splat: "troubleshooting/launcher" }}
+      className="underline underline-offset-4 hover:text-foreground"
+    >
+      {t("download.startupHelp")}
+    </Link>
+  );
+}
+
+/** Explain installation steps after the visitor chooses a file or store. */
 export function ClientDownloadDialog({
   dialog: { started, source, open, onOpenChange },
 }: {
@@ -78,13 +136,15 @@ export function ClientDownloadDialog({
   if (!started) return null;
   const { build, href } = started;
   const osLabel = OS_LABELS[build.os];
+  const version = clientInstallerVersion(href, build.os, build.cpu);
   return (
     <Credenza open={open} onOpenChange={onOpenChange}>
       <CredenzaContent>
         <CredenzaHeader>
           <CredenzaTitle className="flex items-center gap-2">
-            <Heart className="size-5 text-destructive" />
-            {t("download.thankYouForDownloading")}
+            <Download className="size-5 shrink-0" />
+            {build.label}
+            {version ? ` · v${version}` : null}
           </CredenzaTitle>
           <CredenzaDescription>
             {isReleaseAssetUrl(href) ? (
@@ -117,47 +177,29 @@ export function ClientDownloadDialog({
           </CredenzaDescription>
         </CredenzaHeader>
         <CredenzaBody>
-          {isReleaseAssetUrl(href) && (
-            <a
-              href={CLIENT_RELEASES_URL}
-              {...releaseLinkProps(CLIENT_RELEASES_URL)}
-              className={buttonVariants({ variant: "outline" })}
-              onClick={() => {
-                trackClientDownload({
-                  os: build.os,
-                  architecture: build.cpu,
-                  href: CLIENT_RELEASES_URL,
-                  source,
-                  retry: true,
-                });
-              }}
-            >
-              {t("download.otherBuilds")} · GitHub
-            </a>
-          )}
-          <DownloadNextSteps os={build.os} osLabel={osLabel} />
-          <p className="mt-6 text-sm text-muted-foreground">
-            {t("download.soulfireIsFreeOpenSourceAndCommunityDrivenIf")}
-          </p>
-          <div className="mt-4 flex flex-col gap-3">
-            <a
-              href={kofiUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(buttonVariants({ variant: "outline" }), "w-full")}
-            >
-              <Coffee data-icon="inline-start" />
-              {t("download.buyMeACoffeeOnKoFi")}
-            </a>
-            <a
-              href={import.meta.env.VITE_GITHUB_LINK}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(buttonVariants({ variant: "outline" }), "w-full")}
-            >
-              <SiGithub data-icon="inline-start" />
-              {t("download.starOnGithub")}
-            </a>
+          <div className="flex flex-col gap-5 py-3">
+            <DownloadNextSteps os={build.os} osLabel={osLabel} />
+            <div className="flex flex-wrap gap-x-4 gap-y-2 border-t pt-3 text-sm text-muted-foreground">
+              <StartupHelpLink />
+              {isReleaseAssetUrl(href) && (
+                <a
+                  href={CLIENT_RELEASES_URL}
+                  {...releaseLinkProps(CLIENT_RELEASES_URL)}
+                  className="underline underline-offset-4 hover:text-foreground"
+                  onClick={() => {
+                    trackClientDownload({
+                      os: build.os,
+                      architecture: build.cpu,
+                      href: CLIENT_RELEASES_URL,
+                      source,
+                      retry: true,
+                    });
+                  }}
+                >
+                  {t("download.openReleases")}
+                </a>
+              )}
+            </div>
           </div>
         </CredenzaBody>
         <CredenzaFooter>

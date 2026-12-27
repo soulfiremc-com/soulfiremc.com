@@ -47,15 +47,24 @@ void test("installer intent records the selected build without the destination U
 
 void test("store and release-page visits are not counted as installer downloads", () => {
   const links = createClientDownloads(null);
-  assert.equal(
-    getClientDownloadMeasurement({
-      os: "linux",
-      architecture: "x64",
-      href: links.linux.x64,
-      source: "download_page",
-    })?.event,
-    "installer_store_opened",
-  );
+  for (const architecture of ["arm64", "x64"] as const) {
+    assert.deepEqual(
+      getClientDownloadMeasurement({
+        os: "linux",
+        architecture,
+        href: links.linux[architecture],
+        source: "download_page",
+      }),
+      {
+        event: "installer_store_opened",
+        properties: {
+          operating_system: "linux",
+          source: "download_page",
+          retry: false,
+        },
+      },
+    );
+  }
   assert.equal(
     getClientDownloadMeasurement({
       os: "windows",

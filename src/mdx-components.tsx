@@ -5,6 +5,7 @@ import * as TabsComponents from "fumadocs-ui/components/tabs";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import type { ComponentProps, FC } from "react";
+import { DesktopRelease } from "@/components/mdx/desktop-release";
 import { DonutCalculator } from "@/components/mdx/donut-calculator";
 import { MdxImage } from "@/components/mdx/mdx-image";
 import { Mermaid } from "@/components/mdx/mermaid";
@@ -26,6 +27,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     ),
     Mermaid,
     DonutCalculator,
+    DesktopRelease,
     ...components,
   };
 }

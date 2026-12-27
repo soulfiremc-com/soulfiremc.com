@@ -41,7 +41,11 @@ export function getClientDownloadMeasurement({
   };
 
   if (os === "linux" && href === FLATHUB_URL) {
-    return { event: "installer_store_opened", properties };
+    // Flathub chooses the architecture. A link to its listing cannot tell us the CPU.
+    return {
+      event: "installer_store_opened",
+      properties: { operating_system: os, source, retry },
+    };
   }
 
   const version = clientInstallerVersion(href, os, architecture);

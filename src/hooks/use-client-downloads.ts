@@ -7,14 +7,13 @@ import {
   CLIENT_BUILDS,
   type ClientBuild,
   PREFERRED_CPU,
+  resolveClientBuilds,
 } from "@/lib/client-builds";
 import {
   type ClientDownloadArch,
   type ClientDownloadOs,
   CLIENT_RELEASES_URL,
   type DownloadLinkMap,
-  FLATHUB_URL,
-  isReleaseAssetUrl,
 } from "@/lib/download-links";
 import type { DownloadSource } from "@/lib/analytics-events";
 import {
@@ -87,6 +86,20 @@ function useDownloadPlatform(preferred: {
   return platform;
 }
 
+function primaryBuild(platform: Platform) {
+  return platform.status === "desktop"
+    ? (CLIENT_BUILDS.find(
+        (build) =>
+          build.os === platform.os &&
+          (build.os === "linux" || build.cpu === platform.cpu),
+      ) ?? null)
+    : null;
+}
+
+export function useDetectedBuild() {
+  return primaryBuild(useDownloadPlatform({}));
+}
+
 export type StartedDownload = { build: ClientBuild; href: string };
 
 /**
@@ -116,31 +129,14 @@ export function useClientDownloads({
       href,
       source,
     });
+    if (href === CLIENT_RELEASES_URL) return;
     setStarted({ build, href });
     setThanksOpen(true);
   };
 
-  const primary =
-    platform.status === "desktop"
-      ? (CLIENT_BUILDS.find(
-          (build) =>
-            build.os === platform.os &&
-            (build.os === "linux" || build.cpu === platform.cpu),
-        ) ?? null)
-      : null;
-  const primaryHref = primary
-    ? links[primary.os][primary.cpu]
-    : CLIENT_RELEASES_URL;
-
   return {
+    ...resolveClientBuilds(primaryBuild(platform), links),
     mobile: platform.status === "mobile",
-    primary,
-    primaryHref,
-    // The link is a real installer or the Flathub page, not the release list.
-    primaryResolved:
-      primary !== null &&
-      (isReleaseAssetUrl(primaryHref) || primaryHref === FLATHUB_URL),
-    otherBuilds: CLIENT_BUILDS.filter((build) => build !== primary),
     start,
     // Props for one ClientDownloadDialog on the page.
     dialog: {

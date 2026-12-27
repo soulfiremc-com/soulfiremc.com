@@ -16,13 +16,23 @@
       },
       "installer_store_opened": {
         "trigger": "A download or retry click opens the SoulFire Flathub listing.",
-        "properties": ["operating_system", "architecture", "source", "retry"],
-        "meaning": "Store intent, counted separately from direct installer clicks."
+        "properties": ["operating_system", "source", "retry"],
+        "meaning": "Store intent. Flathub chooses the installer, so the listing does not identify a CPU or installed version."
       },
       "installer_releases_opened": {
         "trigger": "A download or retry click opens the latest GitHub release when its version is unavailable.",
         "properties": ["operating_system", "architecture", "source", "retry"],
         "meaning": "Fallback release-page intent, counted separately from direct installer clicks."
+      },
+      "browser_demo_clicked": {
+        "trigger": "A visitor chooses the demo on the homepage or in the desktop download controls.",
+        "properties": ["source"],
+        "meaning": "Demo intent. The mobile notice records its own handoff instead."
+      },
+      "mobile_handoff_selected": {
+        "trigger": "A visitor selects copy or demo in the mobile handoff notice.",
+        "properties": ["method"],
+        "meaning": "Mobile intent. Older versions counted the desktop download page demo as a mobile handoff."
       }
     },
     "reports": [
@@ -37,12 +47,14 @@
       },
       {
         "name": "Download page conversion",
-        "measure": "Unique visitors with /download $pageview followed by installer_download_clicked in the same session / unique /download visitors",
+        "measure": "Unique visitors with a localized download page view followed by installer_download_clicked from download_page in the same session / unique visitors to those pages",
         "separate_outcomes": [
           "installer_store_opened",
-          "installer_releases_opened"
+          "installer_releases_opened",
+          "browser_demo_clicked",
+          "mobile_handoff_selected"
         ],
-        "limitations": "Cookieless visitors have limited identity and attribution. This report cannot give a precise conversion rate across sessions."
+        "limitations": "Only sessions with both observations can be matched. Report homepage intent and account page activity separately. Do not join website and desktop identities."
       }
     ],
     "consent": {
@@ -55,6 +67,24 @@
     "repository": "soulfiremc-com/SoulFireClient",
     "project": "Existing SoulFireClient PostHog project; separate from the website project.",
     "events": {
+      "desktop_first_launch_observed": {
+        "trigger": "The desktop shell renders after reading local system details. The profile has granted analytics consent.",
+        "properties": [
+          "release_version",
+          "operating_system",
+          "architecture",
+          "measurement_version"
+        ],
+        "exclusions": [
+          "web",
+          "demo mode",
+          "impersonation",
+          "pending or denied consent",
+          "blocked storage"
+        ],
+        "deduplication": "A local flag covers future starts and upgrades. A failed capture releases it. Withdrawing consent clears it.",
+        "meaning": "First observed launch in this profile. Existing installations and profiles with cleared data can qualify. This precedes server sign-in and bot activation."
+      },
       "product_session_started": {
         "trigger": "An authenticated, real dashboard transport is available.",
         "properties": ["client_surface", "measurement_version"],
@@ -80,6 +110,12 @@
       }
     },
     "reports": [
+      {
+        "name": "First observed desktop launches",
+        "measure": "Count desktop_first_launch_observed per week in the client project",
+        "breakdown": ["operating_system", "architecture", "release_version"],
+        "limitations": "Compare release totals with the website project separately. Neither a shared identity nor a completed installation is observed."
+      },
       {
         "name": "Observed product activations",
         "measure": "Unique identified users with product_activated per week",

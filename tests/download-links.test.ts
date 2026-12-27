@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { resolveClientBuilds, CLIENT_BUILDS } from "@/lib/client-builds";
 import {
   type ClientReleaseManifest,
   createClientDownloads,
@@ -110,6 +111,37 @@ test("an unresolved client version cannot generate a file link", () => {
     assert.equal(
       getClientReleaseNotesUrl(version),
       getClientReleaseNotesUrl(undefined),
+    );
+  }
+});
+
+test("an unknown platform and a failed lookup do not advertise release lists as installers", () => {
+  const offline = createClientDownloads(null);
+  for (const primary of [...CLIENT_BUILDS, null]) {
+    const choices = resolveClientBuilds(primary, offline);
+    assert.equal(choices.primaryResolved, primary?.os === "linux");
+    assert.equal(choices.primaryVersion, undefined);
+    assert.deepEqual(
+      choices.otherBuilds.map((b) => b.os),
+      primary?.os === "linux" ? [] : ["linux"],
+    );
+  }
+});
+test("each build shows its own version and only the other installers", () => {
+  const links = createClientDownloads({ version: "2.10.9" });
+  const unknown = resolveClientBuilds(null, links);
+  assert.equal(unknown.primaryResolved, false);
+  assert.equal(unknown.otherBuilds.length, 5);
+  for (const build of CLIENT_BUILDS) {
+    const choice = resolveClientBuilds({ ...build }, links);
+    assert.equal(choice.primaryResolved, true);
+    assert.equal(
+      choice.primaryVersion,
+      build.os === "linux" ? undefined : "2.10.9",
+    );
+    assert.deepEqual(
+      choice.otherBuilds,
+      CLIENT_BUILDS.filter((b) => b !== build),
     );
   }
 });

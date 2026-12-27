@@ -1,5 +1,6 @@
 import type { MessageKey } from "@/lib/messages";
 import { useT } from "@/lib/i18n-react";
+import { captureAnalyticsEvent } from "@/lib/integrations/posthog";
 import { SiDiscord, SiGithub } from "@icons-pack/react-simple-icons";
 import { Link } from "@tanstack/react-router";
 import {
@@ -34,6 +35,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import {
   ClientDownloadDialog,
+  ClientInstallSupport,
   PrimaryDownloadLink,
 } from "@/components/client-download";
 import {
@@ -432,6 +434,11 @@ export function HomeFrontpage({
                     render={
                       <a
                         href="https://demo.soulfiremc.com"
+                        onClick={() => {
+                          captureAnalyticsEvent("browser_demo_clicked", {
+                            source: "home_page",
+                          });
+                        }}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -441,20 +448,12 @@ export function HomeFrontpage({
                     }
                   />
                 </div>
-                <p className="home-platforms">
-                  {t("home.freeForWindowsMacosAndLinux")}
-                  {downloads.primaryResolved ? (
-                    <>
-                      {" "}
-                      <Link
-                        to="/{-$lang}/download"
-                        className="underline underline-offset-4 hover:text-foreground"
-                      >
-                        {t("home.otherPlatforms")}
-                      </Link>
-                    </>
-                  ) : null}
-                </p>
+                {!downloads.primaryResolved && (
+                  <p className="home-platforms">
+                    {t("home.freeForWindowsMacosAndLinux")}
+                  </p>
+                )}
+                <ClientInstallSupport downloads={downloads} home />
               </div>
               <div className="home-product">
                 <Image

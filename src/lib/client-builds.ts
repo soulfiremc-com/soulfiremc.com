@@ -1,8 +1,12 @@
-import type {
-  ClientDownloadArch,
-  ClientDownloadOs,
+import {
+  type ClientDownloadArch,
+  type ClientDownloadOs,
+  CLIENT_RELEASES_URL,
+  FLATHUB_URL,
+  clientInstallerVersion,
+  isReleaseAssetUrl,
+  type DownloadLinkMap,
 } from "@/lib/download-links";
-import { isReleaseAssetUrl } from "@/lib/download-links";
 
 export const OS_LABELS = {
   windows: "Windows",
@@ -43,4 +47,26 @@ export function releaseLinkProps(href: string) {
   return isReleaseAssetUrl(href)
     ? { download: "" }
     : { target: "_blank", rel: "noopener noreferrer" };
+}
+
+/** A release list is one fallback, even when four builds point to it. */
+export function resolveClientBuilds(
+  primary: ClientBuild | null,
+  links: DownloadLinkMap,
+) {
+  const primaryHref = primary
+    ? links[primary.os][primary.cpu]
+    : CLIENT_RELEASES_URL;
+  const primaryVersion = primary
+    ? clientInstallerVersion(primaryHref, primary.os, primary.cpu)
+    : undefined;
+  const primaryResolved =
+    primaryVersion !== undefined ||
+    (primary?.os === "linux" && primaryHref === FLATHUB_URL);
+  const otherBuilds = CLIENT_BUILDS.filter(
+    (item) =>
+      (item.os !== primary?.os || item.cpu !== primary.cpu) &&
+      links[item.os][item.cpu] !== CLIENT_RELEASES_URL,
+  );
+  return { primary, primaryHref, primaryVersion, primaryResolved, otherBuilds };
 }
