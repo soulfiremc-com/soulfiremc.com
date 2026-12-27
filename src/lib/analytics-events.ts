@@ -7,7 +7,7 @@ import type { ClientDownloadArch, ClientDownloadOs } from "./download-links";
  */
 export type AnalyticsEventCatalog = {
   installer_download_clicked: InstallerEventProperties & {
-    release_version: string | undefined;
+    release_version: string;
   };
   installer_store_opened: InstallerEventProperties;
   installer_releases_opened: InstallerEventProperties;

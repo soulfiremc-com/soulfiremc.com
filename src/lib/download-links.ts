@@ -27,6 +27,14 @@ const GH_SERVER_BASE =
 const CLIENT_RELEASE_DOWNLOAD_BASE =
   "https://github.com/soulfiremc-com/SoulFireClient/releases/download";
 
+/** Tags that the desktop and server release jobs use in asset names. */
+export function releaseVersion(value: string | undefined) {
+  const tag = value?.trim();
+  return tag && /^\d+\.\d+\.\d+(?:-[\da-z]+(?:[.-][\da-z]+)*)?$/iu.test(tag)
+    ? tag
+    : undefined;
+}
+
 /** Release assets download in place. Release and store pages open in a new tab. */
 export function isReleaseAssetUrl(href: string): boolean {
   return (
@@ -36,8 +44,8 @@ export function isReleaseAssetUrl(href: string): boolean {
 }
 
 export function getClientReleaseNotesUrl(version: string | undefined): string {
-  const tag = version?.trim();
-  return tag && tag !== "latest"
+  const tag = releaseVersion(version);
+  return tag
     ? `https://github.com/soulfiremc-com/SoulFireClient/releases/tag/${encodeURIComponent(tag)}`
     : CLIENT_RELEASES_URL;
 }
@@ -55,10 +63,24 @@ function buildClientInstallerUrl(
   return `${CLIENT_RELEASE_DOWNLOAD_BASE}/${version}/SoulFire-${version}-${arch}.${extension}`;
 }
 
+/** Only attribute a direct download to the build that the link actually names. */
+export function clientInstallerVersion(
+  href: string,
+  os: ClientDownloadOs,
+  arch: ClientDownloadArch,
+): string | undefined {
+  const prefix = `${CLIENT_RELEASE_DOWNLOAD_BASE}/`;
+  if (os === "linux" || !href.startsWith(prefix)) return undefined;
+  const version = releaseVersion(href.slice(prefix.length).split("/")[0]);
+  return version && href === buildClientInstallerUrl(version, os, arch)
+    ? version
+    : undefined;
+}
+
 export function createClientDownloads(
   manifest: ClientReleaseManifest | null,
 ): DownloadLinkMap {
-  const version = manifest?.version.trim();
+  const version = releaseVersion(manifest?.version);
 
   return {
     windows: {
@@ -80,9 +102,9 @@ export const SERVER_RELEASES_URL =
   "https://github.com/soulfiremc-com/SoulFire/releases/latest";
 
 function buildServerJarUrl(version: string, artifact: string): string {
-  const tag = version.trim();
+  const tag = releaseVersion(version);
   // Without a resolved version there is no jar URL, so send users to the release page.
-  return tag && tag !== "latest"
+  return tag
     ? `${GH_SERVER_BASE}/${tag}/${artifact}-${tag}.jar`
     : SERVER_RELEASES_URL;
 }

@@ -1,5 +1,11 @@
 import type { AnalyticsEventCatalog, DownloadSource } from "./analytics-events";
-import type { ClientDownloadArch, ClientDownloadOs } from "./download-links";
+import {
+  CLIENT_RELEASES_URL,
+  FLATHUB_URL,
+  clientInstallerVersion,
+  type ClientDownloadArch,
+  type ClientDownloadOs,
+} from "./download-links";
 
 type DownloadEventName =
   | "installer_download_clicked"
@@ -27,7 +33,6 @@ export function getClientDownloadMeasurement({
   source: DownloadSource;
   retry?: boolean;
 }): ClientDownloadMeasurement | null {
-  const url = new URL(href);
   const properties = {
     operating_system: os,
     architecture,
@@ -35,28 +40,18 @@ export function getClientDownloadMeasurement({
     retry,
   };
 
-  if (
-    url.origin === "https://flathub.org" &&
-    url.pathname === "/apps/com.soulfiremc.soulfire"
-  ) {
+  if (os === "linux" && href === FLATHUB_URL) {
     return { event: "installer_store_opened", properties };
   }
 
-  const release =
-    /^\/soulfiremc-com\/SoulFireClient\/releases\/download\/([^/]+)\/SoulFire-[^/]+\.(exe|dmg)$/u.exec(
-      url.pathname,
-    );
-  if (url.origin === "https://github.com" && release) {
+  const version = clientInstallerVersion(href, os, architecture);
+  if (version) {
     return {
       event: "installer_download_clicked",
-      properties: { ...properties, release_version: release[1] },
+      properties: { ...properties, release_version: version },
     };
   }
-
-  if (
-    url.origin === "https://github.com" &&
-    url.pathname === "/soulfiremc-com/SoulFireClient/releases/latest"
-  ) {
+  if (href === CLIENT_RELEASES_URL) {
     return { event: "installer_releases_opened", properties };
   }
 

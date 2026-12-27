@@ -53,6 +53,8 @@ effectTest(
         {},
         { version: 123 },
         { version: "  " },
+        { version: "2.10.2/missing" },
+        { version: "latest" },
         { version: "2.10.2", pub_date: 123 },
       ]) {
         const fetch = yield* mockFetchScoped(() =>
@@ -123,7 +125,7 @@ effectTest(
 );
 
 effectTest(
-  "the latest release uses the client version when the server version file is empty",
+  "an empty server pin never borrows the client version",
   () =>
     Effect.gen(function* () {
       yield* mockFetchScoped((url) =>
@@ -138,8 +140,63 @@ effectTest(
       assert.equal(release.releaseDate, "2026-11-01");
       assert.deepEqual(
         release.serverDownloads,
-        createServerDownloads("2.10.2"),
+        createServerDownloads("latest"),
       );
+      assert.deepEqual(
+        release.clientDownloads,
+        createClientDownloads({ version: "2.10.2" }),
+      );
+    }),
+  options,
+);
+
+effectTest(
+  "an invalid or unavailable server pin keeps the desktop build usable",
+  () =>
+    Effect.gen(function* () {
+      for (const status of [200, 404]) {
+        yield* mockFetchScoped((url) =>
+          Promise.resolve(
+            url.endsWith("latest.json")
+              ? Response.json({ version: "2.10.9" })
+              : new Response("<html>Unavailable</html>", { status }),
+          ),
+        );
+        const release = yield* latestReleaseEffect;
+        assert.deepEqual(
+          release.serverDownloads,
+          createServerDownloads("latest"),
+        );
+        assert.equal(release.releaseName, "2.10.9");
+      }
+    }),
+  options,
+);
+
+effectTest(
+  "the server and desktop releases resolve independently",
+  () =>
+    Effect.gen(function* () {
+      for (const client of ["2.10.9", "invalid"]) {
+        yield* mockFetchScoped((url) =>
+          Promise.resolve(
+            url.endsWith("latest.json")
+              ? Response.json({ version: client })
+              : new Response("2.11.0\n"),
+          ),
+        );
+        const release = yield* latestReleaseEffect;
+        assert.deepEqual(
+          release.serverDownloads,
+          createServerDownloads("2.11.0"),
+        );
+        assert.deepEqual(
+          release.clientDownloads,
+          createClientDownloads(
+            client === "invalid" ? null : { version: client },
+          ),
+        );
+      }
     }),
   options,
 );

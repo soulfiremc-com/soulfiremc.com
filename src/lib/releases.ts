@@ -3,6 +3,7 @@ import { requestJson, requestText } from "@/lib/backend-http";
 import {
   createClientDownloads,
   createServerDownloads,
+  releaseVersion,
 } from "@/lib/download-links";
 
 const CLIENT_LATEST_JSON_URL =
@@ -11,7 +12,9 @@ const SERVER_VERSION_URL =
   "https://raw.githubusercontent.com/soulfiremc-com/SoulFireClient/refs/heads/main/soulfire-server-version.txt";
 
 const clientReleaseManifestSchema = Schema.Struct({
-  version: Schema.String.check(Schema.isPattern(/\S/u)),
+  version: Schema.String.check(
+    Schema.makeFilter((value) => releaseVersion(value) !== undefined),
+  ),
   pub_date: Schema.optionalKey(Schema.String),
 });
 
@@ -21,7 +24,7 @@ export const clientReleaseManifestEffect = requestJson(
 );
 
 export const serverVersionEffect = requestText(SERVER_VERSION_URL).pipe(
-  Effect.map((version) => version.trim() || undefined),
+  Effect.map(releaseVersion),
 );
 
 /**
@@ -36,8 +39,8 @@ export const latestReleaseEffect = Effect.all(
   { concurrency: "unbounded" },
 ).pipe(
   Effect.map(([clientManifest, serverVersionFile]) => {
-    const serverVersion =
-      serverVersionFile ?? clientManifest?.version.trim() ?? "latest";
+    // Server and desktop builds have different tags. Never infer one from the other.
+    const serverVersion = serverVersionFile ?? "latest";
     const clientVersion = clientManifest?.version.trim() ?? "latest";
 
     return {

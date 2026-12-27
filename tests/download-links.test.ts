@@ -65,7 +65,12 @@ test("createServerDownloads links versioned jars or the release page when the ve
       "https://github.com/soulfiremc-com/SoulFire/releases/download/2.10.8/SoulFireDedicated-2.10.8.jar",
     ],
   );
-  for (const version of ["latest", " "]) {
+  for (const version of [
+    "latest",
+    " ",
+    "2.10.8/download",
+    "<html>unavailable</html>",
+  ]) {
     assert.deepEqual(
       createServerDownloads(version).map((item) => item.url),
       [
@@ -89,4 +94,22 @@ test("isReleaseAssetUrl only marks versioned release files as direct downloads",
   assert.equal(isReleaseAssetUrl(fallback.linux.x64), false);
   for (const item of createServerDownloads("latest"))
     assert.equal(isReleaseAssetUrl(item.url), false);
+});
+
+test("an unresolved client version cannot generate a file link", () => {
+  for (const version of [
+    "latest",
+    "2.10.0?release=1",
+    "unknown",
+    "2.10.8/file",
+  ]) {
+    assert.deepEqual(
+      createClientDownloads({ version }),
+      createClientDownloads(null),
+    );
+    assert.equal(
+      getClientReleaseNotesUrl(version),
+      getClientReleaseNotesUrl(undefined),
+    );
+  }
 });

@@ -78,3 +78,31 @@ void test("unrecognized destinations cannot generate an installer conversion", (
     null,
   );
 });
+
+void test("a mismatched platform, architecture or version cannot count as a download", () => {
+  const links = createClientDownloads({ version: "2.10.9" });
+  for (const href of [
+    links.macos.arm64,
+    links.windows.x64,
+    links.windows.arm64.replace("/2.10.9/", "/2.10.8/"),
+  ]) {
+    assert.equal(
+      getClientDownloadMeasurement({
+        os: "windows",
+        architecture: "arm64",
+        href,
+        source: "download_page",
+      }),
+      null,
+    );
+  }
+  assert.equal(
+    getClientDownloadMeasurement({
+      os: "windows",
+      architecture: "x64",
+      href: links.linux.x64,
+      source: "home_page",
+    }),
+    null,
+  );
+});
