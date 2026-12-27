@@ -49,8 +49,8 @@ jobs:
           distribution: temurin
           java-version: "25"
 
-      - name: Use the latest SoulFire SDK release
-        run: bun run sync-sdk-version && bun run generate-node-reference && bun run generate-sdk-code
+      - name: Verify the pinned SoulFire SDK and generate its reference
+        run: bun run generate-node-reference && bun run generate-sdk-code
 
       - name: Run typecheck
         run: bun run typecheck
@@ -67,8 +67,7 @@ jobs:
       - name: Check database migrations
         run: bunx drizzle-kit check
 
-      # Reuse the SDK release and generated docs checked above. `bun run build`
-      # would fetch the latest release again and could deploy unchecked output.
+      # Reuse the generated documentation checked above.
       - name: Build website and upload source maps
         env:
           CLOUDFLARE_PREVIEW_BUILD: ${{ github.event_name == 'pull_request' }}

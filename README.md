@@ -68,8 +68,10 @@ Documentation lives in `content/docs`, with downloadable recipes and images in
 source baseline, and example checks.
 
 Reference generators use the SoulFire release pinned in `src/lib/sdk-release.json`.
-`bun run sync-sdk-version` updates that pin to the latest published SDK release, and
-`bun dev` and `bun run build` run it first. The generators cache a checkout of the pinned
+Development and CI use the committed pin. To select a new published SDK, run
+`bun run sync-sdk-version`, regenerate the examples and review the diff before committing.
+The generators verify the commit, both package versions and the Minecraft version.
+They cache a checkout of the pinned
 revision in the system's temporary directory. They replace the cached checkout when it
 is incomplete, damaged, or at another revision. Documentation checks require Bun, Git,
 Python 3.14, and Java 25. Gradle downloads the backend's build dependencies on the first run.

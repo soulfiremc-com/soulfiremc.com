@@ -3,7 +3,11 @@ import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Path } from "effect";
 import { TestConsole } from "effect/testing";
 import { commandOutput, runCommand } from "../scripts/lib/command";
-import { cachedCheckout, checkoutProblem } from "../scripts/sdk-source";
+import {
+  cachedCheckout,
+  checkoutProblem,
+  verifySdkCheckout,
+} from "../scripts/sdk-source";
 import { effectTest } from "./effect-test";
 
 const git = (directory: string, ...args: string[]) =>
@@ -15,7 +19,24 @@ const upstream = Effect.fn("upstream")(function* (root: string) {
   const directory = path.join(root, "upstream");
   yield* runCommand("git", ["init", "--quiet", directory]);
   yield* fs.writeFileString(path.join(directory, "README.md"), "pinned\n");
-  yield* git(directory, "add", "README.md");
+  yield* fs.makeDirectory(path.join(directory, "sdk/typescript"), {
+    recursive: true,
+  });
+  yield* fs.writeFileString(
+    path.join(directory, "sdk/typescript/package.json"),
+    '{"name":"@soulfiremc/sdk","version":"2.11.0"}',
+  );
+  yield* fs.writeFileString(
+    path.join(directory, "gradle.properties"),
+    "maven_version=2.11.0\nminecraft_version=26.3\n",
+  );
+  yield* git(
+    directory,
+    "add",
+    "README.md",
+    "sdk/typescript/package.json",
+    "gradle.properties",
+  );
   yield* git(
     directory,
     "-c",
@@ -113,6 +134,31 @@ effectTest(
         other,
         `it is at ${revision}, not ${other}`,
       );
+    }),
+  { layer: NodeServices.layer },
+);
+
+effectTest(
+  "validates the release pin offline against the committed SDK and Minecraft versions",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "sdk-pin-" });
+      const { revision } = yield* upstream(root);
+      const directory = path.join(root, "upstream");
+      const release = { version: "2.11.0", revision, minecraftVersion: "26.3" };
+      yield* verifySdkCheckout(directory, release);
+      for (const override of [
+        { version: "2.11.1" },
+        { minecraftVersion: "26.4" },
+        { revision: "0".repeat(40) },
+      ]) {
+        const failure = yield* Effect.flip(
+          verifySdkCheckout(directory, { ...release, ...override }),
+        );
+        assert.match(failure.message, /does not match/u);
+      }
     }),
   { layer: NodeServices.layer },
 );

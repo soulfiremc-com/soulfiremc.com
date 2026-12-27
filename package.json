@@ -7,7 +7,7 @@
   "author": "AlexProgrammerDE",
   "type": "module",
   "scripts": {
-    "dev": "bun sync-sdk-version && bun generate-sdk-code && bun generate-images && cf dev",
+    "dev": "bun generate-sdk-code && bun generate-images && cf dev",
     "build": "bun generate-build-assets && cf build",
     "preview": "vite preview",
     "check-sdk-recipes": "tsx scripts/check-sdk-recipes.ts",
@@ -25,7 +25,7 @@
     "deploy": "bun generate-build-assets && cf deploy",
     "cf-typegen": "cf workers types",
     "generate-images": "tsx scripts/generate-images.ts",
-    "generate-build-assets": "bun sync-sdk-version && bun generate-node-reference && bun generate-sdk-code && bun generate-images",
+    "generate-build-assets": "bun generate-node-reference && bun generate-sdk-code && bun generate-images",
     "db:migrate": "cf d1 migrations apply 68aff6f2-3d21-48bd-b24e-7286f6e0b5a4 --dir drizzle-d1 --local --persist-to .cloudflare/state",
     "db:migrate:remote": "cf d1 migrations apply 68aff6f2-3d21-48bd-b24e-7286f6e0b5a4 --dir drizzle-d1",
     "db:migrate:preview": "cf d1 migrations apply b8d38016-07e3-4fac-b19f-4017277c5bd3 --dir drizzle-d1",

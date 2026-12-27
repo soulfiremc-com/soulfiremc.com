@@ -1,6 +1,14 @@
 import { tmpdir } from "node:os";
-import { Config, Console, Effect, FileSystem, Option, Path } from "effect";
-import { sdkRelease } from "../src/lib/sdk-release";
+import {
+  Config,
+  Console,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Schema,
+} from "effect";
+import { sdkRelease, type SdkRelease } from "../src/lib/sdk-release";
 import { commandOutput, runCommand } from "./lib/command";
 import { scriptError } from "./lib/script-error";
 
@@ -97,6 +105,48 @@ export const cachedCheckout = Effect.fn("cachedCheckout")(function* (
   return directory;
 });
 
+const decodeSdkPackage = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      name: Schema.Literal("@soulfiremc/sdk"),
+      version: Schema.String,
+    }),
+  ),
+);
+
+/** Verify the committed release metadata against the same source the examples use. */
+export const verifySdkCheckout = Effect.fn("verifySdkCheckout")(function* (
+  directory: string,
+  release: SdkRelease,
+) {
+  const head = yield* git(directory, "rev-parse", "HEAD^{commit}");
+  if (head !== release.revision)
+    return yield* scriptError(
+      "The SDK checkout does not match the pinned commit.",
+    );
+  const sdk = yield* git(
+    directory,
+    "show",
+    "HEAD:sdk/typescript/package.json",
+  ).pipe(Effect.flatMap(decodeSdkPackage));
+  const properties = yield* git(directory, "show", "HEAD:gradle.properties");
+  const server = /^maven_version=(\S+)$/mu.exec(properties)?.[1];
+  const minecraft = /^minecraft_version=(\S+)$/mu.exec(properties)?.[1];
+  if (
+    !/^\d+\.\d+\.\d+$/u.test(release.version) ||
+    sdk.version !== release.version ||
+    server !== release.version
+  )
+    return yield* scriptError(
+      `SDK release ${release.version} does not match the TypeScript package and server versions at ${head}. Run bun run sync-sdk-version.`,
+    );
+  if (!release.minecraftVersion || minecraft !== release.minecraftVersion)
+    return yield* scriptError(
+      `Minecraft version ${release.minecraftVersion} does not match gradle.properties at ${head}. Run bun run sync-sdk-version.`,
+    );
+  return directory;
+});
+
 /**
  * Returns the SoulFire source at the pinned revision. SOULFIRE_SDK_SOURCE
  * selects your own checkout, which must already be at that revision. Without
@@ -107,13 +157,16 @@ export const sdkSource = Effect.fn("sdkSource")(function* () {
   const configured = yield* Config.String("SOULFIRE_SDK_SOURCE").pipe(
     Config.withDefault(""),
   );
-  if (configured === "")
-    return yield* cachedCheckout(
-      path.join(tmpdir(), "soulfire-docs-sdk", sdkRevision),
-      sdkRepository,
-      sdkRevision,
-    );
-  const directory = path.resolve(configured);
+  if (!/^[0-9a-f]{40}$/u.test(sdkRevision))
+    return yield* scriptError("The SDK release must pin a full commit ID.");
+  const directory =
+    configured === ""
+      ? yield* cachedCheckout(
+          path.join(tmpdir(), "soulfire-docs-sdk", sdkRevision),
+          sdkRepository,
+          sdkRevision,
+        )
+      : path.resolve(configured);
   const problem = yield* checkoutProblem(directory, sdkRevision, {
     requireClean: false,
   });
@@ -121,7 +174,7 @@ export const sdkSource = Effect.fn("sdkSource")(function* () {
     return yield* scriptError(
       `SOULFIRE_SDK_SOURCE (${directory}) cannot be used: ${problem}.`,
     );
-  return directory;
+  return yield* verifySdkCheckout(directory, sdkRelease);
 });
 
 export const buildSdk = Effect.fn("buildSdk")(function* (directory: string) {

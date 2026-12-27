@@ -80,8 +80,10 @@ Do not remove a published URL just to make the sidebar simpler.
 ## Check facts against the implementation
 
 The release in `src/lib/sdk-release.json` defines the SDK and built-in node
-reference. `bun run sync-sdk-version` sets it to the latest published SDK release,
-and builds run it first. Set `SOULFIRE_SDK_VERSION` to use another release.
+reference. Builds use this pin without looking up the latest release. When updating
+the docs, run `bun run sync-sdk-version` for the latest stable SDK or set
+`SOULFIRE_SDK_VERSION` for a specific release. Run `bun run generate-node-reference`
+and `bun run generate-sdk-code`. Commit the verified pin with the generated output.
 Verify npm and PyPI versions. Update the public installation guide in
 `content/docs/(main)/(automation)/sdk/(start)/compatibility.mdx` when changing the
 baseline. Check the backend handshake and required plugins, too.

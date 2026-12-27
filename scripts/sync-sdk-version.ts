@@ -6,10 +6,8 @@ import { runMain } from "./lib/run-main";
 /**
  * Point the SDK docs at the latest published SoulFire release.
  *
- * Builds run this before generating docs output, so examples, install
- * commands, and the node reference follow new releases without manual pins.
- * Set SOULFIRE_SDK_VERSION to choose a release. Without network access the
- * committed release stays in use.
+ * This is an explicit update command. CI, dev and release builds use the
+ * committed pin. SOULFIRE_SDK_VERSION selects a specific stable version.
  */
 const repository = "https://github.com/soulfiremc-com/SoulFire";
 
@@ -71,13 +69,16 @@ const tagRevision = Effect.fn("tagRevision")(function* (version: string) {
     "--tags",
     repository,
     `refs/tags/${version}`,
+    `refs/tags/${version}^{}`,
   ]).pipe(
     Effect.timeoutOrElse({
       duration: "30 seconds",
       orElse: () => fail("git ls-remote timed out after 30 seconds"),
     }),
   );
-  const revision = output.split(/\s+/u)[0];
+  // An annotated tag resolves to the commit in its peeled entry.
+  const peeled = output.split("\n").find((line) => line.endsWith("^{}"));
+  const revision = (peeled ?? output).split(/\s+/u)[0];
   if (!revision || !/^[0-9a-f]{40}$/u.test(revision))
     return yield* fail(`SoulFire has no ${version} tag`);
   return revision;
@@ -101,6 +102,8 @@ const resolveRelease = Effect.fn("resolveRelease")(function* (
   requestedVersion: string,
 ) {
   const version = requestedVersion.trim() || (yield* latestSdkVersion());
+  if (!/^\d+\.\d+\.\d+$/u.test(version))
+    return yield* fail("Use a stable SDK version such as 2.11.0.");
   const revision = yield* tagRevision(version);
   return {
     version,
@@ -116,29 +119,16 @@ const syncSdkVersion = Effect.fn("syncSdkVersion")(function* () {
     .readFileString(file)
     .pipe(Effect.flatMap(Schema.decodeUnknownEffect(SdkReleaseJson)));
   const requestedVersion = yield* optionalEnv("SOULFIRE_SDK_VERSION");
-  const ci = yield* optionalEnv("CI");
-
-  yield* Effect.gen(function* () {
-    const release = yield* resolveRelease(requestedVersion);
-    const releaseJson = yield* Schema.encodeEffect(SdkReleaseJson)(release);
-    const currentJson = yield* Schema.encodeEffect(SdkReleaseJson)(current);
-    if (releaseJson === currentJson) {
-      return yield* Console.log(`SoulFire SDK ${release.version} is current.`);
-    }
-    const contents = yield* Schema.encodeEffect(SdkReleaseFile)(release);
-    yield* fs.writeFileString(file, `${contents}\n`);
-    return yield* Console.log(
-      `SoulFire SDK ${current.version} -> ${release.version} (${release.revision}).`,
-    );
-  }).pipe(
-    Effect.catch((error) =>
-      ci || requestedVersion
-        ? Effect.fail(error)
-        : Console.error(
-            `Could not check the latest SoulFire SDK, keeping ${current.version}:`,
-            error.message,
-          ),
-    ),
+  const release = yield* resolveRelease(requestedVersion);
+  const releaseJson = yield* Schema.encodeEffect(SdkReleaseJson)(release);
+  const currentJson = yield* Schema.encodeEffect(SdkReleaseJson)(current);
+  if (releaseJson === currentJson) {
+    return yield* Console.log(`SoulFire SDK ${release.version} is current.`);
+  }
+  const contents = yield* Schema.encodeEffect(SdkReleaseFile)(release);
+  yield* fs.writeFileString(file, `${contents}\n`);
+  return yield* Console.log(
+    `SoulFire SDK ${current.version} -> ${release.version} (${release.revision}).`,
   );
 });
 
