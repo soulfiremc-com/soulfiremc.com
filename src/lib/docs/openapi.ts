@@ -10,7 +10,6 @@ export type OpenApiPageLike = {
     description?: string | undefined;
     getOpenAPIPageProps: () => OpenAPIPageProps_Spec;
     title: string;
-    type?: string;
   };
   slugs: string[];
   url: string;
@@ -84,11 +83,17 @@ export const openapi = createOpenAPI({
 });
 
 export function isOpenApiPage(page: {
-  data: { type?: string | undefined };
+  type?: string | undefined;
+  data: { title?: string | undefined };
   slugs: string[];
   url: string;
 }): page is OpenApiPageLike {
-  return page.data.type === "openapi";
+  return (
+    page.type === "openapi" &&
+    typeof page.data.title === "string" &&
+    "getOpenAPIPageProps" in page.data &&
+    typeof page.data.getOpenAPIPageProps === "function"
+  );
 }
 
 const openApiFailure = (cause: unknown) =>

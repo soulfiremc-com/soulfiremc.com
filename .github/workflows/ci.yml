@@ -102,6 +102,17 @@ jobs:
           mv "$previous" "$RUNNER_TEMP/retired-chunks"
           mv "$current" "$previous"
 
+      - name: Check built documentation navigation and all four search indexes
+        env:
+          SITE_TEST_URL: http://127.0.0.1:4173
+        run: |
+          set -eu
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          curl -fsS --retry-connrefused --retry 30 --retry-delay 1 --max-time 5 "$SITE_TEST_URL/docs" -o /dev/null
+          bun test --timeout 30000 tests/static-docs.test.ts
+
       - name: Test concurrent provider rendering in Workers runtime
         env:
           PROVIDER_WORKER_BUNDLE: .cloudflare/output/v1/workers/default/bundle

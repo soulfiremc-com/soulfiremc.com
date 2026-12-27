@@ -113,20 +113,19 @@ const searchFailure = (cause: unknown) =>
   DocumentationError.make({ operation: "search", cause });
 
 const createSearchAPI = Effect.fn("Docs.searchAPI")(function* (locale: Locale) {
-  const [{ getOpenApiStructuredData, isOpenApiPage }, { loadDocsSource }] =
-    yield* Effect.all(
-      [
-        Effect.tryPromise({
-          try: () => import("@/lib/docs/openapi"),
-          catch: searchFailure,
-        }),
-        Effect.tryPromise({
-          try: () => import("@/lib/source"),
-          catch: searchFailure,
-        }),
-      ],
-      { concurrency: "unbounded" },
-    );
+  const [{ getOpenApiStructuredData }, { loadDocsSource }] = yield* Effect.all(
+    [
+      Effect.tryPromise({
+        try: () => import("@/lib/docs/openapi"),
+        catch: searchFailure,
+      }),
+      Effect.tryPromise({
+        try: () => import("@/lib/source"),
+        catch: searchFailure,
+      }),
+    ],
+    { concurrency: "unbounded" },
+  );
 
   const source = yield* loadDocsSource;
   const breadcrumbs = getSidebarBreadcrumbs(source.getPageTree(locale));
@@ -165,7 +164,7 @@ const createSearchAPI = Effect.fn("Docs.searchAPI")(function* (locale: Locale) {
         };
 
         const pageData: unknown = page.data;
-        if (isOpenApiPage(page)) {
+        if (page.type === "openapi") {
           return runWebsiteEffect(searchIndex(getOpenApiStructuredData(page)));
         }
         if (hasStructuredData(pageData)) {

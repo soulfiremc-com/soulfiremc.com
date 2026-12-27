@@ -110,7 +110,7 @@ export const Route = createFileRoute("/llms.txt")({
                 const page = pages.get(url);
                 if (!page || listed.has(url)) return [];
                 listed.add(url);
-                if (page.data.type === "openapi") {
+                if (page.type === "openapi") {
                   apiReference.push(pageEntry(page));
                   return [];
                 }
@@ -125,7 +125,7 @@ export const Route = createFileRoute("/llms.txt")({
             );
             const otherPages: string[] = [];
             for (const page of unlisted) {
-              (page.data.type === "openapi" ? apiReference : otherPages).push(
+              (page.type === "openapi" ? apiReference : otherPages).push(
                 pageEntry(page),
               );
             }

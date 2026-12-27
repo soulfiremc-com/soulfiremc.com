@@ -8,6 +8,17 @@
   ],
   "packageRules": [
     {
+      "description": "Check the docs UI, renderer, MDX and OpenAPI together when their public APIs change.",
+      "matchPackageNames": [
+        "fumadocs-core",
+        "fumadocs-mdx",
+        "fumadocs-ui",
+        "fumadocs-openapi"
+      ],
+      "groupName": "Fumadocs",
+      "separateMajorMinor": false
+    },
+    {
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "automerge": true,
       "automergeType": "branch"

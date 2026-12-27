@@ -6,8 +6,8 @@ export type DocumentationPage = {
     readonly description?: string | undefined;
     readonly getText?: ((mode: "processed") => Promise<string>) | undefined;
     readonly title?: string | undefined;
-    readonly type?: string | undefined;
   };
+  readonly type?: string | undefined;
   readonly slugs: string[];
   readonly url: string;
 };
@@ -51,7 +51,7 @@ export class DocumentationSource extends Context.Service<
 
 export const documentationPageText = Effect.fn("Documentation.pageText")(
   function* (page: DocumentationPage) {
-    if (page.data.type === "openapi") {
+    if (page.type === "openapi") {
       const source = yield* DocumentationSource;
       return yield* source.openapi(page);
     }
@@ -77,7 +77,7 @@ export const fullDocumentationText = Effect.fn("Documentation.fullText")(
   function* () {
     const source = yield* DocumentationSource;
     const pages = yield* source.pages;
-    const guides = pages.filter((page) => page.data.type !== "openapi");
+    const guides = pages.filter((page) => page.type !== "openapi");
     const text = yield* Effect.forEach(guides, documentationPageText, {
       concurrency: 4,
     });

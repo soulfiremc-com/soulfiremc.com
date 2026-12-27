@@ -1,9 +1,14 @@
-import { Effect, Layer, Record as EffectRecord } from "effect";
+import { Effect, Layer } from "effect";
+import {
+  deserializePageTree,
+  type SerializedPageTree,
+} from "fumadocs-core/source/client";
+import { flattenTree } from "fumadocs-core/page-tree";
 import { FetchHttpClient } from "effect/http";
 import { Digest } from "effect/crypto";
 import { splitLocalePath } from "../src/lib/i18n";
 import assert from "node:assert/strict";
-import { oramaStaticClient } from "fumadocs-core/search/client/orama-static";
+import { create, load, search as queryIndex, type RawData } from "zbsearch";
 import { fromJSON, type SerovalJSON } from "seroval";
 import { readTestBody, effectTest } from "./effect-test";
 import { requestSite } from "./support/http";
@@ -13,19 +18,13 @@ import { optionalEnv } from "./support/env";
 const baseUrl = optionalEnv("SITE_TEST_URL");
 
 type Metadata = {
-  result: { url: string; title: string; type: string; pageTree: unknown };
+  result: {
+    url: string;
+    title: string;
+    type: string;
+    pageTree: SerializedPageTree;
+  };
 };
-
-function collectUrls(value: unknown): string[] {
-  if (Array.isArray(value)) return value.flatMap((item) => collectUrls(item));
-  if (!value || typeof value !== "object") return [];
-  const own =
-    "url" in value && typeof value.url === "string" ? [value.url] : [];
-  return [
-    ...own,
-    ...EffectRecord.values(value).flatMap((item) => collectUrls(item)),
-  ];
-}
 
 /** Reads the prerendered docs metadata for a page from its static asset. */
 const metadata = Effect.fn("metadata")(function* (path: string) {
@@ -63,23 +62,28 @@ const metadata = Effect.fn("metadata")(function* (path: string) {
   return data.result;
 });
 
-/** Searches a static Orama index of the running site. */
-const search = (index: string, locale: string, query: string) =>
-  Effect.promise(() =>
-    Promise.resolve(
-      // oxlint-disable-next-line typescript/no-deprecated -- the site serves an Orama index; staticClient searches with ZBSearch
-      oramaStaticClient({ from: new URL(index, baseUrl).href, locale }).search(
-        query,
-      ),
-    ),
-  );
+/** Use the same exported database as the browser, without a React component. */
+const search = (index: string, query: string) =>
+  Effect.gen(function* () {
+    const response = yield* requestSite(new URL(index, baseUrl));
+    assert.equal(response.status, 200);
+    const data = yield* readTestBody(() => response.json<RawData>());
+    const db = create({ schema: { content: "string", url: "string" } });
+    load(db, data);
+    const results = yield* Effect.promise(() =>
+      Promise.resolve(queryIndex(db, { term: query, properties: ["content"] })),
+    );
+    return results.hits.map(({ document }) => document);
+  });
 
 (baseUrl ? effectTest : effectTest.skip)(
   "docs navigation and search are served from static assets",
   () =>
     Effect.gen(function* () {
       const root = yield* metadata("/docs");
-      const urls = collectUrls(root.pageTree);
+      const urls = flattenTree(deserializePageTree(root.pageTree).children).map(
+        (page) => page.url,
+      );
       const guide = urls.find(
         (url) =>
           url.startsWith("/docs/") &&
@@ -109,7 +113,7 @@ const search = (index: string, locale: string, query: string) =>
         index.headers.get("content-type") ?? "",
         /application\/json/u,
       );
-      const results = yield* search("/api/search", "en", "server");
+      const results = yield* search("/api/search", "server");
       assert.ok(results.length > 0);
       assert.ok(results.every((result) => result.url.startsWith("/docs")));
       for (const [locale, query] of [
@@ -123,7 +127,6 @@ const search = (index: string, locale: string, query: string) =>
         assert.equal(docker.type, "docs");
         const localizedResults = yield* search(
           `/api/search-index/${locale}`,
-          locale,
           query,
         );
         assert.ok(localizedResults.length > 0, locale);

@@ -157,7 +157,8 @@ effectTest(
       const openapiText = yield* documentationPageText({
         slugs: [],
         url: "/api",
-        data: { type: "openapi" },
+        type: "openapi",
+        data: {},
       }).pipe(Effect.provideService(DocumentationSource, source));
       assert.equal(openapiText, "API contract");
     }),
@@ -174,7 +175,8 @@ effectTest(
             {
               slugs: ["openapi", "call"],
               url: "/docs/openapi/call",
-              data: { title: "Call", type: "openapi" },
+              type: "openapi",
+              data: { title: "Call" },
             },
           ]),
           openapi: () => Effect.succeed("API contract"),

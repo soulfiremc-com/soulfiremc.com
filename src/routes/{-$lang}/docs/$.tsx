@@ -21,13 +21,13 @@ import type { SerializedPageTree } from "fumadocs-core/source/client";
 import { useFumadocsLoader } from "fumadocs-core/source/client";
 import type { OpenAPIPageProps_Spec } from "fumadocs-openapi/ui";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
-import { ViewOptionsPopover } from "fumadocs-ui/layouts/docs/page";
 import {
+  ViewOptionsPopover,
   DocsBody,
   DocsDescription,
   DocsPage,
   DocsTitle,
-} from "fumadocs-ui/page";
+} from "fumadocs-ui/layouts/docs/page";
 import { type ComponentProps, lazy, Suspense, use } from "react";
 import { EnderDashSponsor } from "@/components/enderdash-sponsor";
 import { docsClient } from "@/lib/collections";
@@ -42,7 +42,6 @@ import { Feedback } from "@/components/feedback";
 import { LLMCopyButton } from "@/components/page-actions";
 import { setDocsContentPreloader } from "@/lib/docs/hydration";
 import { docsLinkTarget } from "@/lib/docs/link-target";
-import { isOpenApiPage } from "@/lib/docs/openapi";
 import { docsRedirects } from "@/lib/docs/redirects";
 import { getBaseLayoutOptions } from "@/lib/layout-options";
 import { translate } from "@/lib/messages";
@@ -120,7 +119,7 @@ const loadDocsPage = Effect.fn("Docs.page")(function* (
   const title = page.data.title;
   const imageUrl = getDocsPageImage(page, contentLocale).url;
 
-  if (isOpenApiPage(page)) {
+  if (page.type === "openapi") {
     return {
       type: "openapi",
       locale,

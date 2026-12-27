@@ -54,8 +54,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
           search={{
             SearchDialog: LazySearchDialog,
             options: {
-              // oxlint-disable-next-line typescript/no-deprecated -- the site serves a static Orama index; the replacement client uses a different search engine
-              type: "static",
               api:
                 locale === "en" ? "/api/search" : `/api/search-index/${locale}`,
             },

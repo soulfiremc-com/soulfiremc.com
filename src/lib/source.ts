@@ -1,7 +1,7 @@
 import { Effect } from "effect";
-import { loader, multiple } from "fumadocs-core/source";
+import { loader } from "fumadocs-core/source";
 import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
-import { openapiPlugin, openapiSource } from "fumadocs-openapi/server";
+import { openapiSource } from "fumadocs-openapi/server";
 import { blog, docs } from "@/lib/collections";
 import { DocumentationError } from "@/lib/content-workflows";
 import { cacheSuccess } from "@/lib/effect-cache";
@@ -22,16 +22,18 @@ const createDocsSource = Effect.tryPromise({
 }).pipe(
   Effect.map((openapiFiles) =>
     loader(
-      // oxlint-disable-next-line typescript/no-deprecated -- passing a source record to loader() is a separate migration
-      multiple({
+      {
         docs: docs.toFumadocsSource(),
         openapi: openapiFiles,
-      }),
+      },
       {
         baseUrl: "/docs",
         i18n,
-        // oxlint-disable-next-line typescript/no-deprecated -- loaderPlugin() needs the createOpenAPI() setup, which this site does not use yet
-        plugins: [docsNavigationPlugin(), lucideIconsPlugin(), openapiPlugin()],
+        plugins: [
+          docsNavigationPlugin(),
+          lucideIconsPlugin(),
+          openapi.loaderPlugin(),
+        ],
       },
     ),
   ),

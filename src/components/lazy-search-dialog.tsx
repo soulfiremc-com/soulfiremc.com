@@ -2,10 +2,9 @@ import { Dialog } from "@base-ui/react/dialog";
 import type { DefaultSearchDialogProps } from "fumadocs-ui/components/dialog/search-default";
 import { lazy, Suspense, useEffect, useState } from "react";
 
-const loadSearchDialog = () =>
-  import("fumadocs-ui/components/dialog/search-default");
+const loadSearchDialog = () => import("./static-search-dialog");
 
-const DefaultSearchDialog = lazy(loadSearchDialog);
+const StaticSearchDialog = lazy(loadSearchDialog);
 
 const SEARCH_TRIGGER_SELECTOR = "[data-search], [data-search-full]";
 
@@ -19,7 +18,7 @@ function preloadOnTriggerIntent(event: Event) {
 
 /**
  * Fumadocs mounts its search dialog on every page, which loads the dialog and
- * the Orama client at hydration. This dialog loads them when search first
+ * the search client at hydration. This dialog loads them when search first
  * opens. Until then an empty dialog root keeps the search buttons attached to
  * the shared dialog handle, so a click still opens search.
  */
@@ -49,7 +48,7 @@ export function LazySearchDialog(props: DefaultSearchDialogProps) {
   if (!requested) return placeholder;
   return (
     <Suspense fallback={placeholder}>
-      <DefaultSearchDialog {...props} />
+      <StaticSearchDialog {...props} />
     </Suspense>
   );
 }
