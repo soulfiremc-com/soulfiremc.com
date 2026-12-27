@@ -54,6 +54,10 @@ effectTest(
       assert.equal(structuredData.contents[0]?.heading, undefined);
       assert.match(
         structuredData.contents[0]?.content ?? "",
+        /\bacquireBotControl\b/u,
+      );
+      assert.match(
+        structuredData.contents[0]?.content ?? "",
         /^POST \/v1\/instances\/\{instance_id\}\/bots\/\{bot_id\}\/control:acquire\n\nAcquire bot control/u,
       );
     }),

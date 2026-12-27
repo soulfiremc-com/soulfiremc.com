@@ -8,7 +8,8 @@ import { FetchHttpClient } from "effect/http";
 import { Digest } from "effect/crypto";
 import { splitLocalePath } from "../src/lib/i18n";
 import assert from "node:assert/strict";
-import { create, load, search as queryIndex, type RawData } from "zbsearch";
+import { load, search as queryIndex, type RawData } from "zbsearch";
+import { createDocsSearchIndex } from "../src/lib/docs/search-client";
 import { fromJSON, type SerovalJSON } from "seroval";
 import { readTestBody, effectTest } from "./effect-test";
 import { requestSite } from "./support/http";
@@ -63,17 +64,29 @@ const metadata = Effect.fn("metadata")(function* (path: string) {
 });
 
 /** Use the same exported database as the browser, without a React component. */
-const search = (index: string, query: string) =>
+const loadIndex = (index: string) =>
   Effect.gen(function* () {
     const response = yield* requestSite(new URL(index, baseUrl));
     assert.equal(response.status, 200);
     const data = yield* readTestBody(() => response.json<RawData>());
-    const db = create({ schema: { content: "string", url: "string" } });
+    const db = createDocsSearchIndex();
     load(db, data);
-    const results = yield* Effect.promise(() =>
-      Promise.resolve(queryIndex(db, { term: query, properties: ["content"] })),
-    );
-    return results.hits.map(({ document }) => document);
+    return (query: string) =>
+      Effect.promise(() =>
+        Promise.resolve(
+          queryIndex(db, {
+            term: query,
+            mode: "fulltext",
+            properties: ["content"],
+            limit: 60,
+            groupBy: { properties: ["page_id"], maxResult: 8 },
+          }),
+        ),
+      ).pipe(
+        Effect.map(
+          (result) => result.groups?.map((group) => group.values[0]) ?? [],
+        ),
+      );
   });
 
 (baseUrl ? effectTest : effectTest.skip)(
@@ -120,29 +133,39 @@ const search = (index: string, query: string) =>
         index.headers.get("content-type") ?? "",
         /application\/json/u,
       );
-      const results = yield* search("/api/search", "server");
-      assert.ok(results.length > 0);
-      assert.ok(results.every((result) => result.url.startsWith("/docs")));
       for (const [locale, query] of [
+        ["en", "server"],
         ["de", "Erste"],
         ["pl", "Pierwsze"],
         ["ru", "Подключите"],
       ] as const) {
-        const guiMode = yield* metadata(`/${locale}/docs/start-here/gui-mode`);
+        const prefix = locale === "en" ? "" : `/${locale}`;
+        const guiMode = yield* metadata(`${prefix}/docs/start-here/gui-mode`);
         assert.equal(guiMode.type, "docs");
-        const docker = yield* metadata(`/${locale}/docs/server/docker`);
+        const docker = yield* metadata(`${prefix}/docs/server/docker`);
         assert.equal(docker.type, "docs");
-        const localizedResults = yield* search(
-          `/api/search-index/${locale}`,
-          query,
+        const search = yield* loadIndex(
+          locale === "en" ? "/api/search" : `/api/search-index/${locale}`,
         );
+        const localizedResults = yield* search(query);
         assert.ok(localizedResults.length > 0, locale);
         assert.ok(
-          localizedResults.every((result) =>
-            result.url.startsWith(`/${locale}/docs`),
+          localizedResults.every(
+            (result) =>
+              typeof result === "string" && result.startsWith(`${prefix}/docs`),
           ),
           locale,
         );
+        for (const [term, path] of [
+          ["Windows", "start-here/windows"],
+          ["Linux", "start-here/linux"],
+          ["WebDAV", "how-to/webdav"],
+          ["Docker", "server/docker"],
+          ["getBotList", "openapi/botservice/getBotList"],
+        ] as const) {
+          const hits = yield* search(term);
+          assert.equal(hits[0], `${prefix}/docs/${path}`, `${locale} ${term}`);
+        }
       }
     }),
   {

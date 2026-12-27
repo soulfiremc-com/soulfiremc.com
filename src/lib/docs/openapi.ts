@@ -16,6 +16,7 @@ export type OpenApiPageLike = {
 };
 
 type OpenApiOperation = {
+  operationId?: string;
   description?: string;
   parameters?: {
     description?: string;
@@ -141,7 +142,13 @@ export function getOpenApiStructuredData(page: OpenApiPageLike) {
 
   return {
     contents: sections.map((section) => ({
-      content: `${section.heading}\n\n${section.content}`,
+      content: [
+        section.heading,
+        section.content,
+        section.operation?.operationId,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       heading: undefined,
     })),
     headings: [],
