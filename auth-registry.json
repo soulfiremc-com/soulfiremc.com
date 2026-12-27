@@ -1,0 +1,59 @@
+{
+  "comparedWith": "https://github.com/better-auth-ui/better-auth-ui/commit/9f8c1a5d14337ed15250809c22968b6a42c76dcf",
+  "style": "base-nova",
+  "items": [
+    "admin",
+    "auth",
+    "change-email-confirmation-email",
+    "dash",
+    "delete-account-verification-email",
+    "delete-user",
+    "email-otp",
+    "last-login-method",
+    "otp-email",
+    "passkey",
+    "reset-password-email",
+    "settings",
+    "theme",
+    "two-factor",
+    "user-button",
+    "username"
+  ],
+  "entryPoints": [
+    "src/lib/auth/auth-plugin.ts",
+    "tests/auth-view-errors.test.tsx"
+  ],
+  "sdkVersion": "1.7.33",
+  "local": [
+    "src/components/auth/auth-view-error.tsx",
+    "src/components/auth/use-focus-rejected-password.ts",
+    "src/lib/auth/auth-action.ts",
+    "src/lib/auth/auth-error-messages.ts",
+    "src/lib/auth/auth-ui-locale.ts",
+    "src/lib/auth/auth-ui-providers.tsx",
+    "src/lib/auth/captcha-endpoints.ts",
+    "src/lib/auth/image-actions.ts",
+    "src/lib/auth/inline-errors.ts",
+    "src/lib/auth/lazy-auth-ui.tsx",
+    "src/lib/auth/lazy-user-button.tsx",
+    "src/lib/auth/roles.ts",
+    "src/lib/auth/session-query.ts",
+    "src/lib/auth/ui-components.ts",
+    "src/lib/auth/use-auth-error-message.ts",
+    "src/lib/auth/user-menu.tsx"
+  ],
+  "preserve": [
+    "src/components/auth/admin/admin-menu-item.tsx",
+    "src/components/auth/organization/organization-switcher.tsx",
+    "src/components/auth/organization/team-switcher.tsx",
+    "src/lib/auth/agent-auth-plugin.ts",
+    "src/lib/auth/anonymous-plugin.ts",
+    "src/lib/auth/api-key-plugin.ts",
+    "src/lib/auth/billing-plugin.ts",
+    "src/lib/auth/device-authorization-plugin.ts",
+    "src/lib/auth/magic-link-plugin.ts",
+    "src/lib/auth/multi-session-plugin.ts",
+    "src/lib/auth/oauth-provider-plugin.ts",
+    "src/lib/auth/plugin-lookups.ts"
+  ]
+}

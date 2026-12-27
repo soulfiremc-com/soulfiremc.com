@@ -47,7 +47,7 @@
   },
   "ignorePatterns": [
     "src/components/ui/**",
-    // Keep the copied Better Auth UI registry intact for upstream updates.
+    // Knip tracks installed copies. Update upstream-owned components through the registry.
     "src/components/auth/**",
     "src/lib/auth/**",
     "src/components/data-table/**",

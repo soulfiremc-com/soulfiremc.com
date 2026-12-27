@@ -13,6 +13,19 @@ bun dev
 The Cloudflare development server stores the local D1 database in `.cloudflare/state`.
 Run `bun run db:migrate` again after you pull new migrations. Reviews, sign-in, and other features that use D1 fail locally until the local database has every migration.
 
+## Updating the copied auth UI
+
+[The registry manifest](./auth-registry.json) separates enabled items, local adapters and
+optional copies. Dash imports the organization plugin even when organization activity is
+off. The missing-plugin tests also load organization and wallet views. Keep these tests
+when reviewing files with no route imports. Email templates intentionally export both a
+named component and a default component.
+
+Before an update, use the [registry comparison](https://github.com/better-auth-ui/better-auth-ui/blob/main/CONTRIBUTING.md#compare-a-copied-installation)
+from a Better Auth UI checkout. Check which files changed and which the registry would add.
+Keep `preserve` and the optional entries in `knip.jsonc` in sync. Run `bun run check`,
+`bun run typecheck`, `bun run test` and `bun run build` before shipping an update.
+
 ## Database migrations
 
 Generate the Better Auth schema after changing auth plugins or upgrading Better Auth:
