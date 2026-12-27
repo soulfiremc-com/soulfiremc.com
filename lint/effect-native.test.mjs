@@ -6,44 +6,37 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import plugin from "./effect-native.mjs";
 
-test("the chain rule reports returned and computed Promise calls and leaves Effect.catch alone", () => {
-  let reports = 0;
-  const visitor = plugin.rules["no-promise-chain"].create({
-    report: () => {
-      reports++;
-    },
-  });
-  // The call visitor sees the same member whether it is returned or assigned.
-  visitor.CallExpression({
-    callee: {
-      type: "MemberExpression",
-      object: { type: "Identifier", name: "Effect" },
-      property: { name: "catch" },
-    },
-  });
-  assert.equal(reports, 0);
-  visitor.CallExpression({
-    callee: {
-      type: "MemberExpression",
-      object: { type: "Identifier", name: "pending" },
-      property: { name: "catch" },
-    },
-  });
-  visitor.CallExpression({
-    callee: {
-      type: "MemberExpression",
-      object: { type: "CallExpression" },
-      property: { name: "then" },
-    },
-  });
-  visitor.CallExpression({
-    callee: {
-      type: "MemberExpression",
-      computed: true,
-      property: { value: "finally" },
-    },
-  });
-  assert.equal(reports, 3);
+test("distinguishes Effect imports from shadowed and computed Promise chains", () => {
+  const dir = mkdtempSync(join(tmpdir(), "effect-native-"));
+  const file = join(dir, "chains.ts");
+  writeFileSync(
+    file,
+    `import { Effect, Stream, Effect as Task, Stream as Feed } from "effect";
+import * as Flow from "effect/Stream";
+Effect.catch(handler);
+Stream["catch"](handler);
+Task.catch(handler);
+Feed.catch(handler);
+Flow.catch(handler);
+function shadow(Effect) { return Effect.catch(handler); }
+function hidden(Feed) { return Feed["catch"](handler); }
+promise.then(handler);
+promise["finally"](cleanup);`,
+  );
+  const result = spawnSync(
+    "node_modules/.bin/oxlint",
+    ["-f", "unix", "-c", ".oxlint-effect.json", file],
+    { encoding: "utf8" },
+  );
+  rmSync(dir, { recursive: true });
+  assert.equal(result.status, 1, result.stderr);
+  const violations = Array.from(
+    result.stdout.matchAll(
+      /chains\.ts:(\d+):\d+: .*effect-native\(no-promise-chain\)/gu,
+    ),
+    (match) => Number(match[1]),
+  );
+  assert.deepEqual(violations, [8, 9, 10, 11]);
 });
 
 test("Oxlint checks reasons and direct body reads but accepts typed reads", () => {
