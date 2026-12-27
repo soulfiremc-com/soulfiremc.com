@@ -1,101 +1,81 @@
 ---
 title: Deinen ersten Bot verbinden
 sidebarTitle: Erster Bot
-description: Erstelle ein Konto, verbinde dich mit einem Testserver, sende eine Chatnachricht und stoppe den Bot.
+description: Richte im Begrüßungsbildschirm oder im Launcher einen Bot ein, prüfe die Verbindung und stoppe ihn.
 icon: Bot
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-Diese Anleitung verwendet die Desktop-App. Die App startet für dich einen SoulFire-Server auf deinem Computer.
-Das dauert etwa zehn Minuten. Am Ende hast du einen Bot, den du starten und stoppen kannst.
-
-Die Anleitung nennt die deutschen Bezeichnungen der App und in Klammern die englischen.
-Der Einrichtungsassistent im Projekt ist noch nicht übersetzt. Die App zeigt seine Schritte auf Englisch, deshalb stehen sie hier nur auf Englisch.
+Siehst du **What do you want your bots to do?** Dann beginne mit dem [ersten Start](#1-start-soulfire).
+Bei **Choose where SoulFire runs** oder **Projects** folge den [Schritten im Launcher](#2-create-a-project).
+Hat dein Projekt bereits einen Bot? Dann [prüfe die Verbindung](#6-start-the-bot).
 
 ## Bevor du beginnst [#before-you-start]
 
-- [Installiere die Desktop-App](/docs/start-here).
-- Starte einen Java-Minecraft-Server, den du kontrollierst, im Offline-Modus unter `127.0.0.1:25565`.
-- Lass die Serverkonsole offen oder tritt mit einem normalen Minecraft-Client bei, damit du den Chat siehst.
+[Installiere die Desktop-App](/docs/start-here). Verwende deinen eigenen privaten Minecraft-Java-Server unter `127.0.0.1:25565`.
+Lass seine Konsole geöffnet. Auf dem lokalen **SoulFire-Server** läuft der Bot. Er tritt dem **Minecraft-Server** bei.
 
 <Callout type="info">
-  Ein Offline-Konto meldet sich nicht bei Microsoft an und kann deshalb keinem Server im Online-Modus beitreten.
-  Für einen Server im Online-Modus [importierst du ein Microsoft-Konto](/docs/how-to/import-accounts) und verwendest seinen Namen statt `DocsBot_1`.
+  Der lokale Testserver in diesem Beispiel akzeptiert Offline-Konten. Verlangt dein Server eine Microsoft-Anmeldung,
+  wähle **Microsoft accounts** und **Create project**. [Füge dein eigenes Konto hinzu](/docs/how-to/import-accounts).
+  Ersetze `Bot_1` durch deinen Spielernamen.
 </Callout>
 
-## 1. SoulFire starten [#1-start-soulfire]
+## Erster Start [#1-start-soulfire]
 
-Öffne SoulFire. Wähle auf **Verbinde dich mit einem SoulFire Server** (**Choose where SoulFire runs**) die Option **Integrierter Server (lokal)** (**Run on this computer**).
-Behalte die Standardeinstellungen und wähle **Start** (**Start local server**).
-Beim ersten Start lädt die App den SoulFire-Server herunter, das kann eine Minute dauern.
-Warte, bis die App die Seite **Instanzen** (**Projects**) anzeigt.
+1. Wähle **Automate gameplay** und **Continue**. Während der Einrichtung bereitet SoulFire Java und den lokalen Server vor.
+2. Wähle **Use a server on this computer**. Prüfe, ob unter **Server address** die Adresse `127.0.0.1:25565` steht. Wähle **Continue**.
+3. Wähle **Offline accounts**, setze **Number of bots** auf `1` und wähle **Continue**.
+4. Prüfe die Adresse und die Anzahl der Konten. Wähle einmal **1 Bot starten** (**Start 1 bot**). Die Einrichtung wartet, bis der Server bereit ist.
 
-Nutze nicht **Demo Server** (**Try the demo**). Die Demo zeigt Beispieldaten und kann keine Bots verbinden.
+SoulFire erstellt **My first project**. Sobald der Bot verbunden ist, öffnet sich die Live-Ansicht. [Prüfe die Verbindung](#6-start-the-bot).
 
-## 2. Instanz erstellen [#2-create-a-project]
+Startet der lokale Server nicht, [behebe den Startfehler](/docs/troubleshooting/launcher) und wähle **Erneut versuchen** (**Try again**).
+Bei einem Fehler in der Einrichtung setzt **Erneut versuchen** am letzten gespeicherten Schritt an.
+Mit **Open the project** kannst du das gespeicherte Projekt prüfen, bevor du ein weiteres erstellst.
 
-Wähle **Instanz erstellen** (**Create project**). Gib `Docs tutorial` als **Anzeigename** (**Project name**) ein und wähle **Erstellen** (**Create and continue**).
-Eine Instanz enthält die Konten, Proxys, Einstellungen und Skripte für eine Gruppe von Bots.
-Die englische App nennt eine Instanz **Project**.
+## Schon im Launcher? [#2-create-a-project]
 
-Die Instanz öffnet sich mit dem Assistenten **Connect your first bot**. Die nächsten Schritte folgen diesem Assistenten.
+Wähle **Integrierter Server (lokal)** (**Run on this computer**) und **Start** (**Start local server**).
+**Try the demo** zeigt nur Beispieldaten. Öffne dein bestehendes Projekt unter **Projects**.
+Brauchst du ein neues Projekt, wähle **Create project**, gib `Docs tutorial` ein und wähle **Create and continue**.
 
-## 3. Minecraft-Server wählen [#3-choose-the-minecraft-server]
+### Minecraft-Server wählen [#3-choose-the-minecraft-server]
 
-Prüfe in **Choose the Minecraft server**, ob **Address** auf `127.0.0.1:25565` steht.
-Setze **Protocol Version** auf die Version deines Minecraft-Servers. Wähle dann **Continue**.
+Gib in **Connect your first bot** unter **Address** die Adresse `127.0.0.1:25565` ein.
+Setze **Protocol Version** auf die Version deines Minecraft-Servers. Wähle **Continue**.
 
-`127.0.0.1` ist der Computer, auf dem der SoulFire-Server läuft.
-Wenn du später einen entfernten SoulFire-Server nutzt, gib eine Adresse ein, die dieser entfernte Computer erreichen kann.
+### Ein Konto hinzufügen [#4-add-one-offline-account]
 
-## 4. Ein Offline-Konto hinzufügen [#4-add-one-offline-account]
+Hat das Projekt noch kein Konto, wähle **Create accounts**. Setze **Amount** auf `1` und **Name format** auf `Bot_%d`.
+Wähle **Generate** und **Continue**.
 
-Wähle in **Add bot accounts** die Option **Create accounts**.
-Setze **Anzahl** (**Amount**) auf `1` und **Namensformat** (**Name format**) auf `DocsBot_%d` und wähle dann **Generieren** (**Generate**).
-SoulFire ersetzt `%d` durch eine Zahl, das Konto heißt also `DocsBot_1`.
-Wähle **Continue**.
+### Direkt verbinden [#5-skip-proxies]
 
-## 5. Proxys überspringen [#5-skip-proxies]
+Wähle **Continue without proxies**. Prüfe unter **Review and start**, ob **Bots to start** auf `1` steht. Wähle **Start 1 bot**.
 
-Wähle in **Add proxies** die Option **Continue without proxies**.
-Der Bot verbindet sich über deine eigene IP-Adresse.
+## Verbindung prüfen [#6-start-the-bot]
 
-## 6. Bot starten [#6-start-the-bot]
+Suche `Bot_1` in der Spielerliste von Minecraft. Öffnet sich nach einer Minute keine Live-Ansicht, prüfe **Übersicht** (**Overview**).
+Lies vor dem Neustart den Grund für die Trennung. Bei einer falschen Version, Zeitüberschreitung oder abgelehnten Anmeldung
+hilft die [Verbindungsdiagnose](/docs/troubleshooting/cannot-connect-or-times-out).
 
-Lass in **Review and start** den Wert **Bots to start** auf `1` und wähle **Start 1 bot**.
-Warte, bis die App **DocsBot_1 is connected** anzeigt.
-Der Minecraft-Server muss `DocsBot_1` als Spieler auflisten.
+## Nachricht senden [#7-send-a-message]
 
-Wenn sich der Bot nicht verbindet, lies den Trennungsgrund in der App.
-Bei Zeitüberschreitungen, Versionsfehlern oder abgelehnten Anmeldungen hilft die [Verbindungsdiagnose](/docs/troubleshooting/cannot-connect-or-times-out).
-
-## 7. Nachricht senden [#7-send-a-message]
-
-Öffne in der Seitenleiste der Instanz **Terminal** und führe aus:
+Öffne **Terminal** in der Seitenleiste des Projekts. Führe diesen Befehl aus und prüfe, ob eine Nachricht von `Bot_1` im Spielchat ankommt.
 
 ```text
-bot DocsBot_1 say Hello from the SoulFire tutorial
+bot Bot_1 say Hello from the SoulFire tutorial
 ```
 
-Die Nachricht von `DocsBot_1` muss im Chat des Minecraft-Servers erscheinen.
-`bot DocsBot_1` wählt den Bot aus, und `say` sendet über diesen Bot eine Chatnachricht.
+## Bot stoppen [#8-stop-the-bot]
 
-## 8. Bot stoppen [#8-stop-the-bot]
-
-Öffne **Übersicht** (**Overview**) und wähle **1 Bot stoppen** (**Stop 1 bot**).
-`DocsBot_1` muss den Minecraft-Server verlassen.
-
-Der SoulFire-Server lässt Bots laufen, bis du sie stoppst.
-Wenn du die App schließt, während sie einen entfernten SoulFire-Server nutzt, laufen die Bots weiter.
+Öffne **Übersicht** (**Overview**) und wähle **1 Bot stoppen** (**Stop 1 bot**). Prüfe, ob `Bot_1` den Minecraft-Server verlässt.
+Auf einem entfernten SoulFire-Server können Bots weiterlaufen, wenn du die App schließt.
 
 ## Nächste Schritte [#next-steps]
 
-- [Führe einen kleinen Servertest aus](/docs/testing).
-- [Erstelle dein erstes Skript](/docs/scripting/first-script).
-- Lies [Instanzen und Bot-Lebenszyklus](/docs/how-to/instances), um zu verstehen, wie Wiederverbindungen und gespeicherter Bot-Zustand funktionieren.
-
-<Callout type="info">
-  In der englischen App zeigen Releases bis 2.10.7 **Instances** und **Create Instance** statt **Projects** und **Create project**.
-  Weitere umbenannte Bezeichnungen findest du unter [Namen und Kompatibilität](/docs/reference/naming).
-</Callout>
+- [Erstelle dein erstes Skript](/docs/scripting/first-script) im selben Projekt.
+- [Erfahre mehr über Projekte und erneute Verbindungen](/docs/how-to/instances).
+- [Finde frühere Bezeichnungen für Projekte und andere Bedienelemente](/docs/reference/naming).

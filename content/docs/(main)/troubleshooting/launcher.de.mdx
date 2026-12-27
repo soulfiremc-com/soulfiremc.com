@@ -1,0 +1,70 @@
+---
+title: Der lokale SoulFire-Server startet nicht
+sidebarTitle: Start der Desktop-App
+description: Setze einen Download fort, korrigiere die Startoptionen oder prüfe die lokale Anmeldung. Dein Projekt bleibt erhalten.
+icon: Laptop
+---
+
+Lies die Meldung in der Desktop-App. Ältere Versionen zeigen manchmal nur **Show server output**.
+Startet der Server und verliert nur dein Bot die Verbindung, [prüfe die Minecraft-Verbindung](/docs/troubleshooting/cannot-connect-or-times-out).
+
+## Der Download ist abgebrochen [#download]
+
+Stelle die Internetverbindung wieder her und wähle **Erneut versuchen** (**Try again**).
+Neuere Versionen können einen geprüften Teildownload fortsetzen. Sonst lädt die App die Datei erneut.
+
+- **Prepare Java** lädt die Java-Laufzeitumgebung herunter. Dafür brauchst du auch mit einer eigenen JAR-Datei eine Internetverbindung.
+- **Prepare the server files** benötigt die passende Version des **SoulFire-Servers**. Die Desktop-App kann eine andere Version haben.
+  Verwende für einen manuellen Download die [offiziellen Server-Releases](https://github.com/soulfiremc-com/SoulFire/releases).
+  Prüfe die veröffentlichte Prüfsumme der passenden `SoulFireDedicated`-JAR-Datei. Wähle **Server jar** und **Import jar**.
+  Die importierte Datei hat einen eigenen Projektordner. Mit **Official SoulFire server** kommst du zurück zu deinen bisherigen Projekten.
+
+## Ein Update wartet oder die Version ist veraltet [#update]
+
+Stoppe deine lokalen Bots und speichere deine Arbeit vor **Restart now**. Mit **Later** wird das Update beim Beenden installiert.
+Zeigt die App noch die alte Version, [prüfe den Download für dein System](/download) und öffne die installierte App erneut.
+Verwende unter Linux dieselbe Paketquelle wie bei der Installation.
+
+## Kein Zugriff auf lokale Dateien [#storage]
+
+Prüfe, ob genug Speicherplatz frei ist und dein Benutzerkonto in den Datenordner der App schreiben kann.
+Schließe weitere SoulFire-Fenster und versuche es erneut. Lass die Projektordner an ihrem Platz.
+
+## Der Port ist belegt [#port-in-use]
+
+Schließe andere lokale SoulFire-Fenster, die du geöffnet hast. Läuft der gewünschte Server bereits,
+wähle **Use another SoulFire server**. Lass den Minecraft-Server laufen.
+
+## Der Arbeitsspeicher reicht nicht aus [#out-of-memory]
+
+Schließe ungenutzte Programme. Hast du `-Xmx` geändert, öffne **Change startup settings** und **Advanced**.
+Wähle unter **JVM arguments** die Option **Reset to default**. Starte den Server erneut.
+
+## Java lehnt ein Argument ab [#java]
+
+Öffne **Change startup settings** und **Advanced**. Sichere deine eigenen JVM-Argumente privat.
+Wähle unter **JVM arguments** die Option **Reset to default**. Teste zuerst die Standardwerte.
+
+## Eine eigene JAR-Datei startet nicht [#custom-jar]
+
+Öffne **Change startup settings**, dann **Server jar** und **Official SoulFire server**.
+Klappt der Start, prüfe Version und Herkunft der eigenen Datei, bevor du sie wieder importierst.
+Jede eigene JAR-Datei hat separate Projektdaten.
+
+## Softwarerendering ist nicht verfügbar [#settings]
+
+Deaktiviere **Force software rendering** unter **Change startup settings** oder wähle SoulFire-Server 2.11 oder neuer.
+Prüfe bei einer eigenen JAR-Datei deren Serverversion.
+
+## Der Server läuft, aber die Anmeldung schlägt fehl [#sign-in]
+
+Prüfe, ob die App Einstellungen speichern kann. Schließe weitere Instanzen der App und wähle **Erneut versuchen** (**Try again**).
+Diese Anmeldung verbindet die App mit SoulFire. Du kannst die Minecraft-Konten unverändert lassen.
+
+## Der Server bricht aus einem anderen Grund ab [#unknown]
+
+Öffne **Show server output**. Notiere den ersten Fehler, den Schritt und gegebenenfalls den Supportcode.
+Nenne Betriebssystem, App- und Serverversion im [Fehlerbericht](/docs/troubleshooting#collect-a-useful-report).
+Entferne vor dem Teilen alle Tokens, Passwörter und privaten Adressen aus dem Protokollauszug.
+
+Nach dem Start kannst du [im vorhandenen Projekt weitermachen](/docs/start-here/gui-mode#6-start-the-bot).

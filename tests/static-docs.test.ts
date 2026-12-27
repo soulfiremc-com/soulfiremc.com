@@ -103,6 +103,13 @@ const search = (index: string, query: string) =>
       const apiPage = yield* metadata(api);
       assert.equal(apiPage.type, "openapi");
 
+      for (const path of ["", "/de", "/pl", "/ru"]) {
+        const launcher = yield* metadata(
+          `${path}/docs/troubleshooting/launcher`,
+        );
+        assert.equal(launcher.type, "docs");
+        assert.equal(launcher.url, `${path}/docs/troubleshooting/launcher`);
+      }
       const index = yield* requestSite(new URL("/api/search", baseUrl));
       assert.equal(index.status, 200);
       assert.ok(

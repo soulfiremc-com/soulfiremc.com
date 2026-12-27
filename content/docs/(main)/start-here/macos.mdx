@@ -25,22 +25,12 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
   <Step>
     ### Allow the first start
     Open SoulFire from the Applications folder.
-    macOS blocks the first start because the app is not notarized by Apple.
-
-    On macOS 15 or newer:
-
-    1. Close the warning.
-    2. Open **System Settings**, then **Privacy & Security**.
-    3. Scroll to **Security** and select **Open Anyway** next to the SoulFire message.
-    4. Confirm with your password, then select **Open Anyway** again.
-
-    On macOS 14 or older, hold `Control`, click the app, and select **Open** twice.
-    You only do this once for each installed version.
+    If macOS displays a warning, check that the disk image came from the [official release](https://github.com/soulfiremc-com/SoulFireClient/releases/latest). Follow [Apple’s guidance](https://support.apple.com/en-us/102445) for the exact message.
   </Step>
 
   <Step>
     ### Start SoulFire
-    SoulFire opens on the **Choose where SoulFire runs** screen.
+    On first launch, SoulFire asks **What do you want your bots to do?** Returning users may see the launcher or their projects.
     Later, open SoulFire from the Applications folder or Launchpad.
   </Step>
 </Steps>
@@ -48,3 +38,4 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
 ## Next steps
 
 After installing SoulFire, continue with [Connect your first bot](/docs/start-here/gui-mode).
+If the local server fails, [troubleshoot desktop startup](/docs/troubleshooting/launcher) before creating another project.

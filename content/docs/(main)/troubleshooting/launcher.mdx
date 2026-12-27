@@ -1,0 +1,69 @@
+---
+title: The local SoulFire server won’t start
+sidebarTitle: Desktop startup
+description: Recover a download, fix a startup setting or diagnose a local sign-in failure without creating another project.
+icon: Laptop
+---
+
+Start with the message in the desktop app. Older versions can show **Show server output** instead of a specific step.
+If the server starts and only your bot disconnects, [check the Minecraft connection](/docs/troubleshooting/cannot-connect-or-times-out).
+
+## A download stopped [#download]
+
+Reconnect to the internet, then choose **Try again**. Newer clients can resume a verified partial download.
+If the app cannot verify the saved bytes, it downloads the file again.
+
+- **Prepare Java** needs a connection to download the runtime. Importing a server JAR cannot replace Java.
+- **Prepare the server files** needs the matching **SoulFire server** release. Its version can differ from the desktop version.
+  If you need a manual download, use the [official server releases](https://github.com/soulfiremc-com/SoulFire/releases).
+  Verify the published digest of the matching `SoulFireDedicated` JAR before choosing **Server jar** and **Import jar**.
+  An imported JAR uses its own project folder. Switch back to **Official SoulFire server** to reopen your previous projects.
+
+## An update is waiting or the version looks old [#update]
+
+Stop your local bots and save your work before you choose **Restart now**. **Later** installs the update when you quit.
+If the app still shows an older desktop version, [check the release for your platform](/download) and reopen the installed app.
+On Linux, use the same package source you used for installation.
+
+## SoulFire cannot access local files [#storage]
+
+Check free disk space and whether your user can write to the app’s data folder. Close other copies of SoulFire.
+Try again after the folder is writable. Keep your project folders in place.
+
+## Another program is using the port [#port-in-use]
+
+Close any other local SoulFire window you started. If the server you want is already running,
+choose **Use another SoulFire server** to connect to it. Keep the Minecraft server running.
+
+## The server ran out of memory [#out-of-memory]
+
+Close unused applications. If you changed `-Xmx`, open **Change startup settings**, then **Advanced**.
+Under **JVM arguments**, select **Reset to default**. Try starting the server again.
+
+## Java rejected an argument [#java]
+
+In **Change startup settings**, open **Advanced**. Copy your custom JVM arguments somewhere private,
+then use **Reset to default** under **JVM arguments**. Start with the defaults before restoring individual options.
+
+## A custom JAR failed [#custom-jar]
+
+Under **Change startup settings**, choose **Server jar** and **Official SoulFire server**.
+If that starts, check the custom file’s version and source before importing it again. Each custom JAR has separate project data.
+
+## Software rendering is unavailable [#settings]
+
+In **Change startup settings**, turn off **Force software rendering** or choose SoulFire server 2.11 or newer.
+Check the **server** version, including any custom JAR.
+
+## The server started but sign-in failed [#sign-in]
+
+Check that the app can save settings on this computer. Close any other copy, then choose **Try again**.
+This sign-in connects the desktop app to SoulFire. You can leave your Minecraft accounts unchanged.
+
+## The server stopped for another reason [#unknown]
+
+Open **Show server output**. Note the first error, the step and the support code, if shown.
+Include the desktop version, server version and operating system in your [support report](/docs/troubleshooting#collect-a-useful-report).
+Remove tokens, passwords and private addresses from any log excerpt.
+
+After startup, [continue with your existing project](/docs/start-here/gui-mode#6-start-the-bot).

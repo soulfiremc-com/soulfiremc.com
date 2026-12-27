@@ -20,13 +20,12 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
     ### Run the installer
     Open the download folder and double-click the installer.
 
-    Microsoft Defender SmartScreen can show **Windows protected your PC**, because the installer is new and not code-signed.
-    Select **More info**, then select **Run anyway**.
+    If Windows displays a warning, check the file against the [official release](https://github.com/soulfiremc-com/SoulFireClient/releases/latest). Read [Microsoft’s guidance](https://support.microsoft.com/en-us/windows/security/windows-security/app-browser-control-in-the-windows-security-app) before you decide whether to continue.
   </Step>
 
   <Step>
     ### Start SoulFire
-    The installer needs no input. It installs SoulFire for your user account and opens the app on the **Choose where SoulFire runs** screen.
+    On first launch, SoulFire asks **What do you want your bots to do?** Returning users may see the launcher or their projects.
     Later, open SoulFire from the Start menu or the desktop shortcut.
   </Step>
 </Steps>
@@ -34,3 +33,4 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
 ## Next steps
 
 After installing SoulFire, continue with [Connect your first bot](/docs/start-here/gui-mode).
+If the local server fails, [troubleshoot desktop startup](/docs/troubleshooting/launcher) before creating another project.

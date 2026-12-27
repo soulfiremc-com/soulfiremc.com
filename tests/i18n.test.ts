@@ -161,7 +161,15 @@ effectTest(
     Effect.gen(function* () {
       const source = yield* docsSource;
       for (const locale of locales) {
-        for (const slugs of [[], ["start-here"], ["start-here", "gui-mode"]]) {
+        for (const slugs of [
+          [],
+          ["start-here"],
+          ...["gui-mode", "windows", "macos", "linux"].map((name) => [
+            "start-here",
+            name,
+          ]),
+          ["troubleshooting", "launcher"],
+        ]) {
           const page = source.getPage(slugs, locale);
           assert.ok(page);
           assert.equal(

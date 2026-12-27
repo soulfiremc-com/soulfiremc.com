@@ -5,7 +5,7 @@ description: Diagnose common SoulFire problems by symptom instead of guessing.
 icon: BadgeExclamationPoint
 ---
 
-import { Cloud, KeyRound, Server, TriangleAlert, Workflow } from 'lucide-react';
+import { Cloud, KeyRound, Laptop, Server, TriangleAlert, Workflow } from 'lucide-react';
 import { Cards, Card } from 'fumadocs-ui/components/card';
 import { Callout } from 'fumadocs-ui/components/callout';
 
@@ -39,6 +39,13 @@ This information helps other people reproduce the problem.
 ## Pick the closest symptom
 
 <Cards>
+  <Card
+    icon={<Laptop />}
+    title="Desktop startup"
+    href="/docs/troubleshooting/launcher"
+  >
+    Resume a download, check the local server settings or fix a failed sign-in.
+  </Card>
   <Card
     icon={<Server />}
     title="Cannot connect or times out"

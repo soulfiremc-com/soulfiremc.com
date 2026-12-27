@@ -13,18 +13,18 @@ A command without a `bot` selector runs for every bot in the project.
 
 ## Send chat through one bot
 
-With `DocsBot_1` connected in your project, run:
+With `Bot_1` connected in your project, run:
 
 ```text
-bot DocsBot_1 say Hello from one bot
+bot Bot_1 say Hello from one bot
 ```
 
-Check that only `DocsBot_1` sends the message.
+Check that only `Bot_1` sends the message.
 
 To select more than one bot, separate the account names with commas and put the list in double quotes:
 
 ```text
-bot "DocsBot_1,DocsBot_2" say Hello from two bots
+bot "Bot_1,Bot_2" say Hello from two bots
 ```
 
 Without the quotes, the command fails at the comma.
@@ -33,7 +33,7 @@ Without the quotes, the command fails at the comma.
 
 ```text
 online
-bot DocsBot_1 health
+bot Bot_1 health
 ```
 
 Check the bot names before you run a movement or inventory command.
@@ -41,7 +41,7 @@ Check the bot names before you run a movement or inventory command.
 ## Send a Minecraft command
 
 ```text
-bot DocsBot_1 say /help
+bot Bot_1 say /help
 ```
 
 The Minecraft server handles `/help` with the bot's permissions.
@@ -50,7 +50,7 @@ A SoulFire access token does not grant Minecraft operator permissions.
 ## Stop movement and bot sessions
 
 ```text
-bot DocsBot_1 control reset
+bot Bot_1 control reset
 bots stop
 ```
 

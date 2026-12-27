@@ -3,6 +3,7 @@
   "icon": "TriangleExclamationPoint",
   "defaultOpen": false,
   "pages": [
+    "launcher",
     "cannot-connect-or-times-out",
     "accounts-and-authentication",
     "proxies",

@@ -1,0 +1,70 @@
+---
+title: Lokalny serwer SoulFire nie startuje
+sidebarTitle: Uruchamianie aplikacji
+description: Wznów pobieranie, popraw ustawienia uruchamiania lub sprawdź logowanie lokalne bez tworzenia kolejnego projektu.
+icon: Laptop
+---
+
+Przeczytaj komunikat w aplikacji. W starszych wersjach możesz zobaczyć tylko **Show server output**.
+Jeśli serwer działa i tylko bot traci połączenie, [sprawdź połączenie z Minecraftem](/docs/troubleshooting/cannot-connect-or-times-out).
+
+## Pobieranie zostało przerwane [#download]
+
+Przywróć połączenie z internetem i wybierz **Ponów próbę** (**Try again**).
+Nowsze wersje wznawiają pobieranie, jeśli można zweryfikować zapisany fragment. W przeciwnym razie pobierają plik od początku.
+
+- **Prepare Java** wymaga połączenia, aby pobrać środowisko Java. Import pliku JAR nie zastępuje Javy.
+- **Prepare the server files** wymaga odpowiedniej wersji **serwera SoulFire**. Aplikacja może mieć inny numer wersji.
+  Do ręcznego pobrania użyj [oficjalnych wydań serwera](https://github.com/soulfiremc-com/SoulFire/releases).
+  Porównaj sumę kontrolną pliku JAR `SoulFireDedicated` z opublikowaną wartością. Wybierz **Server jar** i **Import jar**.
+  Importowany plik ma osobny folder projektów. Wybierz **Official SoulFire server**, aby wrócić do wcześniejszych projektów.
+
+## Aktualizacja czeka lub aplikacja pokazuje starą wersję [#update]
+
+Zatrzymaj lokalne boty i zapisz pracę przed wybraniem **Restart now**. **Later** instaluje aktualizację po zamknięciu aplikacji.
+Jeśli nadal widzisz starszą wersję, [sprawdź wydanie dla swojego systemu](/download) i ponownie otwórz zainstalowaną aplikację.
+W Linuksie użyj tego samego źródła pakietów co przy instalacji.
+
+## Brak dostępu do plików lokalnych [#storage]
+
+Sprawdź, czy na dysku jest wolne miejsce i czy możesz zapisywać pliki w folderze danych aplikacji.
+Zamknij inne kopie SoulFire. Gdy odzyskasz dostęp, ponów próbę. Zostaw foldery projektów na miejscu.
+
+## Port jest zajęty [#port-in-use]
+
+Zamknij inne uruchomione przez siebie okna lokalnego serwera SoulFire.
+Jeśli właściwy serwer już działa, wybierz **Use another SoulFire server**. Pozostaw serwer Minecraft włączony.
+
+## Zabrakło pamięci [#out-of-memory]
+
+Zamknij nieużywane aplikacje. Jeśli zmieniono `-Xmx`, otwórz **Change startup settings** i **Advanced**.
+W sekcji **JVM arguments** wybierz **Reset to default**. Uruchom serwer ponownie.
+
+## Java odrzuciła argument [#java]
+
+Otwórz **Change startup settings** i **Advanced**. Zachowaj własne argumenty JVM w bezpiecznym miejscu.
+W sekcji **JVM arguments** wybierz **Reset to default**. Sprawdź najpierw ustawienia domyślne.
+
+## Własny plik JAR nie działa [#custom-jar]
+
+Otwórz **Change startup settings** i **Server jar**, a następnie wybierz **Official SoulFire server**.
+Jeśli serwer wystartuje, sprawdź wersję i źródło własnego pliku przed ponownym importem.
+Każdy własny plik JAR ma oddzielne dane projektów.
+
+## Renderowanie programowe jest niedostępne [#settings]
+
+W **Change startup settings** wyłącz **Force software rendering** lub wybierz serwer SoulFire w wersji 2.11 lub nowszej.
+Sprawdź wersję serwera także wtedy, gdy korzystasz z własnego pliku JAR.
+
+## Serwer działa, ale logowanie nie powiodło się [#sign-in]
+
+Sprawdź, czy aplikacja może zapisywać ustawienia. Zamknij inne kopie i wybierz **Ponów próbę** (**Try again**).
+To logowanie łączy aplikację z SoulFire. Konta Minecraft możesz pozostawić bez zmian.
+
+## Serwer zatrzymał się z innego powodu [#unknown]
+
+Otwórz **Show server output**. Zapisz pierwszy błąd, etap i kod pomocy, jeśli jest widoczny.
+W [zgłoszeniu](/docs/troubleshooting#collect-a-useful-report) podaj system operacyjny oraz wersje aplikacji i serwera.
+Usuń z fragmentu dziennika tokeny, hasła i prywatne adresy.
+
+Po uruchomieniu [wróć do swojego projektu](/docs/start-here/gui-mode#6-start-the-bot).
