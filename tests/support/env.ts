@@ -17,7 +17,6 @@ export const optionalEnv = (name: string): string | undefined =>
 // and Bun takes the Date and Intl time zone from TZ, so tests change the real variables.
 const write = (name: string, value: string | undefined) => {
   if (value === undefined) Reflect.deleteProperty(process.env, name);
-  // oxlint-disable-next-line effecttsgo/process-env -- ConfigProvider.fromEnv() in the code under test and Bun's TZ handling read process.env, and Effect has no API that writes it.
   else process.env[name] = value;
 };
 
