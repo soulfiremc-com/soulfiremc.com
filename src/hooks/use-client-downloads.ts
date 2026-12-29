@@ -100,7 +100,11 @@ export function useDetectedBuild() {
   return primaryBuild(useDownloadPlatform({}));
 }
 
-export type StartedDownload = { build: ClientBuild; href: string };
+export type StartedDownload = {
+  build: ClientBuild;
+  href: string;
+  retried: boolean;
+};
 
 /**
  * The installer for this visitor, the other builds, and the thank-you dialog
@@ -130,7 +134,7 @@ export function useClientDownloads({
       source,
     });
     if (href === CLIENT_RELEASES_URL) return;
-    setStarted({ build, href });
+    setStarted({ build, href, retried: false });
     setThanksOpen(true);
   };
 
@@ -141,6 +145,9 @@ export function useClientDownloads({
     // Props for one ClientDownloadDialog on the page.
     dialog: {
       started,
+      markRetried: () => {
+        setStarted((current) => current && { ...current, retried: true });
+      },
       source,
       open: thanksOpen,
       onOpenChange: setThanksOpen,

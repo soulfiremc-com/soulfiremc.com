@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createClientDownloads } from "@/lib/download-links";
+import { clientReleasePage, createClientDownloads } from "@/lib/download-links";
 import { getClientDownloadMeasurement } from "@/lib/download-measurement";
 
 void test("installer intent records the selected build without the destination URL", () => {
@@ -111,6 +111,31 @@ void test("a mismatched platform, architecture or version cannot count as a down
       architecture: "x64",
       href: links.linux.x64,
       source: "home_page",
+    }),
+    null,
+  );
+});
+
+void test("manual fallback keeps the selected release and never counts as an installer", () => {
+  const href = clientReleasePage("2.11.0");
+  assert.equal(
+    href,
+    "https://github.com/soulfiremc-com/SoulFireClient/releases/tag/2.11.0",
+  );
+  const selection = {
+    os: "windows",
+    architecture: "x64",
+    source: "home_page",
+    retry: true,
+  } as const;
+  assert.equal(
+    getClientDownloadMeasurement({ ...selection, href })?.event,
+    "installer_releases_opened",
+  );
+  assert.equal(
+    getClientDownloadMeasurement({
+      ...selection,
+      href: "https://example.com/tag/2.11.0",
     }),
     null,
   );

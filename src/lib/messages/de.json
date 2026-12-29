@@ -136,6 +136,7 @@
   "download.jar": "JAR",
   "download.downloadItem": "{name} herunterladen",
   "download.releaseNotes": "Versionshinweise",
+  "download.checkDownloads": "Suche in den Downloads deines Browsers nach {file}. Fehlt die Datei, öffne unten die GitHub-Releases und wähle sie unter „Assets“ aus.",
   "download.retryTheDownload": "starte den Download erneut",
   "download.server.description": "Die CLI und der Dedicated-Server laufen ohne Desktop. Sie brauchen Java 25.",
   "download.soulfireDownloadPagePreview": "Vorschau der SoulFire-Downloadseite",

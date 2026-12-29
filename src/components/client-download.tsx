@@ -24,7 +24,7 @@ import {
 } from "@/lib/client-builds";
 import type { ClientDownloadOs } from "@/lib/download-links";
 import {
-  CLIENT_RELEASES_URL,
+  clientReleasePage,
   isReleaseAssetUrl,
   clientInstallerVersion,
 } from "@/lib/download-links";
@@ -148,7 +148,7 @@ function StartupHelpLink() {
 
 /** Explain installation steps after the visitor chooses a file or store. */
 export function ClientDownloadDialog({
-  dialog: { started, source, open, onOpenChange },
+  dialog: { started, source, open, onOpenChange, markRetried },
 }: {
   dialog: ClientDownloads["dialog"];
 }) {
@@ -157,6 +157,7 @@ export function ClientDownloadDialog({
   const { build, href } = started;
   const osLabel = OS_LABELS[build.os];
   const version = clientInstallerVersion(href, build.os, build.cpu);
+  const releasePage = clientReleasePage(version);
   return (
     <Credenza open={open} onOpenChange={onOpenChange}>
       <CredenzaContent>
@@ -166,8 +167,13 @@ export function ClientDownloadDialog({
             {build.label}
             {version ? ` · v${version}` : null}
           </CredenzaTitle>
-          <CredenzaDescription>
-            {isReleaseAssetUrl(href) ? (
+          <CredenzaDescription aria-live="polite">
+            {started.retried ? (
+              <TranslatedMessage
+                text="download.checkDownloads"
+                values={{ file: <strong>{href.split("/").at(-1)}</strong> }}
+              />
+            ) : isReleaseAssetUrl(href) ? (
               <TranslatedMessage
                 text="download.yourDownloadShouldStartShortlyIfItDoesnT"
                 values={{
@@ -175,6 +181,7 @@ export function ClientDownloadDialog({
                     <a
                       href={href}
                       onClick={() => {
+                        markRetried();
                         trackClientDownload({
                           os: build.os,
                           architecture: build.cpu,
@@ -204,14 +211,14 @@ export function ClientDownloadDialog({
               <StartupHelpLink />
               {isReleaseAssetUrl(href) && (
                 <a
-                  href={CLIENT_RELEASES_URL}
-                  {...releaseLinkProps(CLIENT_RELEASES_URL)}
+                  href={releasePage}
+                  {...releaseLinkProps(releasePage)}
                   className="underline underline-offset-4 hover:text-foreground"
                   onClick={() => {
                     trackClientDownload({
                       os: build.os,
                       architecture: build.cpu,
-                      href: CLIENT_RELEASES_URL,
+                      href: releasePage,
                       source,
                       retry: true,
                     });

@@ -1,6 +1,7 @@
 import type { AnalyticsEventCatalog, DownloadSource } from "./analytics-events";
 import {
   CLIENT_RELEASES_URL,
+  clientReleasePage,
   FLATHUB_URL,
   clientInstallerVersion,
   type ClientDownloadArch,
@@ -55,7 +56,10 @@ export function getClientDownloadMeasurement({
       properties: { ...properties, release_version: version },
     };
   }
-  if (href === CLIENT_RELEASES_URL) {
+  if (
+    href === CLIENT_RELEASES_URL ||
+    href === clientReleasePage(href.split("/").at(-1))
+  ) {
     return { event: "installer_releases_opened", properties };
   }
 

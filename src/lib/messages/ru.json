@@ -136,6 +136,7 @@
   "download.jar": "JAR",
   "download.downloadItem": "Скачать {name}",
   "download.releaseNotes": "Примечания к выпуску",
+  "download.checkDownloads": "Проверьте, есть ли {file} в загрузках браузера. Если файла нет, откройте релизы на GitHub по ссылке ниже и выберите этот файл в разделе Assets.",
   "download.retryTheDownload": "повторите загрузку",
   "download.server.description": "CLI и выделенный сервер работают без рабочего стола. Им нужна Java 25.",
   "download.soulfireDownloadPagePreview": "Предпросмотр страницы загрузки SoulFire",

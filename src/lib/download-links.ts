@@ -20,6 +20,13 @@ export type ServerDownload = {
 
 export const CLIENT_RELEASES_URL =
   "https://github.com/soulfiremc-com/SoulFireClient/releases/latest";
+/** Keep the manual fallback on the same release even when a newer build ships. */
+export function clientReleasePage(version: string | null | undefined) {
+  const tag = releaseVersion(version ?? undefined);
+  return tag
+    ? new URL(`tag/${tag}`, CLIENT_RELEASES_URL).href
+    : CLIENT_RELEASES_URL;
+}
 export const FLATHUB_URL = "https://flathub.org/apps/com.soulfiremc.soulfire";
 
 const GH_SERVER_BASE =
