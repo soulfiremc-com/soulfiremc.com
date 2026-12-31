@@ -1,9 +1,10 @@
+import { diagnosticSampling } from "./diagnostic-sampling";
 import {
   runWebsiteEffect,
   routeRequest,
   RouteLoadError,
 } from "@/lib/effect-runtime";
-import { Effect, Option, Schema, Result } from "effect";
+import { Effect, Option, Schema, Result, Random } from "effect";
 import type { PostHog, Properties } from "posthog-js";
 import type {
   AnalyticsEventCatalog,
@@ -62,7 +63,9 @@ function loadPostHog(): Promise<PostHog | null> {
 
   client ??= runWebsiteEffect(
     routeRequest(() => import("posthog-js")).pipe(
-      Effect.flatMap(({ default: posthog }) =>
+      Effect.bindTo("sdk"),
+      Effect.bind("draw", () => Random.next),
+      Effect.flatMap(({ sdk: { default: posthog }, draw }) =>
         Effect.try({
           try: () => {
             posthog.init(POSTHOG_KEY, {
@@ -74,6 +77,7 @@ function loadPostHog(): Promise<PostHog | null> {
               api_host: POSTHOG_HOST,
               ui_host: "https://eu.posthog.com",
               defaults: "2025-05-24",
+              ...diagnosticSampling(draw),
               capture_exceptions: true,
               debug: import.meta.env.DEV,
               cookieless_mode: "on_reject",
