@@ -69,12 +69,12 @@ export function formatOpenApiTagName(name: string) {
 }
 
 export const openapi = createOpenAPI({
+  includeDocument: false,
   input: {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fumadocs-openapi types the bundled document loosely; the API spec has this shape
     sf: {
       ...openApiDocument,
       // Fumadocs splits every capital letter, which turns `MC` into `M C`.
-      // oxlint-disable-next-line oxc/no-map-spread -- the copies must not change the imported OpenAPI document
       tags: openApiDocument.tags.map((tag) => ({
         ...tag,
         "x-displayName": formatOpenApiTagName(tag.name),
@@ -157,8 +157,7 @@ export function getOpenApiStructuredData(page: OpenApiPageLike) {
 
 function getOpenApiSections(page: OpenApiPageLike) {
   const props = page.data.getOpenAPIPageProps();
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fumadocs-openapi types the bundled document loosely; the API spec has this shape
-  const document = props.payload.bundled as OpenApiContentDocument;
+  const document: OpenApiContentDocument = openApiDocument;
   const sections: OpenApiSection[] = [];
 
   for (const item of props.operations ?? []) {

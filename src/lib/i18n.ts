@@ -31,11 +31,18 @@ export function splitLocalePath(pathname: string): {
     : { locale: "en", path: pathname.replace(/\/$/u, "") || "/" };
 }
 
+// The generated reference has one English description for each operation.
+export function isApiReference(path: string) {
+  return path === "/docs/openapi" || path.startsWith("/docs/openapi/");
+}
+
 export function localizePath(path: string, locale: Locale): string {
   const url = new URL(path, "https://soulfiremc.com");
   const bare = splitLocalePath(url.pathname).path;
   const localized =
-    locale === "en" ? bare : `/${locale}${bare === "/" ? "" : bare}`;
+    locale === "en" || isApiReference(bare)
+      ? bare
+      : `/${locale}${bare === "/" ? "" : bare}`;
   return `${localized}${url.search}${url.hash}`;
 }
 

@@ -1,4 +1,9 @@
-import { locales, localizePath, splitLocalePath } from "../src/lib/i18n.ts";
+import {
+  isApiReference,
+  locales,
+  localizePath,
+  splitLocalePath,
+} from "../src/lib/i18n.ts";
 import { Console, Effect, FileSystem, Path, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import { HttpClient } from "effect/http";
@@ -179,7 +184,7 @@ const snapshotDocsMetadata = Effect.fn("snapshotDocsMetadata")(function* (
         );
         const pages = [...paths]
           .flatMap((path) =>
-            locales.map(
+            (isApiReference(path) ? (["en"] as const) : locales).map(
               (locale) => `${localizePath(path, locale).slice(1)}.html`,
             ),
           )

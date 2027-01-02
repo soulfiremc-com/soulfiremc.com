@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { loader } from "fumadocs-core/source";
+import { createGetUrl, loader } from "fumadocs-core/source";
 import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
 import { openapiSource } from "fumadocs-openapi/server";
 import { blog, docs } from "@/lib/collections";
@@ -8,6 +8,8 @@ import { cacheSuccess } from "@/lib/effect-cache";
 import { openapi } from "@/lib/docs/openapi";
 import { i18n, docFileInfo, type Locale } from "@/lib/i18n";
 import { docsNavigationPlugin } from "@/lib/docs/navigation";
+
+const docsUrl = createGetUrl("/docs", i18n);
 
 const createDocsSource = Effect.tryPromise({
   try: () =>
@@ -29,6 +31,8 @@ const createDocsSource = Effect.tryPromise({
       {
         baseUrl: "/docs",
         i18n,
+        url: (slugs, locale) =>
+          docsUrl(slugs, slugs[0] === "openapi" ? "en" : locale),
         plugins: [
           docsNavigationPlugin(),
           lucideIconsPlugin(),

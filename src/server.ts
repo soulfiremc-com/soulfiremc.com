@@ -1,3 +1,4 @@
+import { isApiReference, splitLocalePath } from "@/lib/i18n";
 import { SecureRandom } from "effect/crypto";
 import { runWebsiteEffect } from "@/lib/effect-runtime";
 import { withRequestId } from "@/lib/request-id.server";
@@ -29,6 +30,14 @@ const securityHeaders = [
 const server = {
   // oxlint-disable-next-line effecttsgo/async-function -- Cloudflare Worker fetch entry point; TanStack Start's handler and the D1 request scope are Promise APIs.
   fetch: async (request: Request, env: Cloudflare.Env) => {
+    if (request.method === "GET" || request.method === "HEAD") {
+      const url = new URL(request.url);
+      const { path } = splitLocalePath(url.pathname);
+      if (isApiReference(path) && url.pathname !== path) {
+        url.pathname = path;
+        return Response.redirect(url, 308);
+      }
+    }
     const requestId = await runWebsiteEffect(
       SecureRandom.SecureRandom.use((random) => random.uuidV4()),
     );

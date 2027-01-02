@@ -435,3 +435,17 @@ void test("hrefPath drops the query string and fragment", () => {
   assert.equal(hrefPath("/download"), "/download");
   assert.equal(hrefPath("?only=query"), "");
 });
+
+void test("API references share an English URL across locales", () => {
+  for (const locale of locales) {
+    assert.equal(
+      localizeHref("/ru/docs/openapi/foo/bar?q=1#response", locale),
+      "/docs/openapi/foo/bar?q=1#response",
+    );
+    assert.equal(localizePath("/docs/openapi", locale), "/docs/openapi");
+  }
+  assert.equal(
+    localizeHref("/docs/openapi-tools", "de"),
+    "/de/docs/openapi-tools",
+  );
+});

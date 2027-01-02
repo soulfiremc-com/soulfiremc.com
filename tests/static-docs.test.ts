@@ -116,6 +116,18 @@ const loadIndex = (index: string) =>
       const apiPage = yield* metadata(api);
       assert.equal(apiPage.type, "openapi");
 
+      for (const locale of ["de", "pl", "ru"]) {
+        const response: Response = yield* requestSite(
+          new URL(`/${locale}${api}?example=1`, baseUrl),
+          { redirect: "manual" },
+        );
+        assert.equal(response.status, 308);
+        assert.equal(
+          response.headers.get("location"),
+          new URL(`${api}?example=1`, baseUrl).href,
+        );
+      }
+
       for (const path of ["", "/de", "/pl", "/ru"]) {
         const launcher = yield* metadata(
           `${path}/docs/troubleshooting/launcher`,
@@ -152,7 +164,9 @@ const loadIndex = (index: string) =>
         assert.ok(
           localizedResults.every(
             (result) =>
-              typeof result === "string" && result.startsWith(`${prefix}/docs`),
+              typeof result === "string" &&
+              (result.startsWith(`${prefix}/docs`) ||
+                result.startsWith("/docs/openapi/")),
           ),
           locale,
         );
@@ -164,7 +178,13 @@ const loadIndex = (index: string) =>
           ["getBotList", "openapi/botservice/getBotList"],
         ] as const) {
           const hits = yield* search(term);
-          assert.equal(hits[0], `${prefix}/docs/${path}`, `${locale} ${term}`);
+          assert.equal(
+            hits[0],
+            path.startsWith("openapi/")
+              ? `/docs/${path}`
+              : `${prefix}/docs/${path}`,
+            `${locale} ${term}`,
+          );
         }
       }
     }),

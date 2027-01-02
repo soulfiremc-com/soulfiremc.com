@@ -34,6 +34,7 @@ effectTest(
       );
       assert.ok(page?.type === "page");
 
+      assert.equal(page.data.getOpenAPIPageProps().payload.bundled, undefined);
       const apiPage = {
         data: { ...page.data, title: page.data.title ?? "" },
         slugs: ["openapi", "bot-live-service", "acquire-bot-control"],
