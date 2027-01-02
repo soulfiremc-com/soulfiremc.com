@@ -185,18 +185,18 @@ export const PROVIDER_THEMES: Record<ProviderThemeName, ProviderTheme> = {
       "border border-green-500/25 bg-green-100/70 text-green-950 hover:bg-green-200/70 dark:bg-green-300/10 dark:text-green-100 dark:hover:bg-green-300/15",
   },
   shibamc: {
-    ring: "ring-shibamc-lime/60 dark:ring-shibamc-lime/30",
-    bg: "border-shibamc-lime/50 bg-shibamc-lime/10 dark:border-shibamc-lime/20 dark:bg-shibamc-ink/60",
-    cardShadow: "shadow-[0_12px_30px_-22px_rgba(192,248,42,0.8)]",
+    ring: "ring-shibamc-blue/50 dark:ring-shibamc-blue/40",
+    bg: "border-shibamc-blue/40 bg-shibamc-blue/5 dark:border-shibamc-blue/25 dark:bg-shibamc-ink/60",
+    cardShadow: "shadow-[0_12px_30px_-22px_rgba(30,59,255,0.7)]",
     badge:
-      "border border-shibamc-ink/15 bg-shibamc-lime/30 text-shibamc-ink dark:border-shibamc-lime/25 dark:bg-shibamc-lime/10 dark:text-shibamc-lime",
-    logo: "ring-2 ring-shibamc-lime/60 bg-shibamc-ink shadow-sm",
+      "border border-shibamc-blue/25 bg-shibamc-blue/10 text-shibamc-blue dark:border-shibamc-blue/30 dark:bg-shibamc-blue/15 dark:text-white",
+    logo: "ring-2 ring-shibamc-blue/50 bg-shibamc-ink shadow-sm",
     price:
-      "border border-shibamc-ink/15 bg-shibamc-lime/40 text-shibamc-ink dark:border-shibamc-lime/25 dark:bg-shibamc-lime/15 dark:text-shibamc-lime",
+      "border border-shibamc-blue/25 bg-shibamc-blue/10 text-shibamc-ink dark:border-shibamc-blue/30 dark:bg-shibamc-blue/15 dark:text-white",
     primaryButton:
-      "bg-shibamc-ink text-shibamc-lime hover:bg-shibamc-ink/85 dark:bg-shibamc-lime dark:text-shibamc-ink dark:hover:bg-shibamc-lime/85",
+      "bg-shibamc-blue text-white hover:bg-shibamc-blue/85 dark:bg-shibamc-blue dark:text-white dark:hover:bg-shibamc-blue/85",
     secondaryButton:
-      "border border-shibamc-ink/15 bg-shibamc-lime/25 text-shibamc-ink hover:bg-shibamc-lime/40 dark:border-shibamc-lime/20 dark:bg-shibamc-lime/10 dark:text-shibamc-lime dark:hover:bg-shibamc-lime/15",
+      "border border-shibamc-blue/25 bg-shibamc-blue/10 text-shibamc-ink hover:bg-shibamc-blue/20 dark:border-shibamc-blue/25 dark:bg-shibamc-ink/80 dark:text-white dark:hover:bg-shibamc-blue/20",
   },
   g2g: {
     ring: "ring-g2g-red/40 dark:ring-g2g-red/35",
@@ -918,23 +918,32 @@ export const SHOPS: Shop[] = [
   },
   {
     slug: "shibamc",
-    name: "Shiba Market Club",
+    name: "Shiba MC",
     logo: "/accounts/shibamc.png",
     theme: "shibamc",
-    url: "https://shibamc.club/r/SOULFIRE",
+    url: "https://shibamc.club/shop/minecraft",
     websiteUrl: "https://shibamc.club",
-    discordUrl: "https://discord.gg/kZEjYBRF9R",
-    trustpilotUrl: "https://www.trustpilot.com/review/shibamc.club",
-    paymentMethods: ["Litecoin", "Solana"],
-    socialLinks: [{ platform: "email", url: "mailto:shibamc.club@gmail.com" }],
+    discordUrl: "https://discord.gg/n2mQmJpxS",
+    paymentMethods: ["Crypto (USDT TRC-20, USDC Polygon, LTC, BTC, ETH)"],
+    socialLinks: [{ platform: "email", url: "mailto:contact@shibamc.club" }],
     startDate: "Jul 2026",
     listings: {
+      "nfa-accounts": {
+        summary: "providers.accounts.shibamc.nfa.summary",
+        badges: ["instant-delivery", "replacement-warranty", "bulk-discount"],
+        price: "$0.08+",
+        priceValue: 0.08,
+        couponCode: "SOULFIRE",
+        couponDiscount: "offers.tenPercentOff",
+        priceDetails: "providers.accounts.shibamc.nfa.priceDetails",
+      },
       "mfa-accounts": {
         summary: "providers.accounts.shibamc.mfa.summary",
-        // Sellers choose delivery and warranty terms per listing.
-        badges: ["affiliate"],
-        // Marketplace prices vary by seller, so they are not sorted.
-        price: "common.variesBySeller",
+        badges: ["instant-delivery", "replacement-warranty", "bulk-discount"],
+        price: "$6.00+",
+        priceValue: 6,
+        couponCode: "SOULFIRE",
+        couponDiscount: "offers.tenPercentOff",
         priceDetails: "providers.accounts.shibamc.mfa.priceDetails",
       },
     },
@@ -955,6 +964,37 @@ export const SHOPS: Shop[] = [
         // Marketplace prices vary by seller, so they are not sorted.
         price: "common.variesBySeller",
         priceDetails: "providers.accounts.blatantmp.mfa.priceDetails",
+      },
+    },
+  },
+  {
+    slug: "agartha",
+    name: "Agartha+",
+    logo: "/accounts/agartha.png",
+    url: "https://agartha.plus",
+    websiteUrl: "https://agartha.plus",
+    discordUrl: "https://agartha.plus/discord",
+    paymentMethods: [
+      "Litecoin (LTC)",
+      "DonutSMP money",
+      "Eldorado",
+      "Apple Gift Cards",
+    ],
+    startDate: "Apr 2026",
+    listings: {
+      "nfa-accounts": {
+        summary: "providers.accounts.agartha.nfa.summary",
+        badges: ["instant-delivery", "replacement-warranty"],
+        price: "22-30¢",
+        priceValue: 0.22,
+        priceDetails: "providers.accounts.agartha.nfa.priceDetails",
+      },
+      "mfa-accounts": {
+        summary: "providers.accounts.agartha.mfa.summary",
+        badges: ["instant-delivery", "replacement-warranty"],
+        price: "$7.50",
+        priceValue: 7.5,
+        priceDetails: "providers.accounts.agartha.mfa.priceDetails",
       },
     },
   },

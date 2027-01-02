@@ -30,6 +30,29 @@
       }
     ]
   },
+  "/accounts/agartha.png": {
+    "width": 256,
+    "height": 256,
+    "background": "data:image/bmp;base64,Qk32BAAAAAAAADYAAAAoAAAACAAAAAgAAAABABgAAAAAAMAAAAATCwAAEwsAAAAAAAAAAAAAXRAAUQMANQAALgMASyIAXisAWh0AQAAAYS4AVSoAPygASzcAbkkAgFAAdUMATyEAYz4AVzsASD4AYU4Ah2EAmWcAiloAXDoAYEEAVkAATkUAbFgAk2sAo3AAkmIAYUEAWDgAUTgAT0EAbFQAj2YAnWsAjFwAXTsATBwASCEATDEAZEYAflYAiFkAeEkAUiUAPgAAPwAASBUAWTIAaUAAbT8AYCwARAAAOAAAOwAARgAAVCYAXzMAXy8AUxUAPgAA",
+    "variants": [
+      {
+        "width": 48,
+        "src": "/_images/61a8f617c9314e6d9c2e-48.webp"
+      },
+      {
+        "width": 96,
+        "src": "/_images/61a8f617c9314e6d9c2e-96.webp"
+      },
+      {
+        "width": 192,
+        "src": "/_images/61a8f617c9314e6d9c2e-192.webp"
+      },
+      {
+        "width": 256,
+        "src": "/_images/61a8f617c9314e6d9c2e-256.webp"
+      }
+    ]
+  },
   "/accounts/altsgreat.png": {
     "width": 800,
     "height": 800,
@@ -134,19 +157,19 @@
     "variants": [
       {
         "width": 48,
-        "src": "/_images/70f97c80838cd658c080-48.webp"
+        "src": "/_images/a67b83c5aad71b78a991-48.webp"
       },
       {
         "width": 96,
-        "src": "/_images/70f97c80838cd658c080-96.webp"
+        "src": "/_images/a67b83c5aad71b78a991-96.webp"
       },
       {
         "width": 192,
-        "src": "/_images/70f97c80838cd658c080-192.webp"
+        "src": "/_images/a67b83c5aad71b78a991-192.webp"
       },
       {
         "width": 256,
-        "src": "/_images/70f97c80838cd658c080-256.webp"
+        "src": "/_images/a67b83c5aad71b78a991-256.webp"
       }
     ]
   },
@@ -402,22 +425,23 @@
   "/accounts/shibamc.png": {
     "width": 256,
     "height": 256,
+    "background": "data:image/bmp;base64,Qk32BAAAAAAAADYAAAAoAAAACAAAAAgAAAABABgAAAAAAMAAAAATCwAAEwsAAAAAAAAAAAAA/2FK/2NQ+Wpf9HJt+Hd0/HRv+Whc71dA/4V3/4V5+Id/9IyI+JGP/JGM+Id/7nhq/6KX/6GX+KCZ9KOg+Kmn/Kqn+KGb7pOI/7Cm/6+m+q6o9bKv+bi2/bm2+rCq8KCW/6+l/66m/LCq+Laz/L27/7y6/LGr86CW/6GW/6OZ/6mj+7Kv/7m3/7e0/6mj9pWK/5CD/5SJ/5+Y/quo/7Kw/66r/52X+YZ6/4d5/42B/5qT/6il/6+t/6qn/5iR+oBy",
     "variants": [
       {
         "width": 48,
-        "src": "/_images/8e295fc2520a08bdf9f5-48.webp"
+        "src": "/_images/3ad209b53656f1763388-48.webp"
       },
       {
         "width": 96,
-        "src": "/_images/8e295fc2520a08bdf9f5-96.webp"
+        "src": "/_images/3ad209b53656f1763388-96.webp"
       },
       {
         "width": 192,
-        "src": "/_images/8e295fc2520a08bdf9f5-192.webp"
+        "src": "/_images/3ad209b53656f1763388-192.webp"
       },
       {
         "width": 256,
-        "src": "/_images/8e295fc2520a08bdf9f5-256.webp"
+        "src": "/_images/3ad209b53656f1763388-256.webp"
       }
     ]
   },

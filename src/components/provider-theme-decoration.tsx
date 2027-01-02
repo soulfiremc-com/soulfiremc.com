@@ -39,7 +39,7 @@ export function ProviderThemeDecoration({
         </div>
       ) : null}
       {theme === "shibamc" ? (
-        <div className="absolute top-3 right-3 flex gap-2 text-shibamc-ink/40 dark:text-shibamc-lime/50">
+        <div className="absolute top-3 right-3 flex gap-2 text-shibamc-blue/40 dark:text-shibamc-blue/60">
           <div className="h-1.5 w-3 skew-y-20 bg-current" />
           <div className="h-1.5 w-3 skew-y-[-20deg] bg-current" />
         </div>
