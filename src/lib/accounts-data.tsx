@@ -649,7 +649,7 @@ export const SHOPS: Shop[] = [
   {
     slug: "localts",
     name: "Localts",
-    promotedUntil: "2026-12-28T14:42:46+01:00",
+    promotedUntil: "2027-03-28T14:42:46+02:00",
     logo: "/accounts/localts.png",
     theme: "localts",
     url: "https://localts.store/?campaign=soulfire",
